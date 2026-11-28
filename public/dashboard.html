@@ -2189,28 +2189,102 @@ async function adminDeleteGroup(groupId, name){
   } catch (e) {}
 }
 
-// #15 Manual Views / Likes Booster
-async function adminAddPostStats(id){
+// #15 Manual Views / Likes Booster & Exact Editor (Strictly Likes <= Views)
+function adminAddPostStats(id){
   const f = CM_LIST.find(x => x.id === id);
   if (!f) return;
-  const addViewsStr = prompt(`🚀 Boost Views for "${f.title}" (Current views: ${f.views}):\nEnter how many views to add (e.g., 100, 500):`, '100');
-  if (addViewsStr === null) return;
-  const addLikesStr = prompt(`❤️ Boost Likes for "${f.title}" (Current likes: ${f.likes}):\nEnter how many likes to add (e.g., 25, 100):`, '25');
-  if (addLikesStr === null) return;
-  const addViews = Math.max(0, parseInt(addViewsStr, 10) || 0);
-  const addLikes = Math.max(0, parseInt(addLikesStr, 10) || 0);
+  const old = document.getElementById('statsEditorModal');
+  if (old) old.remove();
+  const curV = Math.max(0, Number(f.views) || 0);
+  const curL = Math.max(0, Number(f.likes) || 0);
+  const defaultSet = curL > curV;
+  const ov = document.createElement('div');
+  ov.id = 'statsEditorModal';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(5px);';
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  ov.innerHTML = `
+    <div style="width:100%;max-width:380px;background:var(--panel);border:1px solid var(--gold-line);border-radius:16px;padding:18px;box-shadow:0 18px 46px rgba(0,0,0,0.55);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <b style="font-size:15.5px;color:var(--cream);">🚀 Views &amp; Likes Editor</b>
+        <button type="button" onclick="document.getElementById('statsEditorModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:19px;cursor:pointer;">✕</button>
+      </div>
+      <div class="meta" style="margin-bottom:10px;">${esc(f.title || 'Untitled')} · Current: <b>${curV}</b> views, <b>${curL}</b> likes</div>
+      <div style="display:flex;gap:6px;margin-bottom:12px;">
+        <button type="button" id="stModeAdd" class="tab ${defaultSet ? '' : 'active'}" style="flex:1;text-align:center;" onclick="switchStatsMode('add')">➕ Add More</button>
+        <button type="button" id="stModeSet" class="tab ${defaultSet ? 'active' : ''}" style="flex:1;text-align:center;" onclick="switchStatsMode('set')">✏️ Set Exact</button>
+      </div>
+      <label class="meta" id="stViewsLbl" style="display:block;margin-bottom:4px;">${defaultSet ? 'Exact Total Views' : 'Views to Add'}</label>
+      <input type="number" min="0" class="search" id="stViewsInp" value="${defaultSet ? Math.max(curV, curL) : 100}" oninput="previewStatsLimit(${curV},${curL})" style="margin-bottom:10px;">
+      <label class="meta" id="stLikesLbl" style="display:block;margin-bottom:4px;">${defaultSet ? 'Exact Total Likes (must be ≤ Views)' : 'Likes to Add (final Likes must be ≤ Views)'}</label>
+      <input type="number" min="0" class="search" id="stLikesInp" value="${defaultSet ? Math.min(curL, curV) : 25}" oninput="previewStatsLimit(${curV},${curL})" style="margin-bottom:8px;">
+      <div id="stPreviewMsg" class="meta" style="margin-bottom:12px;font-weight:700;"></div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn" style="flex:1;" onclick="document.getElementById('statsEditorModal').remove()">Cancel</button>
+        <button type="button" class="btn btn-ok" id="stSaveBtn" style="flex:1;" onclick="savePostStatsModal('${esc(id)}',${curV},${curL})">💾 Save</button>
+      </div>
+    </div>`;
+  ov.dataset.mode = defaultSet ? 'set' : 'add';
+  ov.dataset.curv = String(curV);
+  ov.dataset.curl = String(curL);
+  document.body.appendChild(ov);
+  previewStatsLimit(curV, curL);
+}
+function switchStatsMode(mode){
+  const ov = document.getElementById('statsEditorModal');
+  if (!ov) return;
+  ov.dataset.mode = mode;
+  const curV = Number(ov.dataset.curv || 0);
+  const curL = Number(ov.dataset.curl || 0);
+  document.getElementById('stModeAdd').classList.toggle('active', mode === 'add');
+  document.getElementById('stModeSet').classList.toggle('active', mode === 'set');
+  document.getElementById('stViewsLbl').textContent = mode === 'set' ? 'Exact Total Views' : 'Views to Add';
+  document.getElementById('stLikesLbl').textContent = mode === 'set' ? 'Exact Total Likes (must be ≤ Views)' : 'Likes to Add (final Likes must be ≤ Views)';
+  document.getElementById('stViewsInp').value = mode === 'set' ? curV : 100;
+  document.getElementById('stLikesInp').value = mode === 'set' ? Math.min(curL, curV) : 25;
+  previewStatsLimit(curV, curL);
+}
+function previewStatsLimit(curV, curL){
+  const ov = document.getElementById('statsEditorModal');
+  if (!ov) return;
+  const mode = ov.dataset.mode || 'add';
+  const vVal = Math.max(0, parseInt(document.getElementById('stViewsInp').value, 10) || 0);
+  const lVal = Math.max(0, parseInt(document.getElementById('stLikesInp').value, 10) || 0);
+  const finalV = mode === 'set' ? vVal : curV + vVal;
+  const finalL = mode === 'set' ? lVal : curL + lVal;
+  const msg = document.getElementById('stPreviewMsg');
+  const btn = document.getElementById('stSaveBtn');
+  if (finalL > finalV) {
+    msg.style.color = '#e88a8a';
+    msg.textContent = `⚠️ Invalid: Final Likes (${finalL}) cannot be more than Views (${finalV})!`;
+    btn.disabled = true;
+    btn.style.opacity = '0.5';
+  } else {
+    msg.style.color = '#5ad19a';
+    msg.textContent = `✅ Final Stats: ${finalV} views · ${finalL} likes`;
+    btn.disabled = false;
+    btn.style.opacity = '1';
+  }
+}
+async function savePostStatsModal(id, curV, curL){
+  const ov = document.getElementById('statsEditorModal');
+  if (!ov) return;
+  const mode = ov.dataset.mode || 'add';
+  const vVal = Math.max(0, parseInt(document.getElementById('stViewsInp').value, 10) || 0);
+  const lVal = Math.max(0, parseInt(document.getElementById('stLikesInp').value, 10) || 0);
+  const payload = mode === 'set' ? { mode: 'set', views: vVal, likes: lVal } : { mode: 'add', addViews: vVal, addLikes: lVal };
   try {
     const res = await fetch('/api/admin/content/' + encodeURIComponent(id) + '/add-stats', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-no-prompt': '1' },
-      body: JSON.stringify({ addViews, addLikes })
+      body: JSON.stringify(payload)
     });
     const d = await res.json();
-    if (!res.ok) throw new Error(d.error || 'Boost failed');
-    f.views = d.views;
-    f.likes = d.likes;
+    if (!res.ok) throw new Error(d.error || 'Update failed');
+    const f = CM_LIST.find(x => x.id === id);
+    if (f) { f.views = d.views; f.likes = d.likes; }
+    ov.remove();
     drawContentList();
-  } catch (e) { alert(e.message || 'Failed to boost stats'); }
+  } catch (e) { alert(e.message || 'Failed to update stats'); }
 }
 
 // #16 Platform Security & Maintenance Controls + Idle Auto-Logout Timer
@@ -2346,11 +2420,12 @@ async function restoreDatabaseFromJson(inputEl){
 // ---- #20 Engagement Rate Calculator ----
 function calcEngagementRate(f){
   if (!f) return 0;
-  if (f.engagementRate !== undefined && !isNaN(Number(f.engagementRate))) return Number(f.engagementRate);
-  const views = Math.max(1, Number(f.views) || 0);
-  const likes = Number(f.likes) || 0;
-  const comments = Array.isArray(f.comments) ? f.comments.length : (Number(f.comments) || 0);
-  return Number((((likes + comments * 2) / views) * 100).toFixed(1));
+  if (f.engagementRate !== undefined && !isNaN(Number(f.engagementRate))) return Math.min(100, Math.max(0, Number(f.engagementRate)));
+  const views = Math.max(0, Number(f.views) || 0);
+  const likes = Math.max(0, Number(f.likes) || 0);
+  const comments = Array.isArray(f.comments) ? f.comments.length : (Number(f.commentCount) || 0);
+  if (views <= 0) return 0;
+  return Math.min(100, Number((((likes + comments) / views) * 100).toFixed(1)));
 }
 
 function engagementBadgeHtml(f){
