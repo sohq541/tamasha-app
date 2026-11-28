@@ -2193,10 +2193,38 @@ html[data-theme="light"] .chat-bubble.theirs{
 html[data-theme="light"] .chat-input-bar{border-top:1px solid rgba(0,0,0,0.08) !important;}
 
 /* Profile Page Polish */
+.profile-btn-row{gap:7px !important;margin-top:12px !important;}
 .profile-btn{
-  border-radius:12px !important;
+  height:36px !important;
+  min-height:36px !important;
+  padding:0 14px !important;
+  border-radius:9px !important;
+  font-size:13.5px !important;
   font-weight:700 !important;
-  transition:transform 0.14s ease, filter 0.14s ease;
+  line-height:1 !important;
+  white-space:nowrap !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  gap:6px !important;
+  background:rgba(255,255,255,0.11) !important;
+  border:1px solid rgba(255,255,255,0.14) !important;
+  transition:transform 0.14s ease, background 0.14s ease;
+}
+html[data-theme="light"] .profile-btn{
+  background:#efefef !important;
+  border-color:rgba(0,0,0,0.08) !important;
+  color:#111 !important;
+}
+.profile-btn.primary, html[data-theme="light"] .profile-btn.primary{
+  background:linear-gradient(135deg,#7C5CFF,#5B3FE0) !important;
+  border-color:transparent !important;
+  color:#fff !important;
+}
+.card-header-row{
+  padding:10px 12px 16px !important;
+  gap:9px !important;
+  background:linear-gradient(to bottom, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.22) 65%, transparent 100%) !important;
 }
 .profile-btn:active{transform:scale(0.96);}
 .profile-tabs-row{
@@ -2225,6 +2253,83 @@ html[data-theme="light"] .profile-tabs-row{
 html[data-theme="light"] .sheet{
   border-top:1px solid rgba(0,0,0,0.08) !important;
   box-shadow:0 -8px 28px rgba(0,0,0,0.12);
+}
+
+/* ===================== INSTAGRAM-STYLE PHOTO POST LAYOUT + 2s SUBTITLE TICKER ===================== */
+.card.photo-card .card-header-row{
+  position:relative !important;
+  top:auto !important;left:auto !important;right:auto !important;
+  background:transparent !important;
+  padding:10px 12px !important;
+  gap:10px !important;
+}
+.card.photo-card .card-username{
+  color:var(--cream) !important;
+  text-shadow:none !important;
+  font-size:14px !important;
+  line-height:1.25 !important;
+}
+.card.photo-card .card-avatar{
+  border-color:rgba(255,255,255,0.22) !important;
+}
+html[data-theme="light"] .card.photo-card .card-avatar{
+  border-color:rgba(0,0,0,0.12) !important;
+}
+.card.photo-card .card-media-box{
+  aspect-ratio:auto !important;
+  max-height:78vh !important;
+  min-height:220px;
+}
+.card.photo-card .card-media-box > img{
+  width:100%;height:auto;max-height:78vh;object-fit:cover;display:block;
+}
+.ig-sub-ticker{
+  position:relative;
+  height:18px;
+  overflow:hidden;
+  margin-top:2px;
+  font-size:12px;
+  line-height:18px;
+}
+.ig-sub-slide{
+  position:absolute;
+  inset:0;
+  display:flex;
+  align-items:center;
+  gap:5px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  opacity:0;
+  transform:translateY(8px);
+  transition:opacity 0.34s ease, transform 0.34s ease;
+  pointer-events:none;
+  color:var(--cream-dim);
+  font-weight:500;
+}
+.ig-sub-slide.active{
+  opacity:1;
+  transform:translateY(0);
+  pointer-events:auto;
+}
+.ig-sub-slide.is-song{
+  color:var(--cream);
+  font-weight:600;
+  cursor:pointer;
+}
+.ig-sub-slide.is-role{
+  color:#d8c8ff;
+  font-weight:700;
+}
+html[data-theme="light"] .ig-sub-slide.is-role{color:#5B3FE0;}
+.ig-sub-slide.is-cotw{
+  color:#ffd166;
+  font-weight:700;
+}
+html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
+.card:not(.photo-card) .ig-sub-slide{
+  color:rgba(255,255,255,0.88);
+  text-shadow:0 1px 4px rgba(0,0,0,0.75);
 }
 </style>
 <script type="application/ld+json">
@@ -3935,7 +4040,7 @@ async function renderOtherProfile(userId, usernameHint){
     pub = await res.json();
   } catch (err) {}
   document.getElementById('otherProfileHeaderName').textContent = '@' + pub.username;
-  viewingProfile = { id: userId, username: pub.username, blocked: !!pub.blocked, restricted: !!pub.restricted };
+  viewingProfile = { id: userId, username: pub.username, profileImage: pub.profileImage || '', verified: !!pub.verified, blocked: !!pub.blocked, restricted: !!pub.restricted };
 
   const theirFilms = allFilms.filter(f => isMyPost(f, userId));
   const theirLongVideos = theirFilms.filter(f => f.type === 'film');
@@ -3978,10 +4083,8 @@ async function renderOtherProfile(userId, usernameHint){
     ${renderProfileBioLinksHtml(pub.bioLinks, pub.website, pub.username)}
     ${renderCreatorMilestonesHtml(theirFilms, pub.followersCount || 0, !!pub.verified)}
     <div class="profile-btn-row">
-      <button class="profile-btn ${(pub.isFollowing || pub.isRequested) ? '' : 'primary'}" id="followBtn" onclick="toggleFollow('${userId}')">${pub.isFollowing ? 'Following' : (pub.isRequested ? '⏳ Requested' : 'Follow')}</button>
-      ${pub.isFollowing ? `<button class="profile-btn" onclick="chatReturnTarget={type:'profile',userId:'${userId}',username:'${escapeHtml(pub.username)}'};openChatConvo('${userId}','${escapeHtml(pub.username)}')">✉️ Message</button>` : ''}
-      <button class="profile-btn" onclick="toggleUserCloseFriend('${escapeAttr(userId)}', this)" style="${pub.isCloseFriend ? 'border-color:#00e676;color:#69f0ae;background:rgba(0,230,118,0.12);' : ''}">${pub.isCloseFriend ? '⭐ Close Friend' : '☆ Close Friend'}</button>
-      <button class="profile-btn" onclick="openProfileQr('${escapeAttr(userId)}','${escapeAttr(pub.username)}','${escapeAttr(pub.profileImage || '')}',${!!pub.verified})">Share</button>
+      <button class="profile-btn ${(pub.isFollowing || pub.isRequested) ? '' : 'primary'}" id="followBtn" onclick="toggleFollow('${userId}')">${pub.isFollowing ? 'Following' : (pub.isRequested ? 'Requested' : 'Follow')}</button>
+      ${pub.isFollowing ? `<button class="profile-btn" onclick="chatReturnTarget={type:'profile',userId:'${userId}',username:'${escapeHtml(pub.username)}'};openChatConvo('${userId}','${escapeHtml(pub.username)}')">Message</button>` : ''}
     </div>
     ${pub.channelId ? `<div onclick="openOtherChannel('${escapeAttr(pub.channelId)}','${escapeAttr(pub.channelTitle || (pub.username + ' channel'))}',${pub.channelMembersCount || 0})" style="cursor:pointer;margin:10px 0 4px;padding:12px 14px;border:1px solid var(--gold-line);border-radius:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
       <div style="min-width:0;"><div style="font-weight:700;color:var(--cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📢 ${escapeHtml(pub.channelTitle || (pub.username + ' channel'))}</div>
@@ -4030,6 +4133,7 @@ function openProfileSafetyMenu(){
   const isBlocked = viewingProfile.blocked;
   const isRestricted = viewingProfile.restricted;
   document.getElementById('profileSafetyMenuItems').innerHTML = `
+    <div class="menu-item" onclick="closeProfileSafetyMenu();openProfileQr('${escapeAttr(viewingProfile.id)}','${escapeAttr(viewingProfile.username)}','${escapeAttr(viewingProfile.profileImage || '')}',${!!viewingProfile.verified})">🔗 Share Profile</div>
     <div class="menu-item" onclick="closeProfileSafetyMenu();openReportSheet('user','${viewingProfile.id}')">🚩 Report @${escapeHtml(viewingProfile.username)}</div>
     <div class="menu-item" onclick="toggleRestrictFromMenu('${viewingProfile.id}')">${isRestricted ? '✅ Unrestrict' : '🙈 Restrict'} @${escapeHtml(viewingProfile.username)}</div>
     <div class="menu-item" style="color:#e88a8a;" onclick="toggleBlockFromMenu('${viewingProfile.id}')">${isBlocked ? '✅ Unblock' : '🚫 Block'} @${escapeHtml(viewingProfile.username)}</div>
@@ -5697,12 +5801,14 @@ function renderHome(films) {
     const isShort = f.type === 'short';
 
     return `
-      <div class="card" id="feed-card-${f.id}">
+      <div class="card ${isPhoto ? 'photo-card' : ''}" id="feed-card-${f.id}">
         <div class="card-header-row">
           ${dualOrSingleAvatarHtml(f)}
-          <div>
-            <div class="card-username" onclick="goToProfileDirect('${f.ownerId}','${escapeHtml(f.ownerUsername)}')">@${escapeHtml(f.ownerUsername || 'user')}${vb(f.ownerVerified)}${roleBadgeHtml(f.ownerRoleBadge, f.ownerCreatorOfWeek)}${collabLabel(f)}${f.song ? `<div class="song-title-line" onclick="event.stopPropagation();openAudioPage(${escapeAttr(JSON.stringify(f.song))})" title="Tap to open audio page & use this song">${renderIgSongBadgeHtml(f.song)}</div>` : ''}</div>
-            ${f.uploadedAt ? `<span style="color:rgba(255,255,255,0.75);font-size:12px;margin-left:2px;">· ${storyTimeAgo(f.uploadedAt)}</span>` : ''}${f.adminBoosted ? `<span style="background:rgba(255,190,60,0.2);color:#ffcf5c;border:1px solid rgba(255,190,60,0.4);font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;margin-left:6px;">📌 Featured</span>` : ''}
+          <div style="min-width:0;flex:1;">
+            <div class="card-username" style="display:flex;align-items:center;gap:4px;flex-wrap:nowrap;overflow:hidden;" onclick="goToProfileDirect('${f.ownerId}','${escapeHtml(f.ownerUsername)}')">
+              <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@${escapeHtml(f.ownerUsername || 'user')}</span>${vb(f.ownerVerified)}${collabLabel(f)}
+            </div>
+            ${renderRotatingPostSubtitleHtml(f, false)}
           </div>
           ${(currentUser && f.ownerId !== currentUser.id && !f.isFollowing) ? `<button class="feed-follow-btn" data-owner="${f.ownerId}" onclick="event.stopPropagation();followFromFeed('${f.ownerId}',this)">Follow</button>` : ''}
           <button class="feed-act-btn" style="margin-left:auto;font-size:18px;" onclick="event.stopPropagation();openPostSafetyMenu('${f.id}')">⋮</button>
@@ -6983,14 +7089,16 @@ async function openProfilePhotoFeed(userId, startFilmId){
     const isLiked = isFilmLikedByMe(f);
     const isPinned = pinnedIds.includes(f.id);
     return `
-      <div class="card" id="pfeed-card-${f.id}">
+      <div class="card photo-card" id="pfeed-card-${f.id}">
         <div class="card-header-row">
           <div class="card-avatar" onclick="closeProfilePhotoFeed();viewProfile('${f.ownerId}','${escapeHtml(f.ownerUsername)}')">
             ${f.ownerProfileImage ? `<img src="${f.ownerProfileImage}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" loading="lazy" decoding="async">` : escapeHtml((f.ownerUsername || 'U')[0].toUpperCase())}
           </div>
-          <div>
-            <div class="card-username" onclick="closeProfilePhotoFeed();goToProfileDirect('${f.ownerId}','${escapeHtml(f.ownerUsername)}')">@${escapeHtml(f.ownerUsername || 'user')}${vb(f.ownerVerified)}${collabLabel(f)}${f.song ? `<div class="song-title-line" onclick="event.stopPropagation();openAudioPage(${escapeAttr(JSON.stringify(f.song))})" title="Tap to open audio page">${renderIgSongBadgeHtml(f.song)}</div>` : ''}</div>
-            ${f.uploadedAt ? `<span style="color:rgba(255,255,255,0.75);font-size:12px;margin-left:2px;">· ${storyTimeAgo(f.uploadedAt)}</span>` : ''}${isPinned ? `<span style="color:rgba(255,255,255,0.85);font-size:12px;margin-left:6px;">📌 Pinned</span>` : ''}
+          <div style="min-width:0;flex:1;">
+            <div class="card-username" style="display:flex;align-items:center;gap:4px;flex-wrap:nowrap;overflow:hidden;" onclick="closeProfilePhotoFeed();goToProfileDirect('${f.ownerId}','${escapeHtml(f.ownerUsername)}')">
+              <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@${escapeHtml(f.ownerUsername || 'user')}</span>${vb(f.ownerVerified)}${collabLabel(f)}
+            </div>
+            ${renderRotatingPostSubtitleHtml(f, isPinned)}
           </div>
           ${(currentUser && f.ownerId !== currentUser.id && !f.isFollowing) ? `<button class="feed-follow-btn" data-owner="${f.ownerId}" onclick="event.stopPropagation();followFromFeed('${f.ownerId}',this)">Follow</button>` : ''}
           <button class="feed-act-btn" style="margin-left:auto;font-size:18px;" onclick="event.stopPropagation();openPostSafetyMenu('${f.id}')">⋮</button>
@@ -16270,6 +16378,67 @@ document.addEventListener('click', function(e){
     };
   } catch (err) {}
 }, true);
+</script>
+
+<script>
+// ===================== INSTAGRAM-STYLE 2s ROTATING POST SUBTITLE TICKER =====================
+function formatPostUploadDateTime(iso){
+  if (!iso) return '';
+  try {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    const rel = typeof storyTimeAgo === 'function' ? storyTimeAgo(iso) : '';
+    const dt = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    const tm = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
+    return (rel ? rel + ' · ' : '') + dt + ', ' + tm;
+  } catch (e) { return ''; }
+}
+
+function renderRotatingPostSubtitleHtml(f, isPinned){
+  const slides = [];
+  if (f && f.song) {
+    const title = f.song.title || f.song.name || 'Original Audio';
+    const artist = f.song.artist ? (' · ' + f.song.artist) : '';
+    const songJson = escapeAttr(JSON.stringify(f.song));
+    slides.push(`<div class="ig-sub-slide is-song" onclick="event.stopPropagation();openAudioPage(${songJson})" title="Tap to open audio page">🎵 ${escapeHtml(title + artist)}</div>`);
+  }
+  if (f && f.uploadedAt) {
+    const dtStr = formatPostUploadDateTime(f.uploadedAt);
+    if (dtStr) slides.push(`<div class="ig-sub-slide">🕒 ${escapeHtml(dtStr)}</div>`);
+  }
+  if (f && f.ownerRoleBadge) {
+    slides.push(`<div class="ig-sub-slide is-role">${escapeHtml(f.ownerRoleBadge)}</div>`);
+  }
+  if (f && f.ownerCreatorOfWeek) {
+    slides.push(`<div class="ig-sub-slide is-cotw">🏆 Creator of the Week</div>`);
+  }
+  if (isPinned) {
+    slides.push(`<div class="ig-sub-slide is-cotw">📌 Pinned Post</div>`);
+  } else if (f && f.adminBoosted) {
+    slides.push(`<div class="ig-sub-slide is-cotw">📌 Featured</div>`);
+  }
+  if (!slides.length) return '';
+  const htmlSlides = slides.map((s, idx) => idx === 0 ? s.replace('class="ig-sub-slide', 'class="ig-sub-slide active') : s).join('');
+  return `<div class="ig-sub-ticker" data-idx="0" data-count="${slides.length}">${htmlSlides}</div>`;
+}
+
+if (!window._igSubTickerStarted) {
+  window._igSubTickerStarted = true;
+  setInterval(() => {
+    const tickers = document.querySelectorAll('.ig-sub-ticker');
+    tickers.forEach(t => {
+      const count = parseInt(t.dataset.count || '0', 10);
+      if (count <= 1) return;
+      const slides = t.querySelectorAll('.ig-sub-slide');
+      if (slides.length <= 1) return;
+      const cur = parseInt(t.dataset.idx || '0', 10) % slides.length;
+      const next = (cur + 1) % slides.length;
+      slides[cur].classList.remove('active');
+      slides[next].classList.add('active');
+      t.dataset.idx = String(next);
+    });
+  }, 2200);
+}
 </script>
 </body>
 </html>
