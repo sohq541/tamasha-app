@@ -1986,6 +1986,11 @@ app.get('/api/films', async (req, res) => {
       .filter(f => {
         const owner = userById.get(f.ownerId);
         if (owner && owner.shadowbanned && !(currentUser && currentUser.id === owner.id)) return false;
+        if (owner && owner.isPrivate) {
+          const isOwn = !!(currentUser && currentUser.id === owner.id);
+          const isFol = !!(me && Array.isArray(me.following) && me.following.includes(owner.id));
+          if (!isOwn && !isFol) return false;
+        }
         return !(owner && owner.blockedUsers && me && owner.blockedUsers.includes(me.id));
       })
       .map(async f => {
@@ -2194,6 +2199,10 @@ app.get('/api/films/:id', async (req, res) => {
     const users = await readUsers();
     const me = currentUser ? users.find(u => u.id === currentUser.id) : null;
     const owner = users.find(u => u.id === f.ownerId);
+    if (owner && owner.isPrivate && !isFilmOwner) {
+      const isFol = !!(me && Array.isArray(me.following) && me.following.includes(owner.id));
+      if (!isFol) return res.status(403).json({ error: 'This post belongs to a private account' });
+    }
     const ownerRestricted = (owner && owner.restrictedUsers) || [];
     const directUrl = makeDirectUrlCache();
     const ownerAvatarUrl = owner && owner.profileImage ? await directUrl(owner.profileImage, owner.avatarStorageProvider) : null;
@@ -3369,11 +3378,18 @@ app.get('/api/stories', async (req, res) => {
     const users = await readUsers();
     const directUrl = makeDirectUrlCache();
 
+    const meUser = currentUser ? users.find(u => u.id === currentUser.id) : null;
     const byUser = {};
     stories.forEach(s => {
       const owner = users.find(u => u.id === s.ownerId);
       // #14 Shadowban check: hide shadowbanned user's stories from others
       if (owner && owner.shadowbanned && !(currentUser && currentUser.id === owner.id)) return;
+      // #3 Private Account check: hide private account stories from non-followers
+      if (owner && owner.isPrivate) {
+        const isOwn = !!(currentUser && currentUser.id === owner.id);
+        const isFol = !!(meUser && Array.isArray(meUser.following) && meUser.following.includes(owner.id));
+        if (!isOwn && !isFol) return;
+      }
       // #1 Close Friends check: if story is closeFriendsOnly, only show to owner or users in owner.closeFriends
       if (s.closeFriendsOnly) {
         const isOwner = !!(currentUser && currentUser.id === s.ownerId);
@@ -7294,11 +7310,13 @@ app.get('/api/admin/comments-groups', requireAdmin, async (req, res) => {
       (f.comments || []).forEach(c => {
         allComments.push({
           id: c.id,
+          commentId: c.id,
           filmId: f.id,
           filmTitle: f.title || 'Untitled',
           filmType: f.type || 'film',
           userId: c.userId,
           username: c.name || 'user',
+          author: c.name || 'user',
           text: c.text || '',
           likes: Array.isArray(c.likes) ? c.likes.length : (c.likes || 0),
           pinned: !!c.pinned,
@@ -7311,14 +7329,21 @@ app.get('/api/admin/comments-groups', requireAdmin, async (req, res) => {
 
     const enrichedGroups = (groups || []).map(g => {
       const owner = users.find(u => u.id === g.ownerId || u.id === g.adminId);
+      const isCh = !!(g.isChannel || g.type === 'channel' || String(g.id || '').startsWith('ch_'));
+      const gTitle = g.title || g.name || 'Untitled Group';
       return {
         id: g.id,
-        title: g.title || g.name || 'Untitled Group',
-        isChannel: !!(g.isChannel || g.type === 'channel' || String(g.id || '').startsWith('ch_')),
+        title: gTitle,
+        name: gTitle,
+        type: isCh ? 'channel' : 'group',
+        isChannel: isCh,
+        description: g.description || '',
         ownerId: g.ownerId || g.adminId,
         ownerUsername: (owner && owner.username) || g.ownerUsername || 'admin',
         membersCount: Array.isArray(g.participants) ? g.participants.length : (Array.isArray(g.members) ? g.members.length : 0),
         messagesCount: Array.isArray(g.messages) ? g.messages.length : (g.lastMessage ? 1 : 0),
+        lastMessage: (g.lastMessage && g.lastMessage.preview) || '',
+        lastMessageAt: (g.lastMessage && g.lastMessage.createdAt) || g.updatedAt || g.createdAt,
         createdAt: g.createdAt
       };
     });
@@ -7347,16 +7372,31 @@ app.post('/api/admin/groups/:id/delete', requireAdmin, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// ---- Feature #15: Manual Views / Likes Booster Tool ----
+// ---- Feature #15: Manual Views / Likes Booster & Exact Editor (Strictly Likes <= Views) ----
 app.post('/api/admin/content/:id/add-stats', requireAdmin, async (req, res) => {
   try {
-    const addViews = Math.max(0, parseInt(req.body && req.body.addViews, 10) || 0);
-    const addLikes = Math.max(0, parseInt(req.body && req.body.addLikes, 10) || 0);
+    const body = req.body || {};
+    const mode = body.mode === 'set' ? 'set' : 'add';
     const films = await readFilms();
     const f = films.find(x => x.id === req.params.id);
     if (!f) return res.status(404).json({ error: 'Post not found' });
-    f.views = (Number(f.views) || 0) + addViews;
-    f.likes = (Number(f.likes) || 0) + addLikes;
+    const curViews = Math.max(0, Number(f.views) || 0);
+    const curLikes = Math.max(0, Number(f.likes) || 0);
+    let nextViews, nextLikes;
+    if (mode === 'set') {
+      nextViews = Math.max(0, parseInt(body.views, 10) || 0);
+      nextLikes = Math.max(0, parseInt(body.likes, 10) || 0);
+    } else {
+      const addViews = Math.max(0, parseInt(body.addViews, 10) || 0);
+      const addLikes = Math.max(0, parseInt(body.addLikes, 10) || 0);
+      nextViews = curViews + addViews;
+      nextLikes = curLikes + addLikes;
+    }
+    if (nextLikes > nextViews) {
+      return res.status(400).json({ error: `Likes (${nextLikes}) cannot be greater than total Views (${nextViews}). Please keep Likes <= Views.` });
+    }
+    f.views = nextViews;
+    f.likes = nextLikes;
     await writeFilms(films);
     res.json({ success: true, views: f.views, likes: f.likes });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -7590,19 +7630,35 @@ app.post('/api/admin/banned-ips/remove', requireAdmin, async (req, res) => {
 app.post('/api/admin/restore-backup', requireAdmin, async (req, res) => {
   try {
     const b = (req.body && req.body.backup) || req.body;
+    const mode = (req.body && req.body.mode) === 'merge' ? 'merge' : 'overwrite';
     if (!b || typeof b !== 'object') return res.status(400).json({ error: 'Invalid backup JSON payload' });
+    const mergeById = (existing, incoming) => {
+      const seen = new Set((existing || []).map(x => x && x.id).filter(Boolean));
+      const added = (incoming || []).filter(x => x && (!x.id || !seen.has(x.id)));
+      return [...(existing || []), ...added];
+    };
     let restoredSections = 0;
-    if (Array.isArray(b.users)) { await writeUsers(b.users); restoredSections++; }
-    if (Array.isArray(b.films)) { await writeFilms(b.films); restoredSections++; }
-    if (Array.isArray(b.stories)) { await writeStories(b.stories); restoredSections++; }
-    if (Array.isArray(b.highlights)) { await writeHighlights(b.highlights); restoredSections++; }
-    if (Array.isArray(b.reports)) { await writeReports(b.reports); restoredSections++; }
-    if (Array.isArray(b.helpdesk)) { await writeHelpdesk(b.helpdesk); restoredSections++; }
-    if (Array.isArray(b.bluetickRequests)) { await writeBlueRequests(b.bluetickRequests); restoredSections++; }
-    if (Array.isArray(b.announcements)) { await writeAnnouncements(b.announcements); restoredSections++; }
-    if (Array.isArray(b.songs)) { await writeSongs(b.songs); restoredSections++; }
+    const applyArr = async (arr, reader, writer) => {
+      if (!Array.isArray(arr)) return;
+      if (mode === 'merge') {
+        const cur = await reader().catch(() => []);
+        await writer(mergeById(cur, arr));
+      } else {
+        await writer(arr);
+      }
+      restoredSections++;
+    };
+    await applyArr(b.users, readUsers, writeUsers);
+    await applyArr(b.films, readFilms, writeFilms);
+    await applyArr(b.stories, readStories, writeStories);
+    await applyArr(b.highlights, readHighlights, writeHighlights);
+    await applyArr(b.reports, readReports, writeReports);
+    await applyArr(b.helpdesk, readHelpdesk, writeHelpdesk);
+    await applyArr(b.bluetickRequests, readBlueRequests, writeBlueRequests);
+    await applyArr(b.announcements, readAnnouncements, writeAnnouncements);
+    await applyArr(b.songs, readSongs, writeSongs);
     if (restoredSections === 0) return res.status(400).json({ error: 'No valid data arrays found in backup file' });
-    res.json({ success: true, restoredSections });
+    res.json({ success: true, mode, restoredSections });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
