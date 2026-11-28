@@ -2740,7 +2740,9 @@ app.post('/api/films/:id/like', async (req, res) => {
     const f = films.find(x => x.id === req.params.id);
     if (!f) return res.status(404).json({ error: 'Film not found' });
 
-    if (!f.likedBy) { f.likedBy = []; f.likesBaseline = f.likes || 0; }
+    if (!Array.isArray(f.likedBy)) { f.likedBy = []; }
+    const _prevLikes = Math.max(0, Number(f.likes) || 0);
+    f.likesBaseline = Math.max(0, Number(f.likesBaseline) || 0, _prevLikes - f.likedBy.length);
     if (!f.likedAt) f.likedAt = {};
     if (!Array.isArray(f.viewedBy)) f.viewedBy = [];
     const idx = f.likedBy.indexOf(currentUser.id);
@@ -7397,6 +7399,8 @@ app.post('/api/admin/content/:id/add-stats', requireAdmin, async (req, res) => {
     }
     f.views = nextViews;
     f.likes = nextLikes;
+    const realLikedCount = Array.isArray(f.likedBy) ? f.likedBy.length : 0;
+    f.likesBaseline = Math.max(0, nextLikes - realLikedCount);
     await writeFilms(films);
     res.json({ success: true, views: f.views, likes: f.likes });
   } catch (err) { res.status(500).json({ error: err.message }); }
