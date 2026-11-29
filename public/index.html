@@ -2371,6 +2371,8 @@ html[data-theme="light"] .seo-footer p{color:#4b4668 !important;}
 .explore-tile video, .explore-tile img{
   width:100% !important;height:100% !important;object-fit:cover !important;
 }
+
+#sendToList{max-height:42vh !important;overflow-y:auto !important;-webkit-overflow-scrolling:touch;padding-bottom:8px;}
 </style>
 <script type="application/ld+json">
 {
@@ -12810,9 +12812,10 @@ async function openSendTo(shortId){
   try {
     const cachedPeople = JSON.parse(localStorage.getItem('ys_sendto_cache_v1') || 'null');
     if (Array.isArray(cachedPeople) && cachedPeople.length) {
-      sendToPeople = cachedPeople;
-      hadSendCache = true;
-      renderSendToGrid(sendToPeople);
+      const cSeen = new Set();
+      sendToPeople = cachedPeople.filter(u => u && u.id && !cSeen.has(u.id) && (cSeen.add(u.id), true));
+      hadSendCache = sendToPeople.length > 0;
+      if (hadSendCache) renderSendToGrid(sendToPeople);
     }
   } catch (e) {}
   if (!hadSendCache) listEl.innerHTML = '<p class="comment-empty">Loading...</p>';
@@ -12826,6 +12829,7 @@ async function openSendTo(shortId){
     const followData = await followRes.json();
     const followersData = await followersRes.json();
     const seen = new Set();
+    const freshPeople = [];
 
     (convData.conversations || []).forEach(c => {
       if (c.type === 'group' || c.type === 'channel') {
@@ -12833,7 +12837,7 @@ async function openSendTo(shortId){
         const canPost = (c.type === 'group' && !c.onlyAdminsCanPost) || isAdmin;
         if (canPost && !seen.has('convo:' + c.id)) {
           seen.add('convo:' + c.id);
-          sendToPeople.push({
+          freshPeople.push({
             id: 'convo:' + c.id,
             convoId: c.id,
             isConvo: true,
@@ -12844,12 +12848,13 @@ async function openSendTo(shortId){
         }
       } else if (c.otherUser && c.otherUser.id && !seen.has(c.otherUser.id)) {
         seen.add(c.otherUser.id);
-        sendToPeople.push(c.otherUser);
+        freshPeople.push(c.otherUser);
       }
     });
-    (followData.users || []).forEach(u => { if (u && u.id && !seen.has(u.id)) { seen.add(u.id); sendToPeople.push(u); } });
-    (followersData.users || []).forEach(u => { if (u && u.id && !seen.has(u.id)) { seen.add(u.id); sendToPeople.push(u); } });
+    (followData.users || []).forEach(u => { if (u && u.id && !seen.has(u.id)) { seen.add(u.id); freshPeople.push(u); } });
+    (followersData.users || []).forEach(u => { if (u && u.id && !seen.has(u.id)) { seen.add(u.id); freshPeople.push(u); } });
 
+    sendToPeople = freshPeople;
     if (!sendToPeople.length) {
       listEl.innerHTML = '<div class="chat-empty">Follow someone or create a group/channel first so you can share posts.</div>';
       return;
