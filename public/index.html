@@ -2331,6 +2331,46 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
   color:rgba(255,255,255,0.88);
   text-shadow:0 1px 4px rgba(0,0,0,0.75);
 }
+
+/* ===================== LIVE AUDIT BUGFIXES (CONTRAST, OVERFLOW, SCROLL LOCK) ===================== */
+#shortsView, .shorts-container, .short-item{
+  overflow-x:hidden !important;
+  max-width:100vw !important;
+}
+.shorts-container{
+  scroll-snap-type:y mandatory !important;
+  overscroll-behavior-y:contain;
+}
+.short-item{
+  scroll-snap-align:start !important;
+  scroll-snap-stop:always !important;
+}
+#overlay{
+  overscroll-behavior:contain !important;
+}
+#overlay .modal{
+  overscroll-behavior:contain !important;
+  overflow-y:auto !important;
+  -webkit-overflow-scrolling:touch;
+}
+html[data-theme="light"] .yt-actions-scroll .action-btn,
+html[data-theme="light"] .yt-actions-scroll .action-btn span{
+  color:#15132B !important;
+}
+html[data-theme="light"] .yt-actions-scroll .action-btn.liked,
+html[data-theme="light"] .yt-actions-scroll .action-btn.liked span{
+  color:#ffffff !important;
+}
+html[data-theme="light"] .role-badge-pill{
+  background:rgba(91,63,224,0.14) !important;
+  color:#4328c9 !important;
+  border-color:rgba(91,63,224,0.38) !important;
+}
+html[data-theme="light"] .seo-footer h2{color:#15132B !important;}
+html[data-theme="light"] .seo-footer p{color:#4b4668 !important;}
+.explore-tile video, .explore-tile img{
+  width:100% !important;height:100% !important;object-fit:cover !important;
+}
 </style>
 <script type="application/ld+json">
 {
@@ -2480,8 +2520,9 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
 </div>
 
 <div id="searchView" class="hidden">
-  <div class="search-wrap">
-    <input type="text" id="searchInput" placeholder="Search films, shorts, people, #hashtags..." oninput="doSearch(this.value)">
+  <div class="search-wrap" style="position:relative;">
+    <input type="text" id="searchInput" placeholder="Search films, shorts, people, #hashtags..." oninput="doSearch(this.value);var cb=document.getElementById('searchClearBtn');if(cb)cb.style.display=this.value?'flex':'none';" style="padding-right:36px;">
+    <button type="button" id="searchClearBtn" onclick="var i=document.getElementById('searchInput');if(i){i.value='';i.focus();}this.style.display='none';doSearch('');" aria-label="Clear search" style="display:none;position:absolute;right:18px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:50%;border:none;background:rgba(255,255,255,0.16);color:var(--cream);font-size:16px;line-height:1;align-items:center;justify-content:center;cursor:pointer;">×</button>
   </div>
   <div class="search-results hidden" id="searchResults"></div>
   <div id="searchPlaceholder" class="explore-grid-wrap">
@@ -2534,7 +2575,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
           <button type="button" onclick="event.stopPropagation();restoreFromP2PMini()" style="background:rgba(0,0,0,0.65);color:#fff;border:none;border-radius:8px;padding:4px 8px;font-size:12px;cursor:pointer;font-weight:700;">⤢ Expand</button>
           <div style="display:flex;gap:6px;">
             <button type="button" onclick="event.stopPropagation();playAdjacentFilm(1)" style="background:rgba(0,0,0,0.65);color:#fff;border:none;border-radius:8px;padding:4px 8px;font-size:12px;cursor:pointer;">⏭</button>
-            <button type="button" onclick="event.stopPropagation();closeP2PMini()" style="background:rgba(230,57,80,0.85);color:#fff;border:none;border-radius:8px;padding:4px 8px;font-size:12px;cursor:pointer;font-weight:700;">✕</button>
+            <button type="button" onclick="event.stopPropagation();closeP2PMini()" style="background:rgba(230,57,80,0.85);color:#fff;border:none;border-radius:8px;padding:4px 8px;font-size:12px;cursor:pointer;font-weight:700;">×</button>
           </div>
         </div>
 
@@ -2595,7 +2636,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
               <b id="ytSetSpeedVal" style="color:#ff2c7d;">1x</b>
             </div>
             <div class="yt-set-item" onclick="triggerYtP2P(event)">
-              <span>⧉ Open PiP (Mini Player)</span>
+              <span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="11" width="8" height="7" rx="1" fill="currentColor"/></svg> Open PiP (Mini Player)</span>
               <span style="opacity:0.75;">↗</span>
             </div>
             <div class="yt-set-item" onclick="toggleYtAutoplaySwitch(event)">
@@ -2637,7 +2678,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
                   <svg id="ytFsIconSvg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
                 </button>
               </div>
-              <button type="button" id="playerFsBtn" onclick="event.stopPropagation();fullscreenPlayer(event)" aria-label="Fullscreen" style="display:none;">⛶</button>
+              <button type="button" id="playerFsBtn" onclick="event.stopPropagation();fullscreenPlayer(event)" aria-label="Fullscreen" style="display:none;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>
             </div>
 
             <div class="yt-seek-row" id="ytSeekRow" onpointerdown="onYtSeekPointerDown(event)">
@@ -2689,7 +2730,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
       <div id="ytSidePanel" onclick="event.stopPropagation()">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px 16px 10px;border-bottom:1px solid rgba(0,0,0,0.08);">
           <div id="ytSidePanelHeaderTitle" style="font-family:'Baloo 2','Mukta',sans-serif;font-size:17.5px;font-weight:800;line-height:1.26;color:#0f0f0f;flex:1;"></div>
-          <button type="button" onclick="closeYtSidePanel()" style="background:none;border:none;color:#0f0f0f;font-size:22px;line-height:1;padding:2px 6px;cursor:pointer;">✕</button>
+          <button type="button" onclick="closeYtSidePanel()" style="background:none;border:none;color:#0f0f0f;font-size:22px;line-height:1;padding:2px 6px;cursor:pointer;">×</button>
         </div>
         <div id="ytSidePanelBody" style="flex:1;overflow-y:auto;padding:12px 16px 76px;box-sizing:border-box;"></div>
         <div id="ytSidePanelFooter" style="position:absolute;bottom:12px;left:16px;right:16px;pointer-events:auto;">
@@ -2713,7 +2754,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
         <button class="action-btn" onclick="shareCurrentFilm()">↗ Share</button>
         <button class="action-btn" id="modalSaveBtn" onclick="toggleSaveCurrentFilm()">📑 Save</button>
         <button class="action-btn" id="speedBtn" onclick="cyclePlayerSpeed()" title="Playback speed">⚡ 1x</button>
-        <button class="action-btn" id="pipBtn" onclick="togglePlayerPiP()" title="Mini Player (Picture-in-Picture)">⧉ PiP</button>
+        <button class="action-btn" id="pipBtn" onclick="togglePlayerPiP()" title="Mini Player (Picture-in-Picture)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="11" width="8" height="7" rx="1" fill="currentColor"/></svg> PiP</button>
         <button class="action-btn" id="playerMenuBtn" onclick="openPlayerMenu()" aria-label="More options" style="font-size:18px;padding:7px 14px;line-height:1;">⋯</button>
         <div class="hidden" id="playerHiddenActions">
           <button class="action-btn hidden" id="modalCollabBtn" onclick="openCollabSheet(currentFilm ? currentFilm.id : '')">🤝 Collab</button>
@@ -2751,7 +2792,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
 
 <div class="sheet-overlay" id="sheetOverlay" onclick="if(event.target===this) closeSheet()">
   <div class="sheet">
-    <div class="sheet-header"><h3>Comments</h3><button class="sheet-close" onclick="closeSheet()">✕</button></div>
+    <div class="sheet-header"><h3>Comments</h3><button class="sheet-close" onclick="closeSheet()">×</button></div>
     <div class="comment-emoji-bar">
       <button type="button" class="comment-emoji-chip" onclick="insertCommentEmoji('sheetCommentText','🔥')">🔥</button>
       <button type="button" class="comment-emoji-chip" onclick="insertCommentEmoji('sheetCommentText','❤️')">❤️</button>
@@ -2776,7 +2817,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
 
 <div class="sheet-overlay" id="editSheetOverlay" onclick="if(event.target===this) closeEditSheet()">
   <div class="sheet" style="max-height:85vh;overflow-y:auto;">
-    <div class="sheet-header"><h3>Edit</h3><button class="sheet-close" onclick="closeEditSheet()">✕</button></div>
+    <div class="sheet-header"><h3>Edit</h3><button class="sheet-close" onclick="closeEditSheet()">×</button></div>
     <form id="editShortForm">
       <label style="display:block;font-size:13px;color:var(--cream-dim);margin:10px 0 6px;">Title</label>
       <input type="text" id="editShortTitle" style="width:100%;background:var(--field);border:1px solid var(--gold-line);border-radius:8px;padding:9px 12px;color:var(--cream);font-family:'Mukta',sans-serif;font-size:14px;">
@@ -2896,7 +2937,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
 <!-- ===== NOTIFICATIONS ===== -->
 <div class="sheet-overlay" id="notifOverlay" onclick="if(event.target===this) closeNotifications()">
   <div class="sheet" style="max-height:78vh;overflow-y:auto;">
-    <div class="sheet-header"><h3>Notifications</h3><button class="sheet-close" onclick="closeNotifications()">✕</button></div>
+    <div class="sheet-header"><h3>Notifications</h3><button class="sheet-close" onclick="closeNotifications()">×</button></div>
     <div id="notifList"></div>
   </div>
 </div>
@@ -2904,7 +2945,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
 <!-- ===== PROFILE MENU ===== -->
 <div class="sheet-overlay" id="profileMenuOverlay" onclick="if(event.target===this) closeProfileMenu()">
   <div class="sheet" style="max-height:82vh;overflow-y:auto;">
-    <div class="sheet-header"><h3 id="profileMenuTitle">Menu</h3><button class="sheet-close" onclick="closeProfileMenu()">✕</button></div>
+    <div class="sheet-header"><h3 id="profileMenuTitle">Menu</h3><button class="sheet-close" onclick="closeProfileMenu()">×</button></div>
     <div id="profileMenuBody"></div>
   </div>
 </div>
@@ -2912,7 +2953,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
 <div class="story-views-overlay" id="storyViewsOverlay">
   <div class="story-views-header">
     <div style="font-family:'Baloo 2',sans-serif;font-size:18px;font-weight:800;color:#fff;margin-right:auto;">Story Activity</div>
-    <button onclick="closeStoryViewsSheet()">✕</button>
+    <button onclick="closeStoryViewsSheet()">×</button>
   </div>
   <div class="story-views-preview-row" id="storyViewsPreviewWrap"></div>
   <div class="story-views-tabs">
@@ -2947,7 +2988,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
     <button type="button" class="story-viewer-close" id="storyViewerMuteBtn" onclick="toggleStoryViewerSound(event)" title="Sound on/off" style="font-size:16px;display:none;">🔊</button>
     <button class="story-viewer-close hidden" id="storyDeleteBtn" onclick="deleteCurrentStory()" style="font-size:15px;">🗑️</button>
     <button class="story-viewer-close hidden" id="storyHighlightDeleteBtn" onclick="deleteHighlight(currentStoryUserQueue[currentStoryGroupIndex] && currentStoryUserQueue[currentStoryGroupIndex].highlightId)" style="font-size:13px;" title="Delete highlight">⭐🗑️</button>
-    <button class="story-viewer-close" onclick="closeStoryViewer()">✕</button>
+    <button class="story-viewer-close" onclick="closeStoryViewer()">×</button>
   </div>
   <div class="story-media-area" id="storyMediaArea">
     <div id="storyLoadingSpinner" class="hidden" style="position:absolute;z-index:3;color:#fff;font-size:13px;background:rgba(0,0,0,0.5);padding:8px 14px;border-radius:999px;">Loading story…</div>
@@ -3000,7 +3041,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
   <div class="chat-header">
     <button class="chat-header-back" onclick="closeOtherProfile()">←</button>
     <span class="chat-header-name" id="otherProfileHeaderName" style="flex:1;"></span>
-    <button class="chat-input-icon-btn" style="font-size:20px;" onclick="openProfileSafetyMenu()">⋮</button>
+    <button class="chat-input-icon-btn" style="font-size:20px;" onclick="openProfileSafetyMenu()"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button>
   </div>
   <div class="profile-wrap" id="otherProfileContent" style="overflow-y:auto;flex:1;"></div>
 </div>
@@ -3062,7 +3103,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
       <div style="font-size:11.5px;font-weight:700;color:var(--marigold);" id="chatReplySenderLabel">Replying to</div>
       <div style="font-size:12.5px;color:var(--cream-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" id="chatReplyTextLabel"></div>
     </div>
-    <button type="button" class="chat-attach-cancel" onclick="clearChatReplyTarget()">✕</button>
+    <button type="button" class="chat-attach-cancel" onclick="clearChatReplyTarget()">×</button>
   </div>
   <div class="chat-attach-preview hidden" id="chatAttachPreview"></div>
   <div class="chat-recording-row hidden" id="chatRecordingRow" style="justify-content:space-between;padding:10px 14px;">
@@ -3088,7 +3129,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
 <!-- ===== SEND TO (share short into chat) ===== -->
 <div class="sheet-overlay" id="sendToOverlay" onclick="if(event.target===this) closeSendTo()">
   <div class="sheet" style="max-height:82vh;overflow-y:auto;">
-    <div class="sheet-header"><h3>Send To</h3><button class="sheet-close" onclick="closeSendTo()">✕</button></div>
+    <div class="sheet-header"><h3>Send To</h3><button class="sheet-close" onclick="closeSendTo()">×</button></div>
     <input type="text" class="sendto-search" id="sendToSearch" placeholder="Search" oninput="filterSendToGrid(this.value)">
     <div class="sendto-grid" id="sendToList"></div>
     <div style="display:flex;gap:8px;margin:10px 0;">
@@ -3106,7 +3147,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
 <!-- ===== FOLLOWING / FOLLOWERS LIST ===== -->
 <div class="sheet-overlay" id="userListOverlay" onclick="if(event.target===this) closeUserList()">
   <div class="sheet" style="max-height:78vh;overflow-y:auto;">
-    <div class="sheet-header"><h3 id="userListTitle">Following</h3><button class="sheet-close" onclick="closeUserList()">✕</button></div>
+    <div class="sheet-header"><h3 id="userListTitle">Following</h3><button class="sheet-close" onclick="closeUserList()">×</button></div>
     <div id="userListBody"></div>
   </div>
 </div>
@@ -3119,7 +3160,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
 <!-- ===== EDIT CHAT MESSAGE ===== -->
 <div class="sheet-overlay" id="chatEditOverlay" onclick="if(event.target===this) closeChatEdit()">
   <div class="sheet">
-    <div class="sheet-header"><h3>Edit Message</h3><button class="sheet-close" onclick="closeChatEdit()">✕</button></div>
+    <div class="sheet-header"><h3>Edit Message</h3><button class="sheet-close" onclick="closeChatEdit()">×</button></div>
     <textarea id="chatEditText" maxlength="2000" style="width:100%;min-height:80px;background:var(--field);border:1px solid var(--gold-line);border-radius:8px;padding:9px 12px;color:var(--cream);font-family:'Mukta',sans-serif;font-size:14.5px;"></textarea>
     <button onclick="saveChatEdit()" style="margin-top:12px;width:100%;background:var(--marigold);color:#fff;border:none;border-radius:8px;padding:12px;font-weight:600;font-size:15px;cursor:pointer;">Save</button>
   </div>
@@ -3135,7 +3176,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
 <!-- ===== PROFILE QR CODE & SHAREABLE CARD ===== -->
 <div class="sheet-overlay" id="profileQrOverlay" onclick="if(event.target===this) closeProfileQr()">
   <div class="sheet" style="text-align:center;max-width:360px;margin:0 auto;">
-    <div class="sheet-header"><h3>Share Profile</h3><button class="sheet-close" onclick="closeProfileQr()">✕</button></div>
+    <div class="sheet-header"><h3>Share Profile</h3><button class="sheet-close" onclick="closeProfileQr()">×</button></div>
     <div id="profileQrCardBox" style="background:linear-gradient(145deg,#1b1630,#0f0c1d);border:1px solid var(--gold-line);border-radius:18px;padding:20px 16px;margin:8px 0 14px;box-shadow:0 10px 30px rgba(0,0,0,0.45);">
       <div id="profileQrAvatarWrap" style="margin:0 auto 8px;width:54px;height:54px;border-radius:50%;overflow:hidden;background:var(--marigold);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;color:#fff;"></div>
       <div id="profileQrUsername" style="font-family:'Baloo 2',sans-serif;font-size:19px;font-weight:800;color:#fff;"></div>
@@ -3196,7 +3237,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
 <!-- ===== POST INSIGHTS (creator analytics) ===== -->
 <div class="sheet-overlay" id="insightsOverlay" onclick="if(event.target===this) closeInsights()">
   <div class="sheet">
-    <div class="sheet-header"><h3>View Insights</h3><button class="sheet-close" onclick="closeInsights()">✕</button></div>
+    <div class="sheet-header"><h3>View Insights</h3><button class="sheet-close" onclick="closeInsights()">×</button></div>
     <div id="insightsBody"><p class="comment-empty">Loading...</p></div>
   </div>
 </div>
@@ -3204,7 +3245,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
 <!-- ===== ADD TO HIGHLIGHT (pick stories) ===== -->
 <div class="sheet-overlay" id="highlightPickerOverlay" onclick="if(event.target===this) closeHighlightPicker()">
   <div class="sheet" style="max-height:82vh;overflow-y:auto;">
-    <div class="sheet-header"><h3>New Highlight</h3><button class="sheet-close" onclick="closeHighlightPicker()">✕</button></div>
+    <div class="sheet-header"><h3>New Highlight</h3><button class="sheet-close" onclick="closeHighlightPicker()">×</button></div>
     <input type="text" id="highlightTitleInput" maxlength="30" placeholder="Highlight title (e.g. Travel)" style="width:100%;background:var(--field);border:1px solid var(--gold-line);border-radius:8px;padding:10px 12px;color:var(--cream);font-family:'Mukta',sans-serif;font-size:14.5px;margin-bottom:6px;">
     <div class="highlight-picker-list" id="highlightPickerList"></div>
     <button onclick="submitHighlight()" style="width:100%;background:var(--marigold);color:#fff;border:none;border-radius:8px;padding:12px;font-weight:600;font-size:15px;cursor:pointer;">Create Highlight</button>
@@ -3214,7 +3255,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
 <!-- ===== COLLAB (invite / manage) ===== -->
 <div class="sheet-overlay" id="collabOverlay" onclick="if(event.target===this) closeCollabSheet()">
   <div class="sheet">
-    <div class="sheet-header"><h3>🤝 Collab</h3><button class="sheet-close" onclick="closeCollabSheet()">✕</button></div>
+    <div class="sheet-header"><h3>🤝 Collab</h3><button class="sheet-close" onclick="closeCollabSheet()">×</button></div>
     <p id="collabStatusText" style="color:var(--cream-dim);font-size:13.5px;margin:0 0 10px;"></p>
     <input type="text" id="collabUserInput" placeholder="type a username — tap one from the list" oninput="collabSearchInput(this, 'sheetCollabPopup', 'sheet')" autocomplete="off" style="width:100%;background:var(--field);border:1px solid var(--gold-line);border-radius:8px;padding:10px 12px;color:var(--cream);font-family:'Mukta',sans-serif;font-size:14.5px;">
     <div class="collab-popup hidden" id="sheetCollabPopup"></div>
@@ -3240,14 +3281,14 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
 <!-- ===== SAFETY: report reason picker ===== -->
 <div class="sheet-overlay" id="reportOverlay" onclick="if(event.target===this) closeReportSheet()">
   <div class="sheet">
-    <div class="sheet-header"><h3>Report</h3><button class="sheet-close" onclick="closeReportSheet()">✕</button></div>
+    <div class="sheet-header"><h3>Report</h3><button class="sheet-close" onclick="closeReportSheet()">×</button></div>
     <div id="reportReasonList"></div>
   </div>
 </div>
 
 <!-- ===== CHAT MEDIA LIGHTBOX (view photo/video sent in DM) ===== -->
 <div class="chat-media-lightbox" id="chatMediaLightbox" onclick="if(event.target===this) closeChatMediaLightbox()">
-  <button class="chat-lightbox-close" onclick="closeChatMediaLightbox()">✕</button>
+  <button class="chat-lightbox-close" onclick="closeChatMediaLightbox()">×</button>
   <img id="chatLightboxImg" class="hidden" loading="lazy" decoding="async">
   <video id="chatLightboxVideo" class="hidden" controls playsinline autoplay></video>
 </div>
@@ -3255,7 +3296,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
 <div class="sheet-overlay" id="uploadModalOverlay" onclick="if(event.target===this) closeUploadModal()">
   <div class="sheet ig-up-sheet">
     <div class="ig-up-topbar">
-      <button type="button" class="ig-up-topbtn" id="igUpBackBtn" onclick="igUploadHeaderBack()">✕</button>
+      <button type="button" class="ig-up-topbtn" id="igUpBackBtn" onclick="igUploadHeaderBack()">×</button>
       <div id="igUpHeaderTitle" style="font-family:'Baloo 2',sans-serif;font-size:17px;font-weight:800;color:#fff;">New Full Video</div>
       <button type="button" class="ig-up-nextbtn" id="igUpNextBtn" onclick="igUploadHeaderNext()" disabled>Next →</button>
     </div>
@@ -3309,7 +3350,7 @@ html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
             <div id="igUpSongChip" class="ig-up-song-chip hidden" onclick="pickUploadSong()">
               <span class="ig-eq-bars"><i></i><i></i><i></i></span>
               <span id="igUpSongChipText" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
-              <button type="button" onclick="event.stopPropagation();clearUploadSongSelection()" style="background:none;border:none;color:#ff8585;font-weight:800;cursor:pointer;padding:0 2px;">✕</button>
+              <button type="button" onclick="event.stopPropagation();clearUploadSongSelection()" style="background:none;border:none;color:#ff8585;font-weight:800;cursor:pointer;padding:0 2px;">×</button>
             </div>
           </div>
 
@@ -3566,7 +3607,7 @@ function pickCollabUser(el, mode, popupId){
   qCollabSelected = user;
   document.getElementById('qCollab').classList.add('hidden');
   const chip = document.getElementById('qCollabChip');
-  chip.innerHTML = `🤝 @${escapeHtml(user.username)} <button type="button" onclick="clearUploadCollab()" aria-label="Remove">✕</button>`;
+  chip.innerHTML = `🤝 @${escapeHtml(user.username)} <button type="button" onclick="clearUploadCollab()" aria-label="Remove">×</button>`;
   chip.classList.remove('hidden');
 }
 function clearUploadCollab(){
@@ -4397,7 +4438,7 @@ async function renderProfile(){
   const hasOwnStory = !!((window.activeStoriesByUser||{})[currentUser.id] && (window.activeStoriesByUser||{})[currentUser.id].length);
 
   el.innerHTML = `
-    <button onclick="openProfileMenu()" style="position:absolute;top:16px;right:16px;background:transparent;border:none;color:var(--cream);font-size:22px;cursor:pointer;padding:4px 10px;">⋮</button>
+    <button onclick="openProfileMenu()" style="position:absolute;top:16px;right:16px;background:transparent;border:none;color:var(--cream);font-size:22px;cursor:pointer;padding:4px 10px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button>
     <div class="profile-top-row">
       <div style="position:relative;width:84px;height:84px;flex-shrink:0;">
         <div class="profile-avatar ${mine.vipRing && mine.vipRing !== 'none' && !hasOwnStory ? 'vip-ring-' + mine.vipRing : ''}" id="ownProfileAvatarWrap" onclick="openOwnAvatarMenu()" style="${hasOwnStory ? 'box-shadow:0 0 0 3px var(--ink),0 0 0 6px #7C5CFF;' : ''}">
@@ -4856,7 +4897,7 @@ async function openBlueTick(){
   el.id = 'blueOverlay';
   el.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:400;display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;';
   el.onclick = e => { if (e.target === el) el.remove(); };
-  el.innerHTML = '<div style="background:var(--panel);border:1px solid var(--gold-line);border-radius:16px;padding:20px;width:100%;max-width:390px;max-height:88vh;overflow-y:auto;color:var(--cream);box-sizing:border-box;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><div style="font-weight:800;font-size:18px;display:flex;align-items:center;gap:6px;"><span class="vbadge" style="width:20px;height:20px;font-size:12px;">✔</span> Blue Tick Verification</div><button type="button" onclick="document.getElementById(\'blueOverlay\').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">✕</button></div><div id="blueBody" style="font-size:13.5px;color:var(--cream-dim);">Loading…</div></div>';
+  el.innerHTML = '<div style="background:var(--panel);border:1px solid var(--gold-line);border-radius:16px;padding:20px;width:100%;max-width:390px;max-height:88vh;overflow-y:auto;color:var(--cream);box-sizing:border-box;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><div style="font-weight:800;font-size:18px;display:flex;align-items:center;gap:6px;"><span class="vbadge" style="width:20px;height:20px;font-size:12px;">✔</span> Blue Tick Verification</div><button type="button" onclick="document.getElementById(\'blueOverlay\').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">×</button></div><div id="blueBody" style="font-size:13.5px;color:var(--cream-dim);">Loading…</div></div>';
   document.body.appendChild(el);
   renderBlueTick();
 }
@@ -5086,7 +5127,17 @@ function renderSettingsPrivacyMenu(){
         <span id="sensitiveToggleDot" style="position:absolute;top:3px;left:${window.myShowSensitive !== false ? '21px' : '3px'};width:18px;height:18px;background:#fff;border-radius:50%;transition:0.2s;pointer-events:none;"></span>
       </label>
     </div>
-    ${menuRow(document.documentElement.getAttribute('data-theme') === 'light' ? '🌙' : '☀️', document.documentElement.getAttribute('data-theme') === 'light' ? 'Dark mode (black background)' : 'White mode (white background)', 'toggleAppTheme()')}
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 4px;border-bottom:1px solid var(--gold-line);">
+      <div style="max-width:78%;">
+        <div style="font-size:14.5px;font-weight:600;">🌙 Dark Mode</div>
+        <div style="font-size:12px;color:var(--cream-dim);margin-top:2px;">Switch between Dark (black) and White background</div>
+      </div>
+      <label style="position:relative;display:inline-block;width:42px;height:24px;flex-shrink:0;">
+        <input type="checkbox" id="darkModeToggle" ${document.documentElement.getAttribute('data-theme') !== 'light' ? 'checked' : ''} onchange="toggleAppTheme()" style="opacity:0;width:0;height:0;">
+        <span style="position:absolute;inset:0;background:${document.documentElement.getAttribute('data-theme') !== 'light' ? 'var(--marigold)' : 'rgba(128,128,128,0.3)'};border-radius:999px;transition:0.2s;pointer-events:none;"></span>
+        <span style="position:absolute;top:3px;left:${document.documentElement.getAttribute('data-theme') !== 'light' ? '21px' : '3px'};width:18px;height:18px;background:#fff;border-radius:50%;transition:0.2s;pointer-events:none;"></span>
+      </label>
+    </div>
         <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 4px;border-bottom:1px solid var(--gold-line);">
       <div style="max-width:78%;">
         <div style="font-size:14.5px;font-weight:600;">🔒 Private Account</div>
@@ -5811,14 +5862,14 @@ function renderHome(films) {
             ${renderRotatingPostSubtitleHtml(f, false)}
           </div>
           ${(currentUser && f.ownerId !== currentUser.id && !f.isFollowing) ? `<button class="feed-follow-btn" data-owner="${f.ownerId}" onclick="event.stopPropagation();followFromFeed('${f.ownerId}',this)">Follow</button>` : ''}
-          <button class="feed-act-btn" style="margin-left:auto;font-size:18px;" onclick="event.stopPropagation();openPostSafetyMenu('${f.id}')">⋮</button>
+          <button class="feed-act-btn" style="margin-left:auto;font-size:18px;" onclick="event.stopPropagation();openPostSafetyMenu('${f.id}')"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button>
         </div>
 
         <div class="card-media-box" data-id="${f.id}" data-short="${isShort ? '1' : '0'}" data-kind="${isPhoto ? 'photo' : (isShort ? 'short' : 'film')}">
           ${
             isPhoto
               ? (f.slideUrls ? carouselHtml(f) : `<img src="${f.posterUrl || ''}" alt="${escapeHtml(f.title)}" loading="lazy" decoding="async">`) + (f.song ? `<button class="mute-toggle-btn song-corner-mute" onclick="event.stopPropagation();toggleCardMute('${f.id}',this)">${songMutedPref ? '🔇' : '🔊'}</button>` : '')
-              : `<video src="${f.videoUrl}" poster="${f.posterUrl || ''}" preload="metadata" playsinline ${homeFeedSoundMuted ? 'muted' : ''} loop style="${(f.mediaFilter && typeof STORY_FILTER_CSS !== 'undefined' && STORY_FILTER_CSS[f.mediaFilter]) ? 'filter:' + STORY_FILTER_CSS[f.mediaFilter] + ';' : ''}"></video>${(f.overlayText && f.overlayText.text) ? `<div class="post-media-overlay-txt pos-${escapeAttr(f.overlayText.pos || 'bottom')} ${f.overlayText.style && f.overlayText.style !== 'classic' ? 'style-' + escapeAttr(f.overlayText.style) : ''}" style="color:${escapeAttr(f.overlayText.color || '#ffffff')};">${escapeHtml(f.overlayText.text)}</div>` : ''}${!isShort ? `<button type="button" class="landscape-toggle-btn" onclick="event.stopPropagation();openFilmInLandscape('${f.id}')" title="Watch in Landscape Fullscreen">⛶</button>` : ''}<button class="mute-toggle-btn card-mute-btn" onclick="event.stopPropagation();toggleCardMute('${f.id}',this)">${(homeFeedSoundMuted || (f.song && songMutedPref)) ? '🔇' : '🔊'}</button>`
+              : `<video src="${f.videoUrl}" poster="${f.posterUrl || ''}" preload="metadata" playsinline ${homeFeedSoundMuted ? 'muted' : ''} loop style="${(f.mediaFilter && typeof STORY_FILTER_CSS !== 'undefined' && STORY_FILTER_CSS[f.mediaFilter]) ? 'filter:' + STORY_FILTER_CSS[f.mediaFilter] + ';' : ''}"></video>${(f.overlayText && f.overlayText.text) ? `<div class="post-media-overlay-txt pos-${escapeAttr(f.overlayText.pos || 'bottom')} ${f.overlayText.style && f.overlayText.style !== 'classic' ? 'style-' + escapeAttr(f.overlayText.style) : ''}" style="color:${escapeAttr(f.overlayText.color || '#ffffff')};">${escapeHtml(f.overlayText.text)}</div>` : ''}${!isShort ? `<button type="button" class="landscape-toggle-btn" onclick="event.stopPropagation();openFilmInLandscape('${f.id}')" title="Watch in Landscape Fullscreen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>` : ''}<button class="mute-toggle-btn card-mute-btn" onclick="event.stopPropagation();toggleCardMute('${f.id}',this)">${(homeFeedSoundMuted || (f.song && songMutedPref)) ? '🔇' : '🔊'}</button>`
           }
         </div>
 
@@ -6034,7 +6085,7 @@ function renderShorts(shorts){
         <div><button class="short-action-btn" onclick="openSheet('${f.id}')">💬</button><div class="short-action-count" id="short-comment-${f.id}">${(f.comments || []).length}</div></div>
         <div><button class="short-action-btn" id="short-save-btn-${f.id}" onclick="toggleSaveShort('${f.id}', this)" style="font-size:26px;">${isSaved ? '🔖' : '📑'}</button><div class="short-action-count">Save</div></div>
         <div><button class="short-action-btn" onclick="shareShort('${f.id}')">↗</button><div class="short-action-count">Share</div></div>
-        <div><button class="short-action-btn" onclick="openMenu('${f.id}')">⋮</button></div>
+        <div><button class="short-action-btn" onclick="openMenu('${f.id}')"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button></div>
       </div>
       <div class="short-scrubber" onclick="seekShortFromBar(event, this)">
         <div class="short-scrubber-track"><div class="short-scrubber-fill" id="short-prog-${f.id}"></div></div>
@@ -6525,7 +6576,7 @@ function saveMyCommentToken(commentId, editToken){
             ${c.edited ? '<span style="color:var(--cream-dim);font-size:11px;">(edited)</span>' : ''}
           </div>
           ${hasMenu ? `
-            <button type="button" onclick="event.stopPropagation(); toggleCommentActions('${c.id}')" style="background:transparent;border:none;color:var(--cream-dim);font-size:16px;cursor:pointer;padding:2px 6px;">⋮</button>
+            <button type="button" onclick="event.stopPropagation(); toggleCommentActions('${c.id}')" style="background:transparent;border:none;color:var(--cream-dim);font-size:16px;cursor:pointer;padding:2px 6px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button>
           ` : ''}
         </div>
 
@@ -6747,7 +6798,7 @@ function renderUpNext(cur){
           <div class="yt-up-title">${escapeHtml(f.title)}</div>
           <div class="yt-up-sub">@${escapeHtml(f.ownerUsername || 'user')}${vb(f.ownerVerified)} · ▷ ${f.views || 0} views${f.uploadedAt ? ' · ' + storyTimeAgo(f.uploadedAt) : ''}</div>
         </div>
-        <button type="button" class="chat-input-icon-btn" style="font-size:18px;padding:2px 6px;" onclick="event.stopPropagation();openPostSafetyMenu('${f.id}')">⋮</button>
+        <button type="button" class="chat-input-icon-btn" style="font-size:18px;padding:2px 6px;" onclick="event.stopPropagation();openPostSafetyMenu('${f.id}')"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button>
       </div>
     </div>`;
   }).join('');
@@ -7101,7 +7152,7 @@ async function openProfilePhotoFeed(userId, startFilmId){
             ${renderRotatingPostSubtitleHtml(f, isPinned)}
           </div>
           ${(currentUser && f.ownerId !== currentUser.id && !f.isFollowing) ? `<button class="feed-follow-btn" data-owner="${f.ownerId}" onclick="event.stopPropagation();followFromFeed('${f.ownerId}',this)">Follow</button>` : ''}
-          <button class="feed-act-btn" style="margin-left:auto;font-size:18px;" onclick="event.stopPropagation();openPostSafetyMenu('${f.id}')">⋮</button>
+          <button class="feed-act-btn" style="margin-left:auto;font-size:18px;" onclick="event.stopPropagation();openPostSafetyMenu('${f.id}')"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button>
         </div>
 
         <div class="card-media-box" data-id="${f.id}" data-short="0" data-kind="photo">
@@ -7268,7 +7319,9 @@ function gridItemHtml(f, onclickJs, pinned){
   const isScheduled = f.publishAt && new Date(f.publishAt).getTime() > Date.now();
   const statusBadge = f.pendingReview ? '<span class="grid-badge" style="top:auto;bottom:26px;left:6px;right:auto;font-size:10px;">🛡️ Review</span>'
     : (isScheduled ? '<span class="grid-badge" style="top:auto;bottom:26px;left:6px;right:auto;font-size:10px;">⏳ Scheduled</span>' : '');
-  const viewsHtml = `<div class="shorts-grid-views" style="font-size:11.5px;bottom:6px;left:6px;">▶ ${f.views || 0}</div>`;
+  const igEyeSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.8));"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3" fill="#fff"/></svg>';
+  const viewFmt = Number(f.views || 0).toLocaleString('en-US');
+  const viewsHtml = `<div class="shorts-grid-views" style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;bottom:6px;left:7px;background:none;padding:0;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,0.9);">${igEyeSvg}<span>${viewFmt}</span></div>`;
   return `<div class="profile-mygrid-item" style="cursor:pointer;" onclick="${onclickJs}">${mediaHtml}${pinned ? '<span class="grid-badge pin">📌</span>' : ''}${n > 1 ? '<span class="grid-badge">❐</span>' : ''}${statusBadge}${viewsHtml}</div>`;
 }
 async function togglePinProfile(id){
@@ -7308,7 +7361,7 @@ function openNoteEditor(){
   el.innerHTML = `<div style="background:var(--panel);border:1px solid var(--gold-line);border-radius:18px;padding:18px;width:100%;max-width:380px;color:var(--cream);box-sizing:border-box;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
       <div style="font-weight:800;font-size:16.5px;">✨ Add 24h Note</div>
-      <button type="button" onclick="closeNoteEditor()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">✕</button>
+      <button type="button" onclick="closeNoteEditor()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">×</button>
     </div>
     <div style="font-size:12px;color:var(--cream-dim);margin-bottom:12px;">Choose either a short <b>Text Note</b> OR a <b>Music Note</b> (not both). Disappears after 24h.</div>
 
@@ -7513,7 +7566,7 @@ function openNoteViewPopup(note){
           <div style="font-size:15px;font-weight:800;color:var(--cream);">@${escapeHtml(note.username || (currentUser ? currentUser.username : 'user'))}${vb(note.verified)}</div>
           <div style="font-size:12px;color:var(--cream-dim);">Shared ${note.createdAt ? storyTimeAgo(note.createdAt) : 'recently'} · 24h Note</div>
         </div>
-        <button type="button" onclick="closeNoteViewPopup()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;padding:4px 6px;">✕</button>
+        <button type="button" onclick="closeNoteViewPopup()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;padding:4px 6px;">×</button>
       </div>
       ${bodyCard}
       ${actionsHtml}
@@ -7574,7 +7627,7 @@ async function loadAnnouncementBanner(){
     const a = (data.announcements || [])[0];
     const box = document.getElementById('announceBanner');
     if (a && box && localStorage.getItem('seenAnnouncement') !== a.id) {
-      box.innerHTML = `<div class="announce"><span>📢</span><div>${escapeHtml(a.message)}</div><button class="a-x" onclick="dismissAnnouncement('${a.id}')">✕</button></div>`;
+      box.innerHTML = `<div class="announce"><span>📢</span><div>${escapeHtml(a.message)}</div><button class="a-x" onclick="dismissAnnouncement('${a.id}')">×</button></div>`;
     }
     if (featRes && featRes.ok) {
       const fData = await featRes.json();
@@ -7598,7 +7651,7 @@ async function loadAnnouncementBanner(){
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
               ${b.ctaUrl ? `<a href="${escapeAttr(b.ctaUrl)}" style="background:#fff;color:#111;font-weight:800;font-size:12px;padding:7px 13px;border-radius:999px;text-decoration:none;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.2);">${escapeHtml(b.ctaText || 'Explore ↗')}</a>` : ''}
-              <button type="button" onclick="sessionStorage.setItem('dismissedHeroTitle', ${escapeAttr(JSON.stringify(b.title))});document.getElementById('featuredHeroBanner').classList.add('hidden');" style="background:rgba(0,0,0,0.28);border:none;color:#fff;width:26px;height:26px;border-radius:50%;cursor:pointer;font-size:13px;">✕</button>
+              <button type="button" onclick="sessionStorage.setItem('dismissedHeroTitle', ${escapeAttr(JSON.stringify(b.title))});document.getElementById('featuredHeroBanner').classList.add('hidden');" style="background:rgba(0,0,0,0.28);border:none;color:#fff;width:26px;height:26px;border-radius:50%;cursor:pointer;font-size:13px;">×</button>
             </div>
           </div>`;
         heroEl.classList.remove('hidden');
@@ -9652,15 +9705,15 @@ function updateStoryStudioLivePreview(){
   const badgesRow = document.getElementById('storyLiveBadgesRow');
   if (badgesRow) {
     const pills = [];
-    if (storyLocationTag) pills.push(`<span class="se-badge-pill" onclick="pickStoryLocation()" title="Tap to edit">📍 ${escapeHtml(storyLocationTag)} ✕</span>`);
-    if (storyMentionTag) pills.push(`<span class="se-badge-pill" onclick="pickStoryMention()" title="Tap to edit">@${escapeHtml(storyMentionTag)} ✕</span>`);
-    if (storyMoodSticker) pills.push(`<span class="se-badge-pill" onclick="setStoryMoodSticker('${escapeAttr(storyMoodSticker)}')" title="Tap to remove">${escapeHtml(storyMoodSticker)} ✕</span>`);
-    if (storyLinkObj && storyLinkObj.url) pills.push(`<span class="se-badge-pill" onclick="pickStoryLink()" title="Tap to edit">🔗 ${escapeHtml(storyLinkObj.label || 'Link')} ✕</span>`);
-    if (storyChosenPoll && storyChosenPoll.q) pills.push(`<span class="se-badge-pill" onclick="pickStoryPoll()" title="Tap to edit">📊 ${escapeHtml(storyChosenPoll.q)} ✕</span>`);
+    if (storyLocationTag) pills.push(`<span class="se-badge-pill" onclick="pickStoryLocation()" title="Tap to edit">📍 ${escapeHtml(storyLocationTag)} ×</span>`);
+    if (storyMentionTag) pills.push(`<span class="se-badge-pill" onclick="pickStoryMention()" title="Tap to edit">@${escapeHtml(storyMentionTag)} ×</span>`);
+    if (storyMoodSticker) pills.push(`<span class="se-badge-pill" onclick="setStoryMoodSticker('${escapeAttr(storyMoodSticker)}')" title="Tap to remove">${escapeHtml(storyMoodSticker)} ×</span>`);
+    if (storyLinkObj && storyLinkObj.url) pills.push(`<span class="se-badge-pill" onclick="pickStoryLink()" title="Tap to edit">🔗 ${escapeHtml(storyLinkObj.label || 'Link')} ×</span>`);
+    if (storyChosenPoll && storyChosenPoll.q) pills.push(`<span class="se-badge-pill" onclick="pickStoryPoll()" title="Tap to edit">📊 ${escapeHtml(storyChosenPoll.q)} ×</span>`);
     if (window.storySharedPost && window.storySharedPost.id) {
       const sp = window.storySharedPost;
       const ico = sp.type === 'photo' ? '🖼️ Photo' : (sp.type === 'short' ? '⚡ Reel' : '🎬 Video');
-      pills.push(`<span class="se-badge-pill" onclick="window.storySharedPost=null;updateStoryStudioLivePreview();" title="Tap to unlink post" style="border-color:#ffd166;color:#ffd166;">${ico} · @${escapeHtml(sp.ownerUsername || 'user')} ✕</span>`);
+      pills.push(`<span class="se-badge-pill" onclick="window.storySharedPost=null;updateStoryStudioLivePreview();" title="Tap to unlink post" style="border-color:#ffd166;color:#ffd166;">${ico} · @${escapeHtml(sp.ownerUsername || 'user')} ×</span>`);
     }
     badgesRow.innerHTML = pills.join('');
   }
@@ -11373,7 +11426,7 @@ function openGroupOrChannelInfo(){
     <div style="background:var(--panel);border:1px solid var(--gold-line);border-radius:16px;padding:20px;width:100%;max-width:395px;max-height:88vh;overflow-y:auto;color:var(--cream);box-sizing:border-box;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
         <h3 style="margin:0;font-size:17px;">${c.type === 'channel' ? '📢 Channel Info' : '👥 Group Info'}</h3>
-        <button type="button" onclick="document.getElementById('convoInfoSheet').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">✕</button>
+        <button type="button" onclick="document.getElementById('convoInfoSheet').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">×</button>
       </div>
 
       <div style="text-align:center;margin-bottom:14px;">
@@ -11532,7 +11585,7 @@ async function openAddMemberModal(convoId){
     <div style="background:var(--panel);border:1px solid var(--gold-line);border-radius:16px;padding:18px;width:100%;max-width:390px;max-height:86vh;display:flex;flex-direction:column;color:var(--cream);box-sizing:border-box;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <h3 style="margin:0;font-size:16.5px;">👥 Add Followers</h3>
-        <button type="button" onclick="document.getElementById('addMemberModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">✕</button>
+        <button type="button" onclick="document.getElementById('addMemberModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">×</button>
       </div>
       <div style="font-size:12px;color:var(--cream-dim);margin-bottom:10px;">Search and select from your followers to add them directly.</div>
       <input type="text" id="addMemberSearchInput" placeholder="🔍 Search your followers..." oninput="renderAddMemberFollowersList(this.value)" style="width:100%;padding:9px 12px;border-radius:999px;border:1px solid var(--gold-line);background:var(--field);color:var(--cream);font-size:13px;box-sizing:border-box;margin-bottom:10px;">
@@ -11632,7 +11685,7 @@ function openNewChannelModal(){
     <div style="background:var(--panel);border:1px solid var(--gold-line);border-radius:16px;padding:20px;width:100%;max-width:390px;color:var(--cream);box-sizing:border-box;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
         <h3 style="margin:0;font-size:17px;">📢 Create Broadcast Channel</h3>
-        <button type="button" onclick="document.getElementById('newChannelModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">✕</button>
+        <button type="button" onclick="document.getElementById('newChannelModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">×</button>
       </div>
       <form onsubmit="event.preventDefault();submitNewChannel();">
         <label style="display:block;font-size:12.5px;color:var(--cream-dim);margin-bottom:6px;">Channel Name *</label>
@@ -11693,7 +11746,7 @@ function openNewGroupModal(){
     <div style="background:var(--panel);border:1px solid var(--gold-line);border-radius:16px;padding:20px;width:100%;max-width:390px;max-height:88vh;overflow-y:auto;color:var(--cream);box-sizing:border-box;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
         <h3 style="margin:0;font-size:17px;">👥 Create New Group Chat</h3>
-        <button type="button" onclick="document.getElementById('newGroupModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">✕</button>
+        <button type="button" onclick="document.getElementById('newGroupModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">×</button>
       </div>
       <form onsubmit="event.preventDefault();submitNewGroup();">
         <label style="display:block;font-size:12.5px;color:var(--cream-dim);margin-bottom:6px;">Group Name *</label>
@@ -11816,7 +11869,7 @@ function openCreatePollModal(){
     <div style="background:var(--panel);border:1px solid var(--gold-line);border-radius:16px;padding:20px;width:100%;max-width:390px;color:var(--cream);box-sizing:border-box;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
         <h3 style="margin:0;font-size:17px;">📊 Create Interactive Poll</h3>
-        <button type="button" onclick="document.getElementById('pollModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">✕</button>
+        <button type="button" onclick="document.getElementById('pollModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">×</button>
       </div>
       <form onsubmit="event.preventDefault();submitChatPoll();">
         <label style="display:block;font-size:12.5px;color:var(--cream-dim);margin-bottom:6px;">Question *</label>
@@ -11875,7 +11928,7 @@ function openSharePostInChatModal(){
     <div style="background:var(--panel);border:1px solid var(--gold-line);border-radius:16px;padding:18px;width:100%;max-width:410px;max-height:86vh;display:flex;flex-direction:column;color:var(--cream);box-sizing:border-box;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <h3 style="margin:0;font-size:16.5px;">🎬 Share Post or Reel in Chat</h3>
-        <button type="button" onclick="document.getElementById('sharePostChatModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">✕</button>
+        <button type="button" onclick="document.getElementById('sharePostChatModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">×</button>
       </div>
       <div style="display:flex;gap:8px;margin-bottom:10px;">
         <button type="button" id="spcTabMine" class="feed-chip active" style="flex:1;" onclick="switchShareChatPostTab('mine')">My Posts & Reels</button>
@@ -12248,7 +12301,7 @@ function scrollToChatMessage(msgId){
 function renderChatBubble(m, mine, showStatus){
   const rowCls = 'chat-msg-row ' + (mine ? 'mine' : 'theirs') + (m.unsent ? ' chat-msg-unsent' : '');
   const replyBtn = !m.unsent ? `<button class="chat-input-icon-btn" style="font-size:12px;padding:2px 5px;opacity:0.75;" title="Reply" onclick='setChatReplyTarget(${JSON.stringify(m.id)})'>↩️</button>` : '';
-  const menuBtn = `<button class="chat-input-icon-btn" style="font-size:13px;padding:2px 6px;" onclick='openChatMsgMenu(${JSON.stringify(m.id)})'>⋮</button>`;
+  const menuBtn = `<button class="chat-input-icon-btn" style="font-size:13px;padding:2px 6px;" onclick='openChatMsgMenu(${JSON.stringify(m.id)})'><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button>`;
   let bubbleInner = '';
 
   if (m.unsent) {
@@ -12334,8 +12387,8 @@ function renderChatBubble(m, mine, showStatus){
         <button type="button" class="profile-btn" style="padding:5px 10px;font-size:11.5px;flex:0 0 auto;" onclick="openSharedShort('${escapeAttr(m.shortId || '')}')">↗ View Post</button>
         ${canAct ? `
           <button type="button" class="profile-btn primary" style="padding:5px 12px;font-size:11.5px;flex:0 0 auto;" onclick="respondCollab('${escapeAttr(m.shortId || '')}','accept',this)">✔ Accept</button>
-          <button type="button" class="profile-btn" style="padding:5px 10px;font-size:11.5px;flex:0 0 auto;color:#e88a8a;" onclick="respondCollab('${escapeAttr(m.shortId || '')}','decline',this)">✕ Decline</button>
-        ` : `<span style="font-size:12px;font-weight:700;color:${st === 'accepted' ? '#5ad19a' : 'var(--cream-dim)'};">${st === 'accepted' ? '✔ Accepted' : (st === 'declined' ? '✕ Declined' : '⏳ Invite Pending')}</span>`}
+          <button type="button" class="profile-btn" style="padding:5px 10px;font-size:11.5px;flex:0 0 auto;color:#e88a8a;" onclick="respondCollab('${escapeAttr(m.shortId || '')}','decline',this)">× Decline</button>
+        ` : `<span style="font-size:12px;font-weight:700;color:${st === 'accepted' ? '#5ad19a' : 'var(--cream-dim)'};">${st === 'accepted' ? '✔ Accepted' : (st === 'declined' ? '× Declined' : '⏳ Invite Pending')}</span>`}
       </div>
     </div></div>`;
   } else if (m.type === 'short') {
@@ -12440,7 +12493,7 @@ function onChatMediaPicked(event){
   const preview = document.getElementById('chatAttachPreview');
   const url = URL.createObjectURL(file);
   const isVideo = file.type.startsWith('video');
-  preview.innerHTML = `${isVideo ? `<video src="${url}" muted></video>` : `<img src="${url}" loading="lazy" decoding="async">`}<span style="font-size:12.5px;color:var(--cream-dim);">${escapeHtml(file.name)}</span><button class="chat-attach-cancel" onclick="clearChatAttachPreview()">✕</button>`;
+  preview.innerHTML = `${isVideo ? `<video src="${url}" muted></video>` : `<img src="${url}" loading="lazy" decoding="async">`}<span style="font-size:12.5px;color:var(--cream-dim);">${escapeHtml(file.name)}</span><button class="chat-attach-cancel" onclick="clearChatAttachPreview()">×</button>`;
   preview.classList.remove('hidden');
 }
 function clearChatAttachPreview(){
@@ -13017,7 +13070,7 @@ function drawUserListRows(q){
         <span class="userlist-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@${escapeHtml(u.username)}</span>
       </div>
       ${u.isMe ? '' : `<button class="userlist-btn ${u.isFollowing ? '' : 'primary'}" onclick="toggleFollowInList('${u.id}', this)">${u.isFollowing ? 'Following' : 'Follow'}</button>`}
-      ${isMyFollowers && !u.isMe ? `<button class="userlist-btn" style="color:#e88a8a;border-color:#E63950;padding:6px 10px;" onclick="removeMyFollower('${u.id}')" title="Remove follower">✕</button>` : ''}
+      ${isMyFollowers && !u.isMe ? `<button class="userlist-btn" style="color:#e88a8a;border-color:#E63950;padding:6px 10px;" onclick="removeMyFollower('${u.id}')" title="Remove follower">×</button>` : ''}
     </div>
   `).join('') || '<p class="comment-empty">No matching users.</p>';
 }
@@ -13539,7 +13592,7 @@ function goIgUploadStep(stepNum){
   const hdr = document.getElementById('igUpHeaderTitle');
   if (s1) s1.classList.toggle('hidden', stepNum !== 1);
   if (s2) s2.classList.toggle('hidden', stepNum !== 2);
-  if (backBtn) backBtn.textContent = stepNum === 1 ? '✕' : '←';
+  if (backBtn) backBtn.textContent = stepNum === 1 ? '×' : '←';
   if (nextBtn) {
     nextBtn.textContent = stepNum === 1 ? 'Next →' : 'Share 🚀';
     nextBtn.disabled = stepNum === 1 ? !hasValidIgUploadMedia() : false;
@@ -13830,7 +13883,7 @@ window.UploadMgr = (function(){
       '<div class="upc-row">' +
         '<div class="upc-thumb" id="upc-thumb-' + job.id + '">' + thumb + '</div>' +
         '<div class="upc-info"><div class="upc-title">' + esc(job.meta.title) + '</div><div class="upc-status" id="upc-status-' + job.id + '"></div></div>' +
-        '<button class="upc-x" title="Cancel upload" onclick="UploadMgr.cancel(\'' + job.id + '\')">✕</button>' +
+        '<button class="upc-x" title="Cancel upload" onclick="UploadMgr.cancel(\'' + job.id + '\')">×</button>' +
       '</div>' +
       '<div class="upload-progress-track"><div class="upload-progress-fill" id="upc-fill-' + job.id + '"></div></div>' +
       '<div class="upload-banner-stats" id="upc-stats-' + job.id + '"></div>' +
@@ -14489,7 +14542,7 @@ function toggleMyUploadsBulkMode(){
 
 function updateMyUploadsBulkUi(){
   const btn = document.getElementById('myUpBulkToggleBtn');
-  if (btn) btn.textContent = myUploadsBulkMode ? '✕ Cancel' : '☑️ Select';
+  if (btn) btn.textContent = myUploadsBulkMode ? '× Cancel' : '☑️ Select';
   const bar = document.getElementById('myUploadsBulkBar');
   if (bar) bar.classList.toggle('hidden', !myUploadsBulkMode);
   const lbl = document.getElementById('myUpBulkCountLabel');
@@ -15343,7 +15396,7 @@ function openSuperThanksModal(filmId){
     <div class="settings-panel" style="max-width:400px;width:92%;margin:auto;background:var(--panel);border:1.5px solid rgba(255,209,102,0.55);border-radius:20px;padding:18px;box-shadow:0 16px 48px rgba(0,0,0,0.65);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <h3 style="margin:0;font-size:18px;color:#ffd166;">💎 Send Super Thanks</h3>
-        <button type="button" onclick="document.getElementById('superThanksOverlay').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">✕</button>
+        <button type="button" onclick="document.getElementById('superThanksOverlay').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">×</button>
       </div>
       <p style="font-size:12.5px;color:var(--cream-dim);margin:0 0 12px;">Support <b>@${escapeHtml(f.ownerUsername || 'creator')}</b> with a highlighted golden comment badge that stands out at the top of the conversation!</p>
       <div id="stTierGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
@@ -15666,7 +15719,7 @@ async function openCloseFriendsModal(){
           <span style="display:inline-flex;width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#00c853,#00e676);color:#03220f;align-items:center;justify-content:center;font-weight:900;">⭐</span>
           <h3 style="margin:0;font-size:17px;">Close Friends</h3>
         </div>
-        <button type="button" onclick="document.getElementById('closeFriendsModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">✕</button>
+        <button type="button" onclick="document.getElementById('closeFriendsModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">×</button>
       </div>
       <div style="font-size:12px;color:var(--cream-dim);margin-bottom:10px;">Stories shared with Close Friends show a <b style="color:#00e676;">🟢 Green Ring</b> and are only visible to people selected below.</div>
       <input type="text" id="cfSearchInp" placeholder="🔍 Search followers or following..." style="width:100%;padding:9px 12px;border-radius:999px;border:1px solid var(--gold-line);background:var(--field);color:var(--cream);font-size:13px;box-sizing:border-box;margin-bottom:10px;">
@@ -15772,7 +15825,7 @@ function openBioLinksHubSheet(links, username){
     <div style="background:var(--panel);border-top:1px solid var(--gold-line);border-radius:20px 20px 0 0;padding:20px 18px 28px;width:100%;max-width:480px;color:var(--cream);box-sizing:border-box;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
         <div style="font-family:'Baloo 2',sans-serif;font-size:17px;font-weight:800;">🔗 @${escapeHtml(username)}'s Links</div>
-        <button type="button" onclick="document.getElementById('bioLinksHubModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">✕</button>
+        <button type="button" onclick="document.getElementById('bioLinksHubModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">×</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:10px;">
         ${(links || []).map(l => `
@@ -15798,7 +15851,7 @@ function bioLinkEditorRowTemplate(idx, title, url){
   return `<div class="bio-link-edit-row" style="display:flex;gap:6px;align-items:center;">
     <input type="text" class="bio-link-title-inp" maxlength="40" placeholder="Label (e.g. YouTube)" value="${escapeHtml(title || '')}" style="flex:0 0 38%;margin:0;">
     <input type="text" class="bio-link-url-inp" maxlength="200" placeholder="https://..." value="${escapeHtml(url || '')}" style="flex:1;margin:0;">
-    <button type="button" onclick="this.parentElement.remove()" style="background:rgba(230,57,80,0.18);border:1px solid rgba(230,57,80,0.4);color:#ff8585;border-radius:8px;padding:8px 10px;cursor:pointer;flex-shrink:0;" title="Remove link">✕</button>
+    <button type="button" onclick="this.parentElement.remove()" style="background:rgba(230,57,80,0.18);border:1px solid rgba(230,57,80,0.4);color:#ff8585;border-radius:8px;padding:8px 10px;cursor:pointer;flex-shrink:0;" title="Remove link">×</button>
   </div>`;
 }
 
@@ -16160,7 +16213,7 @@ function openYtQualitySheet(ev, advancedMode){
         <div style="font-size:15px;font-weight:800;color:var(--cream);">
           ${advancedMode ? '<span onclick="openYtQualitySheet(null, false)" style="cursor:pointer;margin-right:10px;">←</span>' : ''}Quality for current video · <span style="color:var(--marigold);">${activeRes}</span>
         </div>
-        <button type="button" onclick="closeYtQualitySheet()" style="background:none;border:none;color:var(--cream-dim);font-size:19px;cursor:pointer;">✕</button>
+        <button type="button" onclick="closeYtQualitySheet()" style="background:none;border:none;color:var(--cream-dim);font-size:19px;cursor:pointer;">×</button>
       </div>
       ${bodyHtml}
     </div>
@@ -16296,7 +16349,7 @@ async function openFollowRequestsSheet(){
     <div style="width:100%;max-width:480px;background:var(--panel);border-top:1px solid var(--gold-line);border-radius:22px 22px 0 0;padding:18px 16px 26px;max-height:76vh;overflow-y:auto;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
         <div style="font-size:16px;font-weight:800;color:var(--cream);">👤 Follow Requests</div>
-        <button type="button" onclick="document.getElementById('followRequestsModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">✕</button>
+        <button type="button" onclick="document.getElementById('followRequestsModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">×</button>
       </div>
       <div id="followReqList"><p class="comment-empty">Loading...</p></div>
     </div>`;
@@ -16446,6 +16499,44 @@ if (!window._igSubTickerStarted) {
     });
   }, 2200);
 }
+</script>
+
+<script>
+// ===================== FULL VIDEO PLAYER UX GUARD (HUD WAKE, ESC CLOSE, SCROLL LOCK) =====================
+(function(){
+  const stage = document.getElementById('ytVideoStage');
+  const hud = document.getElementById('ytCustomHud');
+  const ov = document.getElementById('overlay');
+  if (stage && hud) {
+    // Desktop mousemove / pointermove wakes auto-hidden HUD so user is never trapped
+    stage.addEventListener('mousemove', () => {
+      if (hud.classList.contains('hud-hidden') && typeof showYtHudTemporarily === 'function') {
+        showYtHudTemporarily();
+      }
+    }, { passive: true });
+    // Direct tap/click on video when HUD is hidden always reveals HUD immediately
+    stage.addEventListener('click', () => {
+      if (hud.classList.contains('hud-hidden') && typeof showYtHudTemporarily === 'function') {
+        showYtHudTemporarily();
+      }
+    }, true);
+  }
+  // Escape key exits fullscreen or closes Full Video modal cleanly
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (ov && ov.classList.contains('open')) {
+      if (typeof closeModal === 'function') closeModal();
+    }
+  });
+  // Prevent background Home Feed from scrolling while Full Video overlay is open
+  if (ov && typeof MutationObserver !== 'undefined') {
+    const syncBodyScroll = () => {
+      const isOpen = ov.classList.contains('open') && !ov.classList.contains('p2p-mini-mode');
+      document.body.style.overflow = isOpen ? 'hidden' : '';
+    };
+    new MutationObserver(syncBodyScroll).observe(ov, { attributes: true, attributeFilter: ['class'] });
+  }
+})();
 </script>
 </body>
 </html>
