@@ -834,9 +834,37 @@ app.get('/sitemap.xml', (req, res) => {
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${baseUrl}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
   <url><loc>${baseUrl}/founder</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>${baseUrl}/privacy-policy.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>${baseUrl}/terms-of-service.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>${baseUrl}/security</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>${baseUrl}/login.html</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>${baseUrl}/signup.html</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
 </urlset>`);
+});
+
+app.get(['/privacy', '/privacy-policy'], (req, res) => res.redirect(301, '/privacy-policy.html'));
+app.get(['/terms', '/terms-of-service'], (req, res) => res.redirect(301, '/terms-of-service.html'));
+app.get('/security', (req, res) => {
+  res.set('Content-Type', 'text/html; charset=utf-8');
+  res.send(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Security &amp; Trust — YouSeries (TAMASHA)</title>
+<meta name="description" content="Learn how YouSeries (TAMASHA) protects user accounts and data with HTTPS/TLS encryption, HSTS, CSP headers, bcrypt password hashing, HttpOnly cookies, and rate limiting.">
+<style>body{margin:0;background:#0B0A1F;color:#EDEBFF;font-family:system-ui,-apple-system,sans-serif;line-height:1.6;padding:28px 18px;}
+.wrap{max-width:720px;margin:0 auto;background:#16122E;border:1px solid rgba(124,92,255,0.35);border-radius:16px;padding:26px;}
+h1{margin:0 0 8px;color:#fff;font-size:24px;} .sub{color:#A9A3C9;margin:0 0 18px;font-size:14px;}
+ul{padding-left:20px;} li{margin-bottom:10px;} a{color:#7C5CFF;}</style></head>
+<body><div class="wrap">
+<h1>🔒 Security &amp; Trust — YouSeries (TAMASHA)</h1>
+<p class="sub">Official security overview for <b>www.tamasha.qd.je</b></p>
+<ul>
+<li><b>HTTPS / TLS &amp; HSTS:</b> All traffic is encrypted via HTTPS with Strict-Transport-Security enabled.</li>
+<li><b>Password Protection:</b> User passwords are never stored in plain text — all passwords are salted and hashed with <b>bcrypt</b>.</li>
+<li><b>Session Security:</b> Authentication tokens are stored in <b>HttpOnly</b> cookies with active device session management and new-device login alerts.</li>
+<li><b>HTTP Security Headers:</b> Protected with Content-Security-Policy (CSP), X-Frame-Options (SAMEORIGIN), X-Content-Type-Options (nosniff), and Referrer-Policy.</li>
+<li><b>Abuse &amp; Spam Protection:</b> Tiered API rate limiting, phishing link warnings, Private Account mode, and moderation controls.</li>
+</ul>
+<p style="margin-top:18px;font-size:13.5px;">Read our <a href="/privacy-policy.html">Privacy Policy</a> · <a href="/terms-of-service.html">Terms of Service</a> · <a href="/founder">About Founder</a> · <a href="/">Back to Home</a></p>
+</div></body></html>`);
 });
 
 app.get('/robots.txt', (req, res) => {
