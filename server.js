@@ -785,8 +785,13 @@ app.get(['/founder', '/founder.html', '/about'], async (req, res) => {
     th { color:#a9a3c9; width:38%; font-weight:600; }
     td { color:#fff; font-weight:500; }
     .socials { display:flex; gap:10px; flex-wrap:wrap; margin-top:18px; }
-    .btn { display:inline-flex; align-items:center; gap:8px; padding:10px 16px; border-radius:12px; text-decoration:none; font-weight:700; font-size:14px; background:#7C5CFF; color:#fff; }
+    .btn { display:inline-flex; align-items:center; gap:10px; padding:11px 16px; border-radius:12px; text-decoration:none; font-weight:700; font-size:14px; background:#7C5CFF; color:#fff; transition:transform .15s ease, opacity .15s ease; }
+    .btn:active { transform:scale(0.97); }
+    .btn.ig { background:linear-gradient(135deg,#f09433 0%,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888 100%); box-shadow:0 6px 18px rgba(220,39,67,0.32); }
+    .btn.fb { background:#1877F2; box-shadow:0 6px 18px rgba(24,119,242,0.3); }
     .btn.sec { background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); }
+    .btn-logo { width:20px; height:20px; flex-shrink:0; display:inline-block; }
+    .btn-logo-img { width:20px; height:20px; border-radius:5px; object-fit:cover; flex-shrink:0; display:inline-block; }
   </style>
 </head>
 <body>
@@ -814,9 +819,18 @@ app.get(['/founder', '/founder.html', '/about'], async (req, res) => {
         <tr><th>Contact Email</th><td><a href="mailto:sohailp541@gmail.com" style="color:#a996ff;">sohailp541@gmail.com</a></td></tr>
       </table>
       <div class="socials">
-        <a class="btn" href="https://www.instagram.com/sohail_parvezofficial/" rel="me noopener" target="_blank">📸 Instagram (@sohail_parvezofficial)</a>
-        <a class="btn sec" href="https://www.facebook.com/share/1CKJdD67rj/" rel="me noopener" target="_blank">📘 Facebook Profile</a>
-        <a class="btn sec" href="${baseUrl}/">🎬 Open YouSeries (TAMASHA)</a>
+        <a class="btn ig" href="https://www.instagram.com/sohail_parvezofficial/" rel="me noopener" target="_blank">
+          <svg class="btn-logo" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+          <span>Instagram (@sohail_parvezofficial)</span>
+        </a>
+        <a class="btn fb" href="https://www.facebook.com/share/1CKJdD67rj/" rel="me noopener" target="_blank">
+          <svg class="btn-logo" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M22.675 0H1.325C.593 0 0 .593 0 1.325v21.351C0 23.407.593 24 1.325 24H12.82v-9.294H9.692v-3.622h3.128V8.413c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12V24h6.116c.73 0 1.323-.593 1.323-1.325V1.325C24 .593 23.407 0 22.675 0z"/></svg>
+          <span>Facebook Profile</span>
+        </a>
+        <a class="btn sec" href="${baseUrl}/">
+          <img class="btn-logo-img" src="${baseUrl}/icon-192.png" alt="YouSeries">
+          <span>Open YouSeries (TAMASHA)</span>
+        </a>
       </div>
     </article>
   </div>
