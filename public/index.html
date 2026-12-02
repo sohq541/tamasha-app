@@ -473,13 +473,13 @@
 .story-viewer-username{color:#fff;font-weight:700;font-size:14px;}
 .story-viewer-time{color:rgba(255,255,255,0.6);font-size:12px;}
 .story-viewer-close{margin-left:auto;background:transparent;border:none;color:#fff;font-size:22px;cursor:pointer;padding:4px 8px;}
-.story-media-area{flex:1;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;}
-.story-media-area img,.story-media-area video{max-width:100%;max-height:100%;object-fit:contain;}
+.story-media-area{flex:1;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;width:100%;background:#000;}
+.story-media-area img,.story-media-area video{width:100%;height:100%;object-fit:cover;display:block;}
 .story-tap-zone{position:absolute;top:0;bottom:70px;width:25%;z-index:5;}
 .story-tap-left{left:0;}
 .story-tap-right{right:0;}
 .story-tap-center{left:25%;width:50%;top:64px;bottom:82px;z-index:5;}
-.story-shared-post-pill{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);z-index:7;background:rgba(12,8,24,0.82);backdrop-filter:blur(12px);border:1.5px solid rgba(255,209,102,0.65);color:#fff;padding:8px 16px;border-radius:999px;font-size:13px;font-weight:800;display:inline-flex;align-items:center;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,0.55);cursor:pointer;white-space:nowrap;max-width:88%;overflow:hidden;text-overflow:ellipsis;pointer-events:auto;transition:transform .15s ease;}
+.story-shared-post-pill{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:7;background:rgba(12,10,22,0.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.22);color:rgba(255,255,255,0.95);padding:5px 12px;border-radius:999px;font-size:11.5px;font-weight:700;display:inline-flex;align-items:center;gap:5px;box-shadow:0 4px 14px rgba(0,0,0,0.4);cursor:pointer;white-space:nowrap;max-width:78%;overflow:hidden;text-overflow:ellipsis;pointer-events:auto;transition:transform .15s ease, opacity .2s ease;}
 .story-shared-post-pill:active{transform:translateX(-50%) scale(0.96);}
 .story-text-overlay{position:absolute;left:16px;right:16px;bottom:16px;color:#fff;font-size:20px;font-weight:700;text-align:center;text-shadow:0 2px 8px rgba(0,0,0,0.6);z-index:4;pointer-events:none;word-break:break-word;}
 .story-viewer-footer{display:flex;align-items:center;gap:10px;padding:12px 14px calc(14px + env(safe-area-inset-bottom));}
@@ -2442,11 +2442,6 @@ html[data-theme="light"] .seo-footer p{color:#4b4668 !important;}
         "@type": "Offer",
         "price": "0",
         "priceCurrency": "INR"
-      },
-      "aggregateRating": {
-        "@type": "AggregateRating",
-        "ratingValue": "4.9",
-        "ratingCount": "150"
       }
     },
     {
@@ -5242,7 +5237,7 @@ function renderHelpDesk(){
   setMenuTitle('Help Desk', true, 'renderSettingsPrivacyMenu()');
   const body = document.getElementById('profileMenuBody');
   body.innerHTML = `
-    <p style="font-size:13px;color:var(--cream-dim);margin:6px 0 14px;">Apni problem likho aur chaho to screenshot bhi attach karo. Jawab yahan aur email par milega.</p>
+    <p style="font-size:13px;color:var(--cream-dim);margin:6px 0 14px;">Describe your issue and optionally attach a screenshot. You'll receive a reply here and by email.</p>
     <label style="display:block;font-size:13px;color:var(--cream-dim);margin-bottom:6px;">Category</label>
     <select id="hdCategory" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--gold-line);background:rgba(255,255,255,0.04);color:var(--cream);margin-bottom:12px;box-sizing:border-box;">
       <option value="Upload / Media Issue">🎬 Upload / Video Issue</option>
@@ -5252,17 +5247,17 @@ function renderHelpDesk(){
       <option value="Report / Safety">🛡️ Report / Safety</option>
       <option value="General">💬 General Question</option>
     </select>
-    <label style="display:block;font-size:13px;color:var(--cream-dim);margin-bottom:6px;">Tumhara naam</label>
+    <label style="display:block;font-size:13px;color:var(--cream-dim);margin-bottom:6px;">Your name</label>
     <input type="text" id="hdName" value="${currentUser ? escapeHtml(currentUser.username) : ''}" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--gold-line);background:rgba(255,255,255,0.04);color:var(--cream);margin-bottom:12px;box-sizing:border-box;">
-    <label style="display:block;font-size:13px;color:var(--cream-dim);margin-bottom:6px;">Email (jawab yahan bhi bhejenge)</label>
+    <label style="display:block;font-size:13px;color:var(--cream-dim);margin-bottom:6px;">Email (replies are also sent here)</label>
     <input type="email" id="hdEmail" value="${currentUser && currentUser.email ? escapeHtml(currentUser.email) : ''}" placeholder="you@example.com" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--gold-line);background:rgba(255,255,255,0.04);color:var(--cream);margin-bottom:12px;box-sizing:border-box;">
     <label style="display:block;font-size:13px;color:var(--cream-dim);margin-bottom:6px;">Problem</label>
     <textarea id="hdProblem" placeholder="Describe your problem in detail..." style="width:100%;min-height:90px;padding:10px 12px;border-radius:8px;border:1px solid var(--gold-line);background:rgba(255,255,255,0.04);color:var(--cream);box-sizing:border-box;"></textarea>
-    <label style="display:block;font-size:13px;color:var(--cream-dim);margin:10px 0 6px;">📷 Screenshot attach karo (optional)</label>
+    <label style="display:block;font-size:13px;color:var(--cream-dim);margin:10px 0 6px;">📷 Attach screenshot (optional)</label>
     <input type="file" id="hdScreenshot" accept="image/*" style="width:100%;font-size:13px;color:var(--cream-dim);">
     <button type="button" id="hdSubmitBtn" onclick="submitHelpDesk()" style="width:100%;margin-top:14px;background:var(--marigold);color:#fff;border:none;border-radius:8px;padding:12px;font-weight:600;cursor:pointer;">Send Ticket</button>
     <div id="hdStatus" style="margin-top:8px;font-size:13px;color:var(--cream-dim);"></div>
-    <h3 style="font-size:13px;color:var(--cream-dim);text-transform:uppercase;letter-spacing:.5px;margin:22px 0 8px;">Tumhare Tickets</h3>
+    <h3 style="font-size:13px;color:var(--cream-dim);text-transform:uppercase;letter-spacing:.5px;margin:22px 0 8px;">Your Tickets</h3>
     <div id="hdMine"><div class="comment-empty">Loading…</div></div>
   `;
   loadMyHelpTickets();
@@ -5279,12 +5274,12 @@ async function loadMyHelpTickets(){
     const list = data.tickets || [];
     if (!list.length) { box.innerHTML = '<div class="comment-empty">No messages yet.</div>'; return; }
     box.innerHTML = list.map(t => {
-      const stBadge = t.status === 'answered' ? '<span style="color:var(--ok);font-size:12px;">✅ Jawab aaya</span>'
-        : t.status === 'closed' ? '<span style="color:var(--cream-dim);font-size:12px;">🔒 Off</span>'
+      const stBadge = t.status === 'answered' ? '<span style="color:var(--ok);font-size:12px;">✅ Answered</span>'
+        : t.status === 'closed' ? '<span style="color:var(--cream-dim);font-size:12px;">🔒 Closed</span>'
         : '<span style="color:#ffcf5c;font-size:12px;">⏳ Pending</span>';
       const thread = (t.replies || []).map(r => `
         <div style="margin-top:8px;padding:9px 12px;border-radius:12px;max-width:92%;word-break:break-word;font-size:13.5px;${r.from === 'admin' ? 'background:rgba(124,92,255,.18);margin-left:auto;' : 'background:rgba(255,255,255,.05);border:1px solid var(--gold-line);'}">
-          ${escapeHtml(r.text)}<div style="font-size:11px;color:var(--cream-dim);margin-top:3px;">${r.from === 'admin' ? 'Help Desk' : 'Tum'} · ${storyTimeAgo(r.at)}</div>
+          ${escapeHtml(r.text)}<div style="font-size:11px;color:var(--cream-dim);margin-top:3px;">${r.from === 'admin' ? 'Help Desk' : 'You'} · ${storyTimeAgo(r.at)}</div>
         </div>`).join('');
       return `<div style="border:1px solid var(--gold-line);border-radius:12px;padding:12px;margin-bottom:12px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -5297,7 +5292,7 @@ async function loadMyHelpTickets(){
         </div>
         ${thread}
         ${t.status !== 'closed' ? `<div style="display:flex;gap:8px;margin-top:10px;">
-          <input id="hdr-${t.id}" type="text" placeholder="Reply likho…" maxlength="1000" style="flex:1;padding:9px 10px;border-radius:8px;border:1px solid var(--gold-line);background:rgba(255,255,255,0.04);color:var(--cream);">
+          <input id="hdr-${t.id}" type="text" placeholder="Write a reply…" maxlength="1000" style="flex:1;padding:9px 10px;border-radius:8px;border:1px solid var(--gold-line);background:rgba(255,255,255,0.04);color:var(--cream);">
           <button type="button" onclick="replyMyHelpTicket('${t.id}')" style="background:var(--marigold);color:#fff;border:none;border-radius:8px;padding:0 14px;font-weight:600;cursor:pointer;">Send</button>
         </div>
         ${t.status === 'answered' ? `<button type="button" onclick="resolveMyHelpTicket('${t.id}')" style="margin-top:8px;width:100%;background:rgba(90,209,154,0.15);border:1px solid #5ad19a;color:#5ad19a;border-radius:8px;padding:8px;font-size:12.5px;font-weight:600;cursor:pointer;">👍 Problem Solved (Close Ticket)</button>` : ''}` : ''}
@@ -5309,12 +5304,12 @@ async function loadMyHelpTickets(){
 async function replyMyHelpTicket(id){
   const input = document.getElementById('hdr-' + id);
   const message = (input && input.value || '').trim();
-  if (!message) { showToast('Reply likho'); return; }
+  if (!message) { showToast('Please write a reply'); return; }
   try {
     const res = await fetch('/api/help-desk/' + id + '/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message }) });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Failed');
-    showToast('Reply bhej diya');
+    showToast('Reply sent');
     loadMyHelpTickets();
   } catch (e) { showToast(e.message); }
 }
@@ -8709,7 +8704,7 @@ async function generateAiUploadCaption(){
   const genre = (document.getElementById('qGenre') || {}).value || '';
   const typeEl = document.querySelector('input[name="qType"]:checked');
   const type = typeEl ? typeEl.value : 'video';
-  if (!title.trim()) { showToast('Pehle Title likho, phir AI Caption dabao!'); document.getElementById('qTitle').focus(); return; }
+  if (!title.trim()) { showToast('Please enter a title first before using AI Caption'); document.getElementById('qTitle').focus(); return; }
   const btn = document.getElementById('aiCaptionBtn');
   const desc = document.getElementById('qDescription');
   if (btn) { btn.disabled = true; btn.textContent = '✨ Writing…'; }
@@ -10924,7 +10919,7 @@ async function handleNotifClick(filmId, storyId, fromUserId, fromUsername, type,
           f = await res.json();
           if (f && f.id && !allFilms.some(x => x.id === f.id)) allFilms.unshift(f);
         } else {
-          showToast('Ye post ab available nahi hai (deleted)');
+          showToast('This post is no longer available');
           return;
         }
       } catch (e) {
@@ -15023,10 +15018,10 @@ function renderStoryViewerStickers(story){
     if (centerZone) centerZone.style.cursor = 'pointer';
     if (spCard) {
       const label = sp.type === 'photo'
-        ? `🖼️ Photo · @${escapeHtml(sp.ownerUsername || 'user')} · View Photo Feed ↗`
+        ? `🖼️ View Photo ↗`
         : (sp.type === 'short'
-            ? `⚡ Reel · @${escapeHtml(sp.ownerUsername || 'user')} · Watch in Shorts ↗`
-            : `🎬 Video · @${escapeHtml(sp.ownerUsername || 'user')} · Watch Video ↗`);
+            ? `⚡ Watch Reel ↗`
+            : `🎬 Watch Video ↗`);
       spCard.innerHTML = label;
       spCard.classList.remove('hidden');
     }

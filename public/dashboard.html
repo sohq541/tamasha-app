@@ -796,7 +796,7 @@ async function removeReported(id){
 
 let hdFilter = 'all', hdSearch = '';
 const HD_CANNED = [
-  ['Bug Fixed', 'Namaste! Humne is bug ko fix kar diya hai. Kripya app refresh karke check karein.'],
+  ['Bug Fixed', 'Hi! We have fixed this bug. Please refresh the app and check again.'],
   ['Feature Added', 'Dhanyavaad suggestion ke liye! Ye feature ab YouSeries me live ho chuka hai.'],
   ['Welcome Support', 'Namaste! Main Sohail Parvez (Founder & CEO). Aapki pareshani par hum turant kaam kar rahe hain.'],
   ['Report Action', 'Dhanyavaad! Humari moderation team ne aapki report par action le liya hai.']
@@ -856,7 +856,7 @@ function renderHelpdesk(){
           <button type="button" class="btn btn-ok" style="font-size:12px;padding:5px 10px;font-weight:700;display:inline-flex;align-items:center;gap:4px;" onclick="aiSuggestHelpReply('${t.id}', this)">✨ AI Auto-Write Reply</button>
           ${HD_CANNED.map(([lbl], idx) => `<button type="button" class="btn" style="font-size:11.5px;padding:4px 8px;" onclick="insertCannedReply('${escJs(t.id)}', ${idx})">⚡ ${esc(lbl)}</button>`).join('')}
         </div>
-        <textarea class="t" id="hr-${t.id}" placeholder="Jawab likho… (user ko app me aur email pe dikhega)" style="margin-top:10px;min-height:70px;"></textarea>
+        <textarea class="t" id="hr-${t.id}" placeholder="Write a reply… (visible to the user in-app and by email)" style="margin-top:10px;min-height:70px;"></textarea>
         <div class="row1" style="margin-top:8px;gap:6px;flex-wrap:wrap;">
           <button class="btn btn-ok" onclick="replyHelpdesk('${t.id}')">Send reply</button>
           <button class="btn" onclick="setHelpStatus('${t.id}','${t.status === 'closed' ? 'open' : 'closed'}')">${t.status === 'closed' ? 'Reopen' : 'Close'}</button>
@@ -908,7 +908,7 @@ async function deleteHelpdeskTicket(id){
 async function replyHelpdesk(id){
   const ta = document.getElementById('hr-' + id);
   const message = (ta && ta.value || '').trim();
-  if (!message) { alert('Jawab likho'); return; }
+  if (!message) { alert('Please write a reply'); return; }
   try {
     const res = await fetch('/api/admin/helpdesk/' + id + '/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message }) });
     const data = await res.json();
@@ -1396,7 +1396,7 @@ async function renderTools(){
     <div class="card">
       <b>📢 Send announcement</b>
       <div class="meta">All users will see it as a banner and in the notification list (and as a push, if they allowed it).</div>
-      <textarea class="t" id="annText" maxlength="300" placeholder="Jaise: Naya feature aa gaya — Carousel post try karo!"></textarea>
+      <textarea class="t" id="annText" maxlength="300" placeholder="e.g., New feature is live — try Carousel posts!"></textarea>
       <div class="row1" style="margin-top:8px;"><button class="btn btn-ok" onclick="sendAnnouncement()">📢 Send</button></div>
       ${ANN.length ? '<h3 class="sec">Past announcements</h3>' + ANN.map(x => `<div class="ev" style="align-items:center;"><div class="txt" style="flex:1;">${esc(x.message)}<div class="when">${ago(x.createdAt)}</div></div><button class="btn btn-danger" onclick="deleteAnnouncement('${x.id}')">Delete</button></div>`).join('') : ''}
     </div>
@@ -1468,7 +1468,7 @@ async function renderTools(){
 }
 async function sendAnnouncement(){
   const text = document.getElementById('annText').value.trim();
-  if (!text) { alert('Message likho'); return; }
+  if (!text) { alert('Please enter a message'); return; }
   if (!confirm('This message will go to all users. Send it?')) return;
   try {
     const res = await fetch('/api/admin/announce', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text }) });
@@ -1487,7 +1487,7 @@ async function saveBanned(){
     const res = await fetch('/api/admin/banned-words', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ words: document.getElementById('bannedText').value }) });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Failed');
-    status.textContent = '✅ Saved (' + data.words.length + ' shabd)';
+    status.textContent = '✅ Saved (' + data.words.length + ' words)';
   } catch (e) { status.textContent = '❌ ' + e.message; }
 }
 async function downloadBackupJson(){
