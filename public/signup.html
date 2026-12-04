@@ -2,105 +2,303 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Sign up — YouSeries</title>
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Mukta:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  :root{--ink:#0B0A1F;--panel:#16122E;--marigold:#7C5CFF;--cream:#EDEBFF;--cream-dim:#A9A3C9;--gold-line:rgba(124,92,255,0.35);}
-  *{box-sizing:border-box;}
-  body{margin:0;background:var(--ink);color:var(--cream);font-family:'Mukta',sans-serif;display:flex;justify-content:center;padding:50px 20px;}
-  .card{background:var(--panel);border:1px solid var(--gold-line);border-radius:14px;padding:32px;max-width:420px;width:100%;}
-  h1{font-family:'Baloo 2',sans-serif;color:var(--marigold);font-size:26px;margin:0 0 6px;}
-  p.sub{color:var(--cream-dim);font-size:14px;margin:0 0 24px;}
-  label{display:block;font-size:13.5px;color:var(--cream-dim);margin:16px 0 6px;}
-  input[type=text],input[type=email],input[type=password]{
-    width:100%;background:rgba(255,255,255,0.06);border:1px solid var(--gold-line);border-radius:8px;
-    padding:10px 12px;color:var(--cream);font-family:'Mukta',sans-serif;font-size:14.5px;
+  :root{
+    --bg:#070612;--card:rgba(20,17,38,0.84);--border:rgba(255,255,255,0.1);
+    --border-focus:#8b6cff;--accent:#7C5CFF;--accent2:#FF4B8B;
+    --text:#F5F3FF;--muted:#9E98B8;--input-bg:rgba(255,255,255,0.05);
+    --ok:#34d399;--err:#fb7185;
   }
-  .checkbox-row{display:flex;align-items:flex-start;gap:10px;margin-top:16px;}
-  .checkbox-row input{width:auto;margin-top:3px;}
-  .checkbox-row label{margin:0;font-size:13px;color:var(--cream-dim);}
-  button{margin-top:22px;width:100%;background:var(--marigold);color:#fff;border:none;border-radius:8px;
-    padding:13px;font-weight:600;font-size:15.5px;cursor:pointer;font-family:'Mukta',sans-serif;}
-  button:disabled{opacity:0.6;cursor:not-allowed;}
-  #status{margin-top:14px;font-size:13.5px;}
-  #status.err{color:#e88a8a;}
-  a.back{color:var(--cream-dim);font-size:13px;display:inline-block;margin-bottom:18px;}
-  a.link{color:var(--marigold);}
-  .divider{display:flex;align-items:center;gap:12px;margin:22px 0;color:var(--cream-dim);font-size:13px;}
-  .divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--gold-line);}
-  .google-btn{
-    display:flex;align-items:center;justify-content:center;gap:10px;width:100%;
-    background:rgba(255,255,255,0.06);border:1px solid var(--gold-line);border-radius:8px;
-    padding:12px;font-weight:600;font-size:14.5px;color:var(--cream);cursor:pointer;
-    font-family:'Mukta',sans-serif;text-decoration:none;
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0;min-height:100vh;color:var(--text);font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;
+    background:
+      radial-gradient(600px circle at 15% 10%, rgba(124,92,255,0.22), transparent 60%),
+      radial-gradient(500px circle at 85% 90%, rgba(255,75,139,0.16), transparent 60%),
+      var(--bg);
+    display:flex;align-items:center;justify-content:center;padding:24px 16px 44px;
   }
-  .google-btn:hover{background:rgba(255,255,255,0.12);}
+  .auth-card{
+    width:100%;max-width:420px;background:var(--card);
+    backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+    border:1px solid var(--border);border-radius:24px;padding:26px 22px 24px;
+    box-shadow:0 24px 64px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.08);
+  }
+  .top-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;}
+  .back-pill{
+    display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;
+    background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.09);
+    color:var(--muted);font-size:12.5px;font-weight:600;text-decoration:none;transition:all .15s;
+  }
+  .back-pill:hover{color:#fff;background:rgba(255,255,255,0.1);}
+  .brand-row{display:flex;align-items:center;gap:11px;margin-bottom:14px;}
+  .brand-logo{
+    width:42px;height:42px;border-radius:12px;object-fit:cover;
+    box-shadow:0 6px 18px rgba(124,92,255,0.35);background:linear-gradient(135deg,var(--accent),var(--accent2));
+  }
+  .brand-name{
+    font-size:13px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;
+    background:linear-gradient(90deg,#c4b5fd,#ff80b5);-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  }
+  h1{margin:0;font-size:23px;font-weight:800;letter-spacing:-0.4px;color:#fff;}
+  .sub{margin:0 0 18px;font-size:13.5px;color:var(--muted);line-height:1.45;}
+  .field{margin-bottom:13px;}
+  .field-label{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:600;color:#c7c1df;margin-bottom:6px;}
+  .input-box{
+    position:relative;display:flex;align-items:center;
+    background:var(--input-bg);border:1px solid rgba(255,255,255,0.11);border-radius:12px;
+    transition:border-color .16s, box-shadow .16s, background .16s;
+  }
+  .input-box:focus-within{
+    border-color:var(--border-focus);background:rgba(124,92,255,0.08);
+    box-shadow:0 0 0 3px rgba(124,92,255,0.18);
+  }
+  .in-ic{padding-left:13px;color:var(--muted);display:flex;align-items:center;flex-shrink:0;}
+  .input-box input, .input-box select{
+    width:100%;height:45px;background:transparent;border:none;outline:none;
+    color:#fff;font-family:inherit;font-size:14.5px;font-weight:500;padding:0 12px;
+  }
+  .input-box select option{background:#16122E;color:#fff;}
+  .input-box input::placeholder{color:rgba(158,152,184,0.65);}
+  .eye-btn{
+    background:none;border:none;color:var(--muted);padding:0 12px;height:45px;
+    cursor:pointer;display:flex;align-items:center;flex-shrink:0;
+  }
+  .eye-btn:hover{color:#fff;}
+  .otp-action-btn{
+    height:33px;margin-right:6px;padding:0 13px;border-radius:9px;border:none;flex-shrink:0;
+    background:rgba(124,92,255,0.24);color:#e4dcff;font-family:inherit;font-size:12.5px;font-weight:700;
+    cursor:pointer;white-space:nowrap;transition:all .15s;
+  }
+  .otp-action-btn:hover:not(:disabled){background:rgba(124,92,255,0.4);color:#fff;}
+  .otp-action-btn:disabled{opacity:0.55;cursor:not-allowed;}
+  .otp-input{letter-spacing:6px;font-size:17px !important;font-weight:700 !important;text-align:center;}
+  .pw-meter{height:3px;border-radius:99px;background:rgba(255,255,255,0.08);margin-top:6px;overflow:hidden;display:none;}
+  .pw-meter-bar{height:100%;width:0%;border-radius:99px;transition:width .2s ease, background .2s ease;}
+  .hint{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.4;min-height:15px;}
+  .check-card{
+    display:flex;align-items:flex-start;gap:10px;padding:11px 12px;margin:14px 0 6px;
+    border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);cursor:pointer;
+  }
+  .check-card input{margin-top:2px;width:16px;height:16px;accent-color:var(--accent);flex-shrink:0;cursor:pointer;}
+  .check-card span{font-size:12.5px;color:#c7c1df;line-height:1.4;}
+  .primary-btn{
+    width:100%;height:48px;margin-top:10px;border:none;border-radius:13px;
+    background:linear-gradient(135deg,#7C5CFF 0%,#5B3FE0 55%,#FF4B8B 130%);
+    color:#fff;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;
+    box-shadow:0 10px 26px rgba(124,92,255,0.38);transition:transform .14s ease, filter .15s ease;
+  }
+  .primary-btn:hover:not(:disabled){filter:brightness(1.06);}
+  .primary-btn:active:not(:disabled){transform:scale(0.985);}
+  .primary-btn:disabled{opacity:0.6;cursor:not-allowed;}
+  .status-box{margin-top:12px;font-size:13px;font-weight:600;line-height:1.45;text-align:center;min-height:18px;}
+  .status-box.err{color:var(--err);}
+  .status-box.ok{color:var(--ok);}
+  .footer-links{
+    margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.08);
+    display:flex;flex-direction:column;gap:8px;text-align:center;font-size:13px;color:var(--muted);
+  }
+  a.link{color:#b79eff;font-weight:700;text-decoration:none;}
+  a.link:hover{text-decoration:underline;}
+  .legal{font-size:11.5px;color:rgba(158,152,184,0.75);line-height:1.45;}
 </style>
 </head>
 <body>
-<div class="card">
-  <a class="back" href="/">← Back to YouSeries</a>
-  <h1>Create account</h1>
-  <p class="sub">Sign up and share your videos.</p>
+<div class="auth-card">
+  <div class="top-bar">
+    <a class="back-pill" href="/">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      Home
+    </a>
+    <span class="brand-name">YouSeries</span>
+  </div>
+
+  <div class="brand-row">
+    <img class="brand-logo" src="/icon-192.png" alt="YouSeries" onerror="this.style.display='none'">
+    <div><h1>Create account</h1></div>
+  </div>
+  <p class="sub">Verify your Gmail with OTP and start sharing videos, reels &amp; stories.</p>
 
   <form id="signupForm">
-    <label>Username</label>
-    <input type="text" id="username" required maxlength="20" placeholder="e.g. sohail_films">
-
-    <label>Email</label>
-    <input type="email" id="email" required placeholder="you@example.com">
-
-    <label>Password</label>
-    <input type="password" id="password" required minlength="6" placeholder="At least 6 characters">
-
-    <label>Security question (password bhoolne pe kaam aayega)</label>
-    <select id="securityQuestion" required style="width:100%;background:rgba(255,255,255,0.06);border:1px solid var(--gold-line);border-radius:8px;padding:10px 12px;color:var(--cream);font-family:'Mukta',sans-serif;font-size:14.5px;">
-      <option value="">-- Select a question --</option>
-      <option value="Aapke pehle pet ka naam?">Aapke pehle pet ka naam?</option>
-      <option value="Aapke school ka naam?">Aapke school ka naam?</option>
-      <option value="Aapki favorite movie?">Aapki favorite movie?</option>
-      <option value="Aapke shehar ka naam jahan aap bade hue?">Aapke shehar ka naam jahan aap bade hue?</option>
-    </select>
-
-    <label>Answer</label>
-    <input type="text" id="securityAnswer" required placeholder="Type your answer">
-
-    <div class="checkbox-row">
-      <input type="checkbox" id="ageConfirm" required>
-      <label for="ageConfirm">I confirm that I will not upload 18+ (adult) content.</label>
+    <div class="field">
+      <div class="field-label"><span>Username</span></div>
+      <div class="input-box">
+        <span class="in-ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+        <input type="text" id="username" required maxlength="20" placeholder="e.g. sohail_films" autocomplete="username">
+      </div>
     </div>
 
-    <button type="submit" id="submitBtn">Sign up</button>
-    <div id="status"></div>
+    <div class="field">
+      <div class="field-label"><span>Password</span><span id="pwStrengthLbl" style="font-size:11.5px;"></span></div>
+      <div class="input-box">
+        <span class="in-ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+        <input type="password" id="password" required minlength="6" placeholder="At least 6 characters" autocomplete="new-password" oninput="updatePwStrength(this.value)">
+        <button type="button" class="eye-btn" onclick="togglePw('password', this)" aria-label="Show password">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      <div class="pw-meter" id="pwMeter"><div class="pw-meter-bar" id="pwMeterBar"></div></div>
+    </div>
+
+    <div class="field">
+      <div class="field-label"><span>Gmail / Email</span></div>
+      <div class="input-box">
+        <span class="in-ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></span>
+        <input type="email" id="email" required placeholder="you@gmail.com" autocomplete="email">
+        <button type="button" class="otp-action-btn" id="sendOtpBtn" onclick="sendSignupOtp()">Send OTP</button>
+      </div>
+      <div class="hint" id="otpHint">Verify your Gmail with a 6-digit OTP before signing up.</div>
+    </div>
+
+    <div class="field">
+      <div class="field-label"><span>Email Verification OTP</span></div>
+      <div class="input-box">
+        <span class="in-ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+        <input type="text" id="otp" class="otp-input" required inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code">
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="field-label"><span>Security Question</span></div>
+      <div class="input-box">
+        <span class="in-ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
+        <select id="securityQuestion" required>
+          <option value="">Select a recovery question</option>
+          <option value="What is your first pet's name?">What is your first pet's name?</option>
+          <option value="What is your school's name?">What is your school's name?</option>
+          <option value="What is your favorite movie?">What is your favorite movie?</option>
+          <option value="Which city did you grow up in?">Which city did you grow up in?</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="field-label"><span>Security Answer</span></div>
+      <div class="input-box">
+        <span class="in-ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+        <input type="text" id="securityAnswer" required placeholder="Type your answer">
+      </div>
+    </div>
+
+    <label class="check-card" for="ageConfirm">
+      <input type="checkbox" id="ageConfirm" required>
+      <span>I confirm that I will not upload 18+ (adult) content and will follow community guidelines.</span>
+    </label>
+
+    <button type="submit" class="primary-btn" id="submitBtn">Create Account</button>
+    <div id="status" class="status-box"></div>
   </form>
 
-  <div class="divider"><span>or</span></div>
-  <a href="/api/auth/google" class="google-btn">
-    <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.6 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l6-6C34.6 6 29.6 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.6 16 18.9 13 24 13c3.1 0 5.8 1.1 8 3l6-6C34.6 6 29.6 4 24 4c-7.7 0-14.4 4.3-17.7 10.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 10-2 13.5-5.2l-6.2-5.2C29.3 35.4 26.8 36 24 36c-5.3 0-9.7-3.4-11.3-8.1l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.2 5.7l6.2 5.2C40.5 36 44 30.6 44 24c0-1.2-.1-2.3-.4-3.5z"/></svg>
-    Continue with Google
-  </a>
-
-  <p style="margin-top:20px;font-size:13.5px;color:var(--cream-dim);">Already have an account? <a class="link" href="/login.html">Log in</a></p>
-  <p style="margin-top:14px;font-size:12px;color:var(--cream-dim);">By continuing, you agree to our <a class="link" href="/terms-of-service.html">Terms of Service</a> and <a class="link" href="/privacy-policy.html">Privacy Policy</a>.</p>
+  <div class="footer-links">
+    <div>Already have an account? <a class="link" href="/login.html">Log in</a></div>
+    <div class="legal">By signing up, you agree to our <a class="link" href="/terms-of-service.html">Terms</a> and <a class="link" href="/privacy-policy.html">Privacy Policy</a>.</div>
+  </div>
 </div>
 
 <script>
+let otpTimer = null;
+
+function togglePw(id, btn){
+  const el = document.getElementById(id);
+  const show = el.type === 'password';
+  el.type = show ? 'text' : 'password';
+  btn.innerHTML = show
+    ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'
+    : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+}
+
+function updatePwStrength(val){
+  const meter = document.getElementById('pwMeter');
+  const bar = document.getElementById('pwMeterBar');
+  const lbl = document.getElementById('pwStrengthLbl');
+  if (!val) { meter.style.display = 'none'; lbl.textContent = ''; return; }
+  meter.style.display = 'block';
+  let score = 0;
+  if (val.length >= 6) score++;
+  if (val.length >= 9) score++;
+  if (/[A-Z]/.test(val) && /[0-9]/.test(val)) score++;
+  if (/[^A-Za-z0-9]/.test(val)) score++;
+  if (score <= 1) { bar.style.width = '30%'; bar.style.background = '#fb7185'; lbl.style.color = '#fb7185'; lbl.textContent = 'Weak'; }
+  else if (score === 2) { bar.style.width = '65%'; bar.style.background = '#fbbf24'; lbl.style.color = '#fbbf24'; lbl.textContent = 'Good'; }
+  else { bar.style.width = '100%'; bar.style.background = '#34d399'; lbl.style.color = '#34d399'; lbl.textContent = 'Strong'; }
+}
+
+function startOtpTimer(sec){
+  const btn = document.getElementById('sendOtpBtn');
+  clearInterval(otpTimer);
+  let left = sec || 60;
+  btn.disabled = true;
+  btn.textContent = left + 's';
+  otpTimer = setInterval(() => {
+    left--;
+    if (left <= 0) {
+      clearInterval(otpTimer);
+      btn.disabled = false;
+      btn.textContent = 'Resend';
+    } else {
+      btn.textContent = left + 's';
+    }
+  }, 1000);
+}
+
+async function sendSignupOtp(){
+  const email = (document.getElementById('email').value || '').trim();
+  const status = document.getElementById('status');
+  const hint = document.getElementById('otpHint');
+  const btn = document.getElementById('sendOtpBtn');
+  if (!email || !email.includes('@')) {
+    status.className = 'status-box err';
+    status.textContent = 'Please enter a valid Gmail / email address first.';
+    document.getElementById('email').focus();
+    return;
+  }
+  btn.disabled = true; btn.textContent = 'Sending...';
+  status.className = 'status-box'; status.textContent = '';
+  try {
+    const res = await fetch('/api/auth/send-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, purpose: 'signup' })
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Could not send OTP');
+    hint.style.color = '#34d399';
+    hint.textContent = '6-digit OTP sent to ' + email + ' (check Spam if needed).';
+    startOtpTimer(60);
+    document.getElementById('otp').focus();
+  } catch (err) {
+    status.className = 'status-box err';
+    status.textContent = err.message;
+    btn.disabled = false; btn.textContent = 'Send OTP';
+  }
+}
+
 document.getElementById('signupForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = document.getElementById('submitBtn');
   const status = document.getElementById('status');
+  const otp = (document.getElementById('otp').value || '').replace(/[^0-9]/g, '').trim();
+  if (otp.length !== 6) {
+    status.className = 'status-box err';
+    status.textContent = 'Please enter the 6-digit OTP sent to your Gmail.';
+    document.getElementById('otp').focus();
+    return;
+  }
   btn.disabled = true; btn.textContent = 'Creating account...';
-  status.className = ''; status.textContent = '';
+  status.className = 'status-box'; status.textContent = '';
 
   try {
     const res = await fetch('/api/signup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        username: document.getElementById('username').value,
-        email: document.getElementById('email').value,
+        username: document.getElementById('username').value.trim(),
+        email: document.getElementById('email').value.trim(),
         password: document.getElementById('password').value,
+        otp,
         ageConfirm: document.getElementById('ageConfirm').checked,
         securityQuestion: document.getElementById('securityQuestion').value,
         securityAnswer: document.getElementById('securityAnswer').value
@@ -110,9 +308,9 @@ document.getElementById('signupForm').addEventListener('submit', async (e) => {
     if (!res.ok) throw new Error(data.error || 'Signup failed');
     window.location.href = '/';
   } catch (err) {
-    status.className = 'err';
+    status.className = 'status-box err';
     status.textContent = err.message;
-    btn.disabled = false; btn.textContent = 'Sign up';
+    btn.disabled = false; btn.textContent = 'Create Account';
   }
 });
 </script>
