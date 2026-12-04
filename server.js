@@ -956,6 +956,7 @@ const gzStatic = new Map();
 app.use((req, res, next) => {
   if (req.method !== 'GET' || !/\bgzip\b/.test(req.headers['accept-encoding'] || '')) return next();
   const rel = req.path === '/' ? '/index.html' : req.path;
+  if (rel === '/login.html' || rel === '/signup.html') return next();
   if (!/\.(html|js|css|svg|json|txt)$/i.test(rel) || rel.includes('..')) return next();
   const file = path.join(__dirname, 'public', rel);
   if (!file.startsWith(path.join(__dirname, 'public'))) return next();
