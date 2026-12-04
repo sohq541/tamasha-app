@@ -1131,14 +1131,16 @@ const LOGIN_OTP_WIDGET_HTML = `
 <script>
 (function(){
   if (document.getElementById('ysOtpTriggerBtn')) return;
+  var googleBtn = document.querySelector('a[href*="/auth/google"], button[onclick*="google"], .google-btn');
   var form = document.querySelector('form') || document.querySelector('.card,.login-card,.box,main,body');
-  if (!form) return;
+  var anchor = googleBtn || form;
+  if (!anchor) return;
   var btn = document.createElement('button');
   btn.type = 'button';
   btn.id = 'ysOtpTriggerBtn';
   btn.innerHTML = '📧 Continue with Email OTP';
-  if (form.tagName === 'FORM') form.insertAdjacentElement('afterend', btn);
-  else form.appendChild(btn);
+  if (googleBtn || anchor.tagName === 'FORM') anchor.insertAdjacentElement('afterend', btn);
+  else anchor.appendChild(btn);
 
   var modal = document.getElementById('ysOtpModal');
   var step1 = document.getElementById('ysOtpStep1');
@@ -1218,7 +1220,7 @@ const LOGIN_OTP_WIDGET_HTML = `
   resendBtn.onclick = requestOtp;
   async function verifyOtp(){
     var email = (emailEl.value || '').trim();
-    var otp = (codeEl.value || '').replace(/\D/g, '').trim();
+    var otp = (codeEl.value || '').replace(/[^0-9]/g, '').trim();
     if (otp.length !== 6) { setMsg('Please enter the 6-digit OTP.'); return; }
     verifyBtn.disabled = true;
     setMsg('Verifying...', true);
@@ -1243,14 +1245,15 @@ const LOGIN_OTP_WIDGET_HTML = `
 })();
 </script>`;
 
-app.get(['/login.html', '/signup.html'], (req, res, next) => {
+app.get(['/login', '/login.html', '/signup', '/signup.html'], (req, res, next) => {
   try {
-    const pageName = req.path === '/signup.html' ? 'signup.html' : 'login.html';
+    const pageName = req.path.includes('signup') ? 'signup.html' : 'login.html';
     const pagePath = path.join(__dirname, 'public', pageName);
     if (!fs.existsSync(pagePath)) return next();
     let html = fs.readFileSync(pagePath, 'utf8');
-    if (!html.includes('ysOtpTriggerBtn') && html.includes('</body>')) {
-      html = html.replace('</body>', LOGIN_OTP_WIDGET_HTML + '\n</body>');
+    if (!html.includes('ysOtpTriggerBtn')) {
+      if (/<\/body>/i.test(html)) html = html.replace(/<\/body>/i, LOGIN_OTP_WIDGET_HTML + '\n</body>');
+      else html = html + LOGIN_OTP_WIDGET_HTML;
     }
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
