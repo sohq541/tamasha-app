@@ -152,7 +152,7 @@ setInterval(() => {
 app.use('/api/', (req, res, next) => {
   const ip = (req.ip || req.socket.remoteAddress || 'unknown').replace(/^::ffff:/, '');
   const p = req.path || '';
-  const isAuthRoute = /^\/(login|signup|forgot-password|admin\/login)/.test(p);
+  const isAuthRoute = /^\/(login|signup|forgot-password|admin\/login|auth\/send-otp|auth\/verify-otp)/.test(p);
   const isChunkOrPing = p.startsWith('/upload/mp/') || p === '/me/heartbeat' || /\/typing$/.test(p) || (p.startsWith('/admin/') && !isAuthRoute);
   const isWrite = req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS';
 
@@ -1084,6 +1084,180 @@ app.get(['/.well-known/assetlinks.json', '/assetlinks.json'], (req, res) => {
   ]);
 });
 
+// ===================== INJECT EMAIL OTP LOGIN UI INTO /login.html =====================
+const LOGIN_OTP_WIDGET_HTML = `
+<style>
+  #ysOtpTriggerBtn{width:100%;margin-top:10px;padding:11px 14px;border-radius:10px;border:1px solid rgba(124,92,255,0.45);background:rgba(124,92,255,0.14);color:inherit;font-weight:700;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .14s ease,background .15s ease;}
+  #ysOtpTriggerBtn:hover{background:rgba(124,92,255,0.24);}
+  #ysOtpTriggerBtn:active{transform:scale(0.98);}
+  #ysOtpModal{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.74);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:18px;}
+  #ysOtpModal.open{display:flex;}
+  .ys-otp-card{width:100%;max-width:370px;background:#16122E;color:#EDEBFF;border:1px solid rgba(124,92,255,0.4);border-radius:18px;padding:22px 20px;box-shadow:0 20px 50px rgba(0,0,0,0.6);font-family:system-ui,-apple-system,sans-serif;}
+  .ys-otp-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;}
+  .ys-otp-top h3{margin:0;font-size:18px;font-weight:800;color:#fff;}
+  .ys-otp-close{background:none;border:none;color:#A9A3C9;font-size:22px;cursor:pointer;padding:2px 6px;line-height:1;}
+  .ys-otp-sub{margin:0 0 14px;font-size:13px;color:#A9A3C9;line-height:1.45;}
+  .ys-otp-input{width:100%;box-sizing:border-box;padding:12px 13px;border-radius:10px;border:1px solid rgba(124,92,255,0.4);background:rgba(255,255,255,0.07);color:#fff;font-size:15px;outline:none;margin-bottom:10px;}
+  .ys-otp-input.code{text-align:center;font-size:22px;letter-spacing:8px;font-weight:800;}
+  .ys-otp-btn{width:100%;padding:12px;border-radius:10px;border:none;background:linear-gradient(135deg,#7C5CFF,#4361EE);color:#fff;font-weight:700;font-size:14.5px;cursor:pointer;}
+  .ys-otp-btn:disabled{opacity:0.6;cursor:not-allowed;}
+  .ys-otp-msg{margin-top:10px;font-size:12.5px;min-height:18px;line-height:1.4;}
+  .ys-otp-row{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12.5px;color:#A9A3C9;}
+  .ys-otp-link{background:none;border:none;color:#a996ff;font-weight:700;cursor:pointer;padding:0;font-size:12.5px;}
+  .ys-otp-link:disabled{opacity:0.45;cursor:not-allowed;}
+</style>
+<div id="ysOtpModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="ys-otp-card">
+    <div class="ys-otp-top">
+      <h3>📧 Login with Email OTP</h3>
+      <button type="button" class="ys-otp-close" onclick="document.getElementById('ysOtpModal').classList.remove('open')">×</button>
+    </div>
+    <p class="ys-otp-sub" id="ysOtpSub">Enter your Gmail / email address. We will send a 6-digit login code.</p>
+    <div id="ysOtpStep1">
+      <input type="email" id="ysOtpEmail" class="ys-otp-input" placeholder="you@gmail.com" autocomplete="email">
+      <button type="button" id="ysOtpSendBtn" class="ys-otp-btn">Send 6-Digit OTP</button>
+    </div>
+    <div id="ysOtpStep2" style="display:none;">
+      <input type="text" id="ysOtpCode" class="ys-otp-input code" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code">
+      <button type="button" id="ysOtpVerifyBtn" class="ys-otp-btn">Verify &amp; Login</button>
+      <div class="ys-otp-row">
+        <button type="button" class="ys-otp-link" id="ysOtpBackBtn">← Change Email</button>
+        <button type="button" class="ys-otp-link" id="ysOtpResendBtn" disabled>Resend in 45s</button>
+      </div>
+    </div>
+    <div class="ys-otp-msg" id="ysOtpMsg"></div>
+  </div>
+</div>
+<script>
+(function(){
+  if (document.getElementById('ysOtpTriggerBtn')) return;
+  var form = document.querySelector('form') || document.querySelector('.card,.login-card,.box,main,body');
+  if (!form) return;
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = 'ysOtpTriggerBtn';
+  btn.innerHTML = '📧 Continue with Email OTP';
+  if (form.tagName === 'FORM') form.insertAdjacentElement('afterend', btn);
+  else form.appendChild(btn);
+
+  var modal = document.getElementById('ysOtpModal');
+  var step1 = document.getElementById('ysOtpStep1');
+  var step2 = document.getElementById('ysOtpStep2');
+  var emailEl = document.getElementById('ysOtpEmail');
+  var codeEl = document.getElementById('ysOtpCode');
+  var sendBtn = document.getElementById('ysOtpSendBtn');
+  var verifyBtn = document.getElementById('ysOtpVerifyBtn');
+  var backBtn = document.getElementById('ysOtpBackBtn');
+  var resendBtn = document.getElementById('ysOtpResendBtn');
+  var msgEl = document.getElementById('ysOtpMsg');
+  var subEl = document.getElementById('ysOtpSub');
+  var timer = null;
+
+  function setMsg(txt, ok){
+    msgEl.textContent = txt || '';
+    msgEl.style.color = ok ? '#5ad19a' : '#ff8a9a';
+  }
+  function startCooldown(sec){
+    clearInterval(timer);
+    var left = sec || 45;
+    resendBtn.disabled = true;
+    resendBtn.textContent = 'Resend in ' + left + 's';
+    timer = setInterval(function(){
+      left--;
+      if (left <= 0) {
+        clearInterval(timer);
+        resendBtn.disabled = false;
+        resendBtn.textContent = 'Resend OTP';
+      } else {
+        resendBtn.textContent = 'Resend in ' + left + 's';
+      }
+    }, 1000);
+  }
+  btn.onclick = function(){
+    var existingEmail = document.querySelector('input[type="email"]');
+    if (existingEmail && existingEmail.value && !emailEl.value) emailEl.value = existingEmail.value.trim();
+    setMsg('');
+    modal.classList.add('open');
+    setTimeout(function(){ emailEl.focus(); }, 60);
+  };
+  backBtn.onclick = function(){
+    step2.style.display = 'none';
+    step1.style.display = 'block';
+    subEl.textContent = 'Enter your Gmail / email address. We will send a 6-digit login code.';
+    setMsg('');
+  };
+  async function requestOtp(){
+    var email = (emailEl.value || '').trim();
+    if (!email || !email.includes('@')) { setMsg('Please enter a valid email address.'); return; }
+    sendBtn.disabled = true;
+    resendBtn.disabled = true;
+    setMsg('Sending OTP to ' + email + '...', true);
+    try {
+      var res = await fetch('/api/auth/send-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email })
+      });
+      var d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'Could not send OTP');
+      step1.style.display = 'none';
+      step2.style.display = 'block';
+      subEl.textContent = 'Enter the 6-digit code sent to ' + email + ' (check Spam folder if not in Inbox).';
+      setMsg('✅ OTP sent! Valid for 5 minutes.', true);
+      codeEl.value = '';
+      setTimeout(function(){ codeEl.focus(); }, 60);
+      startCooldown(45);
+    } catch (e) {
+      setMsg(e.message || 'Failed to send OTP');
+      resendBtn.disabled = false;
+    } finally {
+      sendBtn.disabled = false;
+    }
+  }
+  sendBtn.onclick = requestOtp;
+  resendBtn.onclick = requestOtp;
+  async function verifyOtp(){
+    var email = (emailEl.value || '').trim();
+    var otp = (codeEl.value || '').replace(/\D/g, '').trim();
+    if (otp.length !== 6) { setMsg('Please enter the 6-digit OTP.'); return; }
+    verifyBtn.disabled = true;
+    setMsg('Verifying...', true);
+    try {
+      var res = await fetch('/api/auth/verify-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email, otp: otp })
+      });
+      var d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'Invalid OTP');
+      setMsg('✅ Logged in! Redirecting...', true);
+      window.location.href = '/';
+    } catch (e) {
+      setMsg(e.message || 'Verification failed');
+      verifyBtn.disabled = false;
+    }
+  }
+  verifyBtn.onclick = verifyOtp;
+  codeEl.addEventListener('keydown', function(e){ if (e.key === 'Enter') verifyOtp(); });
+  emailEl.addEventListener('keydown', function(e){ if (e.key === 'Enter') requestOtp(); });
+})();
+</script>`;
+
+app.get(['/login.html', '/signup.html'], (req, res, next) => {
+  try {
+    const pageName = req.path === '/signup.html' ? 'signup.html' : 'login.html';
+    const pagePath = path.join(__dirname, 'public', pageName);
+    if (!fs.existsSync(pagePath)) return next();
+    let html = fs.readFileSync(pagePath, 'utf8');
+    if (!html.includes('ysOtpTriggerBtn') && html.includes('</body>')) {
+      html = html.replace('</body>', LOGIN_OTP_WIDGET_HTML + '\n</body>');
+    }
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    return res.send(html);
+  } catch (e) { return next(); }
+});
+
 app.use(express.static(path.join(__dirname, 'public'), {
   setHeaders: (res, filePath) => {
     if (/\.(html|js|css)$/i.test(filePath)) {
@@ -1265,6 +1439,153 @@ app.post('/api/login', async (req, res) => {
     activateAccountToken(req, res, user.id, token);
     res.json({ id: user.id, email: user.email, username: user.username });
   } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ===================== BREVO EMAIL OTP LOGIN =====================
+const BREVO_API_KEY = process.env.BREVO_API_KEY || '';
+const BREVO_SENDER_EMAIL = process.env.BREVO_SENDER_EMAIL || 'sohailparvez541@gmail.com';
+const BREVO_SENDER_NAME = process.env.BREVO_SENDER_NAME || 'YouSeries (TAMASHA)';
+const emailOtpStore = new Map(); // emailLower -> { hash, expiresAt, sentAt, attempts }
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of emailOtpStore.entries()) {
+    if (!v || now > v.expiresAt + 60000) emailOtpStore.delete(k);
+  }
+}, 5 * 60 * 1000).unref();
+
+function hashOtpCode(emailLower, otp) {
+  return crypto.createHash('sha256').update(`${emailLower}:${otp}:${JWT_SECRET}`).digest('hex');
+}
+
+async function sendBrevoOtpEmail(toEmail, otp) {
+  const apiKey = process.env.BREVO_API_KEY || BREVO_API_KEY;
+  if (!apiKey) throw new Error('BREVO_API_KEY is not configured on Render.');
+  const senderEmail = process.env.BREVO_SENDER_EMAIL || BREVO_SENDER_EMAIL;
+  const htmlContent = `
+    <div style="font-family:system-ui,-apple-system,sans-serif;max-width:460px;margin:0 auto;padding:24px;background:#0B0A1F;color:#EDEBFF;border-radius:16px;">
+      <h2 style="margin:0 0 8px;color:#7C5CFF;">YouSeries (TAMASHA)</h2>
+      <p style="margin:0 0 16px;color:#A9A3C9;font-size:14px;">Use this 6-digit verification code to log in to your account:</p>
+      <div style="background:#16122E;border:1px solid rgba(124,92,255,0.45);border-radius:12px;padding:18px;text-align:center;font-size:32px;font-weight:800;letter-spacing:10px;color:#ffffff;">${otp}</div>
+      <p style="margin:16px 0 0;color:#A9A3C9;font-size:12.5px;">This code expires in <b>5 minutes</b>. Never share this OTP with anyone.</p>
+    </div>`;
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'accept': 'application/json',
+      'content-type': 'application/json',
+      'api-key': apiKey
+    },
+    body: JSON.stringify({
+      sender: { name: BREVO_SENDER_NAME, email: senderEmail },
+      to: [{ email: toEmail }],
+      subject: `${otp} is your YouSeries login code`,
+      htmlContent,
+      textContent: `Your YouSeries (TAMASHA) login OTP is ${otp}. It expires in 5 minutes. Never share this code with anyone.`
+    })
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    console.error('Brevo API error:', res.status, errText);
+    throw new Error('Could not send OTP email. Check Brevo sender verification or API key.');
+  }
+  return true;
+}
+
+app.post('/api/auth/send-otp', async (req, res) => {
+  try {
+    const email = String((req.body && req.body.email) || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      return res.status(400).json({ error: 'Please enter a valid email address' });
+    }
+    const existingOtp = emailOtpStore.get(email);
+    if (existingOtp && Date.now() - existingOtp.sentAt < 40 * 1000) {
+      const waitSec = Math.ceil((40 * 1000 - (Date.now() - existingOtp.sentAt)) / 1000);
+      return res.status(429).json({ error: `Please wait ${waitSec}s before requesting a new OTP` });
+    }
+    const users = await readUsers();
+    const user = users.find(u => (u.email || '').toLowerCase() === email);
+    if (user && user.suspended) {
+      return res.status(403).json({ error: 'This account has been suspended for violating community guidelines.' });
+    }
+    if (!user) {
+      const plat = (await storeTryReadJSON('platform-settings.json').catch(() => null)) || {};
+      if (plat.signupsEnabled === false) {
+        return res.status(403).json({ error: 'New signups are temporarily paused. Use an existing account.' });
+      }
+    }
+    const otp = String(crypto.randomInt(100000, 1000000));
+    await sendBrevoOtpEmail(email, otp);
+    emailOtpStore.set(email, {
+      hash: hashOtpCode(email, otp),
+      expiresAt: Date.now() + 5 * 60 * 1000,
+      sentAt: Date.now(),
+      attempts: 0
+    });
+    res.json({ success: true, isNewUser: !user });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to send OTP' });
+  }
+});
+
+app.post('/api/auth/verify-otp', async (req, res) => {
+  try {
+    const email = String((req.body && req.body.email) || '').trim().toLowerCase();
+    const otp = String((req.body && req.body.otp) || '').replace(/\D/g, '').trim();
+    if (!email || otp.length !== 6) {
+      return res.status(400).json({ error: 'Email and 6-digit OTP are required' });
+    }
+    const rec = emailOtpStore.get(email);
+    if (!rec) return res.status(400).json({ error: 'OTP not found or already used. Please request a new OTP.' });
+    if (Date.now() > rec.expiresAt) {
+      emailOtpStore.delete(email);
+      return res.status(400).json({ error: 'OTP has expired. Please request a new one.' });
+    }
+    if (rec.attempts >= 5) {
+      emailOtpStore.delete(email);
+      return res.status(429).json({ error: 'Too many wrong attempts. Please request a new OTP.' });
+    }
+    const expected = hashOtpCode(email, otp);
+    const ok = crypto.timingSafeEqual(Buffer.from(rec.hash), Buffer.from(expected));
+    if (!ok) {
+      rec.attempts++;
+      return res.status(401).json({ error: `Incorrect OTP (${5 - rec.attempts} attempts left)` });
+    }
+    emailOtpStore.delete(email);
+
+    const users = await readUsers();
+    let user = users.find(u => (u.email || '').toLowerCase() === email);
+    if (user && user.suspended) {
+      return res.status(403).json({ error: 'This account has been suspended for violating community guidelines.' });
+    }
+    if (!user) {
+      const baseName = email.split('@')[0].replace(/[^A-Za-z0-9_]/g, '').slice(0, 16) || 'user';
+      let uname = baseName;
+      while (users.some(u => (u.username || '').toLowerCase() === uname.toLowerCase())) {
+        uname = baseName + '_' + Math.floor(100 + Math.random() * 900);
+      }
+      user = {
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+        email,
+        username: uname,
+        passwordHash: null,
+        otpVerified: true,
+        usernameChanges: [],
+        bio: '',
+        website: '',
+        following: [],
+        createdAt: new Date().toISOString()
+      };
+      users.push(user);
+      await writeUsers(users);
+      sendAutoWelcomeDmIfEnabled(user).catch(() => {});
+    }
+    const token = signToken(user, await startSession(req, user));
+    activateAccountToken(req, res, user.id, token);
+    res.json({ success: true, id: user.id, email: user.email, username: user.username });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'OTP verification failed' });
+  }
 });
 
 app.post('/api/logout', async (req, res) => {
