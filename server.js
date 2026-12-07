@@ -3070,13 +3070,16 @@ app.post('/api/films/:id/watch-time', async (req, res) => {
     const films = await readFilms();
     const f = films.find(x => x.id === req.params.id);
     if (!f) return res.status(404).json({ error: 'Film not found' });
-    const seconds = Math.max(0, Math.min(parseFloat(req.body.seconds) || 0, 6 * 60 * 60));
+    const seconds = Math.max(0, Math.min(parseFloat(req.body && req.body.seconds) || 0, 6 * 60 * 60));
+    const isNewSession = !(req.body && req.body.isNewSession === false);
     if (seconds > 0) {
-      f.watchSeconds = (f.watchSeconds || 0) + seconds;
-      f.watchSamples = (f.watchSamples || 0) + 1;
+      f.watchSeconds = (Number(f.watchSeconds) || 0) + seconds;
+      if (isNewSession || !f.watchSamples) {
+        f.watchSamples = (Number(f.watchSamples) || 0) + 1;
+      }
       await writeFilms(films);
     }
-    res.json({ ok: true });
+    res.json({ ok: true, totalWatchSeconds: Math.round(f.watchSeconds || 0) });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -3099,9 +3102,11 @@ app.get('/api/films/:id/insights', async (req, res) => {
       await writeFilms(films);
     }
     const shares = f.shares || 0;
-    const avgWatchSeconds = f.watchSamples ? Math.round((f.watchSeconds || 0) / f.watchSamples) : 0;
+    const totalWatchSeconds = Math.round(Number(f.watchSeconds) || 0);
+    const sampleDenom = Math.max(Number(f.watchSamples) || 0, totalWatchSeconds > 0 ? 1 : 0);
+    const avgWatchSeconds = sampleDenom ? Math.round(totalWatchSeconds / sampleDenom) : 0;
     const likeRate = views > 0 ? Math.min(100, Math.round((likes / views) * 1000) / 10) : 0;
-    res.json({ views, likes, likeRate, shares, avgWatchSeconds, commentCount: (f.comments || []).length });
+    res.json({ views, likes, likeRate, shares, totalWatchSeconds, avgWatchSeconds, commentCount: (f.comments || []).length });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
