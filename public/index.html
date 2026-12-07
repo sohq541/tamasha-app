@@ -2373,6 +2373,9 @@ html[data-theme="light"] .seo-footer p{color:#4b4668 !important;}
 }
 
 #sendToList{max-height:42vh !important;overflow-y:auto !important;-webkit-overflow-scrolling:touch;padding-bottom:8px;}
+
+html[data-theme="light"] #loginWall input{background:rgba(255,255,255,0.06) !important;color:#fff !important;border-color:rgba(255,255,255,0.12) !important;}
+html[data-theme="light"] #loginWall #wallOtpInput{background:transparent !important;border-color:transparent !important;}
 </style>
 <script type="application/ld+json">
 {
@@ -6299,30 +6302,76 @@ function toggleShortMute(e, btn){
 }
 
 let shortsObserver = null;
-// ---- Watch-time tracking (creator analytics) ----
+// ---- Watch-time tracking (creator analytics — reliable across full videos, shorts & tab switches) ----
 const watchAccum = {};
 function watchTimeStart(filmId){
   if (!filmId) return;
-  if (!watchAccum[filmId]) watchAccum[filmId] = { startedAt: null, total: 0 };
-  watchAccum[filmId].startedAt = Date.now();
+  if (!watchAccum[filmId]) watchAccum[filmId] = { startedAt: null, total: 0, countedSession: false };
+  if (!watchAccum[filmId].startedAt) watchAccum[filmId].startedAt = Date.now();
 }
 function watchTimeStop(filmId){
   const a = watchAccum[filmId];
   if (!a || !a.startedAt) return;
-  a.total += (Date.now() - a.startedAt) / 1000;
+  const delta = (Date.now() - a.startedAt) / 1000;
+  if (delta > 0 && delta < 3600) a.total += delta;
   a.startedAt = null;
 }
-function watchTimeFlush(filmId){
-  if (!filmId) return;
-  watchTimeStop(filmId);
+function watchTimeFlush(filmId, keepRunning){
+  if (!filmId) return Promise.resolve();
   const a = watchAccum[filmId];
-  if (a && a.total > 1) {
-    fetch('/api/films/' + filmId + '/watch-time', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ seconds: Math.round(a.total) })
-    }).catch(() => {});
+  if (!a) return Promise.resolve();
+  const wasRunning = !!a.startedAt;
+  watchTimeStop(filmId);
+  const secs = Math.round(a.total);
+  a.total = 0;
+  let req = Promise.resolve();
+  if (secs >= 1) {
+    const isNewSession = !a.countedSession;
+    a.countedSession = true;
+    const payload = JSON.stringify({ seconds: secs, isNewSession });
+    if (!keepRunning && navigator.sendBeacon) {
+      try {
+        navigator.sendBeacon('/api/films/' + filmId + '/watch-time', new Blob([payload], { type: 'application/json' }));
+      } catch (e) {
+        req = fetch('/api/films/' + filmId + '/watch-time', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(() => {});
+      }
+    } else {
+      req = fetch('/api/films/' + filmId + '/watch-time', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(() => {});
+    }
   }
-  if (a) a.total = 0;
+  if (keepRunning && wasRunning) {
+    a.startedAt = Date.now();
+  } else if (!keepRunning) {
+    a.countedSession = false;
+  }
+  return req;
+}
+
+// Flush active watch-time every 12 seconds while playing and on tab hide / page close
+setInterval(() => {
+  Object.keys(watchAccum).forEach(fid => {
+    const a = watchAccum[fid];
+    if (a && a.startedAt && (Date.now() - a.startedAt) >= 10000) {
+      watchTimeFlush(fid, true);
+    }
+  });
+}, 12000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    Object.keys(watchAccum).forEach(fid => watchTimeFlush(fid, false));
+  }
+});
+window.addEventListener('pagehide', () => {
+  Object.keys(watchAccum).forEach(fid => watchTimeFlush(fid, false));
+});
+
+function formatWatchDuration(totalSec){
+  const s = Math.max(0, Math.round(Number(totalSec) || 0));
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const secs = s % 60;
+  if (hrs > 0) return `${hrs}h ${mins}m ${secs}s`;
+  return `${mins}m ${secs}s`;
 }
 
 async function openInsights(filmId){
@@ -6330,17 +6379,19 @@ async function openInsights(filmId){
   const body = document.getElementById('insightsBody');
   body.innerHTML = '<p class="comment-empty">Loading...</p>';
   try {
+    // Flush any live watch time for this video before fetching fresh insights
+    await watchTimeFlush(filmId, true);
     const res = await fetch('/api/films/' + filmId + '/insights');
     const d = await res.json();
     if (!res.ok) { body.innerHTML = `<p class="comment-empty">${escapeHtml(d.error || 'Insights failed to load')}</p>`; return; }
-    const mins = Math.floor(d.avgWatchSeconds / 60), secs = d.avgWatchSeconds % 60;
     body.innerHTML = `
       <div class="insights-stat-row"><span class="insights-stat-label">Total Views</span><span class="insights-stat-value">${d.views}</span></div>
       <div class="insights-stat-row"><span class="insights-stat-label">Likes</span><span class="insights-stat-value">${d.likes}</span></div>
       <div class="insights-stat-row"><span class="insights-stat-label">Like Rate</span><span class="insights-stat-value">${d.likeRate}%</span></div>
       <div class="insights-stat-row"><span class="insights-stat-label">Share Count</span><span class="insights-stat-value">${d.shares}</span></div>
       <div class="insights-stat-row"><span class="insights-stat-label">Comments</span><span class="insights-stat-value">${d.commentCount}</span></div>
-      <div class="insights-stat-row"><span class="insights-stat-label">Average Watch Time</span><span class="insights-stat-value">${mins}m ${secs}s</span></div>
+      <div class="insights-stat-row"><span class="insights-stat-label">Total Watch Time</span><span class="insights-stat-value">${formatWatchDuration(d.totalWatchSeconds || 0)}</span></div>
+      <div class="insights-stat-row"><span class="insights-stat-label">Average Watch Time</span><span class="insights-stat-value">${formatWatchDuration(d.avgWatchSeconds || 0)}</span></div>
     `;
   } catch (e) {
     body.innerHTML = '<p class="comment-empty">Couldn\'t load insights.</p>';
@@ -6998,7 +7049,8 @@ async function playFilm(id){
     playerEl.addEventListener('canplay', clearBufUi);
     playerEl.addEventListener('pause', () => { if (ytSpin) ytSpin.classList.remove('show'); });
     playerEl.addEventListener('play', () => { if (currentFilm) watchTimeStart(currentFilm.id); });
-    playerEl.addEventListener('pause', () => { if (currentFilm) { watchTimeStop(currentFilm.id); saveVideoResume(currentFilm.id, playerEl.currentTime, playerEl.duration); } });
+    playerEl.addEventListener('playing', () => { if (currentFilm) watchTimeStart(currentFilm.id); });
+    playerEl.addEventListener('pause', () => { if (currentFilm) { watchTimeFlush(currentFilm.id, false); saveVideoResume(currentFilm.id, playerEl.currentTime, playerEl.duration); } });
     playerEl.addEventListener('timeupdate', () => {
       if (currentFilm && !playerEl.paused && Math.floor(playerEl.currentTime) % 4 === 0) {
         saveVideoResume(currentFilm.id, playerEl.currentTime, playerEl.duration);
@@ -7006,7 +7058,7 @@ async function playFilm(id){
     });
     playerEl.addEventListener('ended', () => {
       if (!currentFilm) return;
-      watchTimeStop(currentFilm.id);
+      watchTimeFlush(currentFilm.id, false);
       saveVideoResume(currentFilm.id, 0, playerEl.duration);
       updateYtPlayPauseIcon();
       if (playerEl.loop) {
@@ -7028,6 +7080,7 @@ async function playFilm(id){
     });
   }
   if (isVid) {
+    if (!playerEl.paused && currentFilm) watchTimeStart(currentFilm.id);
     playerEl.onloadedmetadata = () => {
       const savedSec = getVideoResume(f.id);
       if (savedSec > 5 && isFinite(playerEl.duration) && savedSec < playerEl.duration - 5) {
