@@ -2461,6 +2461,11 @@ html[data-theme="light"] #loginWall #wallOtpInput{background:transparent !import
 </script>
 </head>
 <body>
+<div id="authGateSplash" style="position:fixed;inset:0;z-index:950;background:#070612;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;">
+  <img src="/icon-192.png" alt="YouSeries" style="width:58px;height:58px;border-radius:16px;box-shadow:0 10px 30px rgba(124,92,255,0.4);" onerror="this.style.display='none'">
+  <div style="font-family:'Baloo 2',system-ui,sans-serif;font-size:24px;font-weight:800;letter-spacing:1px;background:linear-gradient(90deg,#c4b5fd,#FF4B8B);-webkit-background-clip:text;background-clip:text;color:transparent;">YouSeries</div>
+</div>
+<script>setTimeout(function(){var s=document.getElementById('authGateSplash');if(s)s.remove();},4500);</script>
 <header>
   <div class="brand" onclick="switchTab('home');window.scrollTo({top:0,behavior:'smooth'});" title="YouSeries (Tamasha) — Social Media">
     <div class="ig-brand-logo">
@@ -3996,6 +4001,7 @@ async function loadProfile(){
     const res = await fetch('/api/me');
     currentUser = await res.json();
     if (!currentUser) renderLoginWall(); else { const lw = document.getElementById('loginWall'); if (lw) lw.remove(); }
+    const _sp = document.getElementById('authGateSplash'); if (_sp) _sp.remove();
     const headerRight = document.getElementById('headerRight');
     const gotApp = localStorage.getItem('appDownloaded') === '1';
     if (currentUser) {
@@ -4015,7 +4021,7 @@ async function loadProfile(){
             setTimeout(() => showBlueTickCelebration(currentUser.username), 600);
           }
         }
-      } catch (err) {}
+      } catch (err) { const _sp = document.getElementById('authGateSplash'); if (_sp) _sp.remove(); }
 
       headerRight.innerHTML = `
         <span id="notifBell" onclick="openNotifications()" style="position:relative;cursor:pointer;margin-right:14px;font-size:18px;">🔔<span id="notifBadge" class="hidden" style="position:absolute;top:-6px;right:-8px;background:#FF5C5C;color:#fff;font-size:10px;font-weight:700;border-radius:999px;min-width:16px;height:16px;display:flex;align-items:center;justify-content:center;padding:0 3px;">0</span></span>
