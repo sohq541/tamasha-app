@@ -4002,6 +4002,10 @@ async function loadProfile(){
     currentUser = await res.json();
     if (!currentUser) renderLoginWall(); else { const lw = document.getElementById('loginWall'); if (lw) lw.remove(); }
     const _sp = document.getElementById('authGateSplash'); if (_sp) _sp.remove();
+    if (currentUser && currentUser.pendingDeletion) {
+      renderPendingDeletionWall(currentUser.pendingDeletion);
+      return;
+    }
     const headerRight = document.getElementById('headerRight');
     const gotApp = localStorage.getItem('appDownloaded') === '1';
     if (currentUser) {
@@ -5537,20 +5541,118 @@ async function renderCommentsHistory(){
 }
 
 function confirmDeleteAccount(){
-  setMenuTitle('Delete Account', true, 'renderSettingsPrivacyMenu()');
+  setMenuTitle('Permanently Delete Account', true, 'renderSettingsPrivacyMenu()');
+  const reasons = [
+    'Privacy or security concerns',
+    'Taking a break from social media',
+    'Too many bugs or technical issues',
+    'Created a second account',
+    'Not finding enough useful content',
+    'Too many notifications or emails',
+    'Other'
+  ];
   document.getElementById('profileMenuBody').innerHTML = `
-    <p style="font-size:13.5px;color:var(--cream);line-height:1.6;margin-bottom:16px;">This action is <b>permanent</b>. Your account, all your uploaded videos/photos, and your profile will be deleted forever. This cannot be undone.</p>
-    <button type="button" onclick="finalDeleteAccount()" style="width:100%;background:#B33A3A;color:#fff;border:none;border-radius:8px;padding:12px;font-weight:600;cursor:pointer;">Yes, permanently delete</button>
+    <div style="background:rgba(230,57,80,0.12);border:1px solid rgba(230,57,80,0.45);border-radius:12px;padding:14px;margin-bottom:14px;">
+      <div style="font-size:14px;font-weight:700;color:#ff8fa3;margin-bottom:6px;">14-Day Permanent Deletion Timeline</div>
+      <ul style="margin:0;padding-left:18px;font-size:12.5px;color:var(--cream);line-height:1.6;">
+        <li>Your profile, videos, photos, and stories will be hidden immediately.</li>
+        <li>You have <b>14 days</b> to cancel deletion by logging back in.</li>
+        <li>After 14 days, <b>all your data</b> (posts, stories, chats, comments, likes, profile) will be permanently cleared.</li>
+        <li>You will receive a confirmation email now and a final email once permanent deletion is complete.</li>
+      </ul>
+    </div>
+    <div style="margin-bottom:12px;">
+      <label style="display:block;font-size:12.5px;font-weight:600;color:var(--cream);margin-bottom:6px;">Why are you permanently deleting your account? *</label>
+      <select id="delAccReason" style="width:100%;padding:11px 12px;border-radius:10px;background:var(--bg-card,#16122E);color:var(--cream,#fff);border:1px solid var(--border,rgba(255,255,255,0.15));font-size:13.5px;outline:none;">
+        <option value="">-- Select a reason --</option>
+        ${reasons.map(r => `<option value="${r}">${r}</option>`).join('')}
+      </select>
+    </div>
+    <div style="margin-bottom:14px;">
+      <label style="display:block;font-size:12.5px;font-weight:600;color:var(--cream-dim);margin-bottom:6px;">Additional feedback (optional)</label>
+      <textarea id="delAccDetails" rows="3" maxlength="500" placeholder="Tell us how we can improve..." style="width:100%;padding:10px 12px;border-radius:10px;background:var(--bg-card,#16122E);color:var(--cream,#fff);border:1px solid var(--border,rgba(255,255,255,0.15));font-size:13px;resize:vertical;box-sizing:border-box;outline:none;"></textarea>
+    </div>
+    <div id="delAccErr" style="color:#ff8fa3;font-size:12.5px;margin-bottom:10px;display:none;"></div>
+    <button type="button" id="delAccBtn" onclick="finalDeleteAccount()" style="width:100%;background:#B33A3A;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:700;font-size:14px;cursor:pointer;">Schedule Permanent Deletion (14 Days)</button>
   `;
 }
 
 async function finalDeleteAccount(){
-  if (!confirm('Are you absolutely sure? This cannot be undone.')) return;
+  const reasonEl = document.getElementById('delAccReason');
+  const detailsEl = document.getElementById('delAccDetails');
+  const errEl = document.getElementById('delAccErr');
+  const btn = document.getElementById('delAccBtn');
+  const reason = reasonEl ? reasonEl.value.trim() : '';
+  const details = detailsEl ? detailsEl.value.trim() : '';
+  if (!reason) {
+    if (errEl) { errEl.textContent = 'Please select a reason before continuing.'; errEl.style.display = 'block'; }
+    return;
+  }
+  if (errEl) errEl.style.display = 'none';
+  if (!confirm('Your account will be hidden now and permanently deleted with all data after 14 days. Continue?')) return;
   try {
-    const res = await fetch('/api/me/delete', { method: 'POST' });
-    if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.error || 'Delete failed'); }
+    if (btn) { btn.disabled = true; btn.textContent = 'Scheduling deletion...'; }
+    const res = await fetch('/api/me/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason, details })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || 'Delete request failed');
+    const delDate = d.deletionExecuteAt ? new Date(d.deletionExecuteAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '14 days';
+    alert('Your account is scheduled for permanent deletion on ' + delDate + '. A confirmation email has been sent to your registered email address.');
     window.location.href = '/';
-  } catch (err) { showToast(err.message); }
+  } catch (e) {
+    if (errEl) { errEl.textContent = e.message; errEl.style.display = 'block'; }
+    if (btn) { btn.disabled = false; btn.textContent = 'Schedule Permanent Deletion (14 Days)'; }
+  }
+}
+
+function renderPendingDeletionWall(info){
+  const existing = document.getElementById('pendingDeletionWall');
+  if (existing) existing.remove();
+  const delDate = info && info.executeAt ? new Date(info.executeAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '14 days';
+  const daysLeft = info && info.daysRemaining ? info.daysRemaining : 14;
+  const reason = (info && info.reason) ? info.reason : 'Not specified';
+  const wall = document.createElement('div');
+  wall.id = 'pendingDeletionWall';
+  wall.style.cssText = 'position:fixed;inset:0;z-index:99999;background:radial-gradient(circle at top,#1a1338 0%,#090817 75%);display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto;';
+  wall.innerHTML = `
+    <div style="max-width:430px;width:100%;background:rgba(20,16,42,0.92);border:1px solid rgba(255,95,126,0.35);border-radius:20px;padding:26px 22px;box-shadow:0 24px 60px rgba(0,0,0,0.65);text-align:center;color:#EDEBFF;">
+      <div style="width:56px;height:56px;border-radius:50%;background:rgba(230,57,80,0.18);border:1px solid rgba(230,57,80,0.5);display:flex;align-items:center;justify-content:center;margin:0 auto 14px;font-size:26px;">⏳</div>
+      <h2 style="margin:0 0 8px;font-size:20px;font-weight:800;color:#fff;">Account Scheduled for Deletion</h2>
+      <p style="margin:0 0 16px;font-size:13.5px;color:#A9A3C9;line-height:1.6;">
+        Your account <b>@${escapeHtml(currentUser && currentUser.username ? currentUser.username : '')}</b> is scheduled to be permanently deleted on <b style="color:#ff8fa3;">${escapeHtml(delDate)}</b> (${daysLeft} day${daysLeft === 1 ? '' : 's'} remaining).
+      </p>
+      <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:12px;margin-bottom:18px;text-align:left;font-size:12.5px;color:#C4BEE3;line-height:1.55;">
+        <div><b>Reason:</b> ${escapeHtml(reason)}</div>
+        <div style="margin-top:6px;color:#A9A3C9;">After ${escapeHtml(delDate)}, all of your videos, photos, stories, chats, and profile data will be permanently cleared and a final email confirmation will be sent.</div>
+      </div>
+      <button id="cancelDelRestoreBtn" type="button" onclick="cancelScheduledDeletion()" style="width:100%;padding:13px;border-radius:12px;border:none;background:linear-gradient(135deg,#7C5CFF,#5a3ee8);color:#fff;font-weight:700;font-size:14.5px;cursor:pointer;margin-bottom:10px;">Cancel Deletion &amp; Restore Account</button>
+      <button type="button" onclick="keepDeletionAndLogout()" style="width:100%;padding:11px;border-radius:12px;border:1px solid rgba(255,255,255,0.14);background:transparent;color:#A9A3C9;font-weight:600;font-size:13.5px;cursor:pointer;">Keep Deletion Scheduled (Log Out)</button>
+      <div id="cancelDelErr" style="color:#ff8fa3;font-size:12.5px;margin-top:10px;display:none;"></div>
+    </div>`;
+  document.body.appendChild(wall);
+}
+
+async function cancelScheduledDeletion(){
+  const btn = document.getElementById('cancelDelRestoreBtn');
+  const err = document.getElementById('cancelDelErr');
+  try {
+    if (btn) { btn.disabled = true; btn.textContent = 'Restoring account...'; }
+    const res = await fetch('/api/me/delete/cancel', { method: 'POST' });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || 'Could not cancel deletion');
+    window.location.reload();
+  } catch (e) {
+    if (err) { err.textContent = e.message; err.style.display = 'block'; }
+    if (btn) { btn.disabled = false; btn.textContent = 'Cancel Deletion & Restore Account'; }
+  }
+}
+
+async function keepDeletionAndLogout(){
+  try { await fetch('/api/logout', { method: 'POST' }); } catch (e) {}
+  window.location.reload();
 }
 
 // Adjust a picture before it is used (Instagram-like): starts with the whole picture visible,

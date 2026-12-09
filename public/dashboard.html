@@ -719,6 +719,7 @@ function userCard(u){
         ${u.isCreatorOfWeek ? `<span class="pill" style="background:linear-gradient(135deg,#ffd166,#f77f00);color:#1d1102;font-weight:800;">👑 Creator of Week</span>` : ''}
         ${u.shadowbanned ? `<span class="pill sus" style="background:rgba(155,93,229,0.22);color:#d8b4fe;">🕵️ shadowbanned</span>` : ''}
         ${u.suspended ? '<span class="pill sus">suspended</span>' : ''}
+        ${u.pendingDeletion ? '<span class="pill rep" style="background:rgba(255,159,28,0.22);color:#ffbf69;">⏳ 14d deletion</span>' : ''}
         ${u.google ? '<span class="pill g">google</span>' : ''}
         ${u.reports ? `<span class="pill rep">${u.reports} report${u.reports > 1 ? 's' : ''}</span>` : ''}
         <button class="btn push ${u.suspended ? 'btn-ok' : 'btn-danger'}" onclick="toggleSuspend('${u.id}')">${u.suspended ? 'Unsuspend' : 'Suspend'}</button>
@@ -727,6 +728,14 @@ function userCard(u){
       <div class="meta">Joined: ${ago(u.createdAt)} · Last active: ${u.online ? '🟢 online now' : ago(u.lastActiveAt)}</div>
       <div class="nums"><span><b>${u.posts}</b> posts</span><span><b>${u.comments}</b> comments</span><span><b>${u.followers}</b> followers</span></div>
       ${u.verifiedUntil ? `<div class="meta" style="color:#ffd166;">👑 Gifted Blue Tick active until: ${new Date(u.verifiedUntil).toLocaleDateString()}</div>` : ''}
+      ${u.pendingDeletion ? `<div style="margin-top:8px;padding:10px;border-radius:10px;background:rgba(230,57,80,0.12);border:1px solid rgba(230,57,80,0.4);font-size:12.5px;">
+        <div style="color:#ff8fa3;font-weight:700;">⏳ Scheduled for Permanent Deletion on ${new Date(u.deletionExecuteAt).toLocaleDateString()} (${Math.max(0, Math.ceil((u.deletionExecuteAt - Date.now()) / 86400000))}d left)</div>
+        <div style="color:var(--cream);margin-top:4px;"><b>Reason:</b> ${esc(u.deletionReason || 'Not specified')}${u.deletionDetails ? ' — ' + esc(u.deletionDetails) : ''}</div>
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-ok" onclick="adminCancelDeletion('${escJs(u.id)}', '${escJs(u.username)}')">♻️ Cancel Deletion &amp; Restore</button>
+          <button class="btn btn-danger" onclick="adminPurgeNow('${escJs(u.id)}', '${escJs(u.username)}')">🔥 Purge Now &amp; Send Email</button>
+        </div>
+      </div>` : ''}
       <div class="row1" style="margin-top:10px;flex-wrap:wrap;gap:6px;">
         <button class="btn" onclick="toggleVerify('${u.id}')">${u.verified ? '✔ Remove verified' : '✔ Verify'}</button>
         <button class="btn" onclick="giftUserBluetick('${escJs(u.id)}', '${escJs(u.username)}')">👑 Gift Blue Tick</button>
@@ -1887,6 +1896,7 @@ function drawUsers(){
     const shbCnt = all.filter(u => u.shadowbanned).length;
     const inactCnt = all.filter(isUserInactiveCandidate).length;
     const repCnt = all.filter(u => u.reports > 0).length;
+    const delCnt = all.filter(u => u.pendingDeletion).length;
     tabsBox.innerHTML = `
       <button class="tab ${userFilter === 'all' ? 'active' : ''}" onclick="userFilter='all';drawUsers()">All (${all.length})</button>
       <button class="tab ${userFilter === 'online' ? 'active' : ''}" onclick="userFilter='online';drawUsers()">🟢 Online (${onCnt})</button>
@@ -1896,6 +1906,7 @@ function drawUsers(){
       <button class="tab ${userFilter === 'inactive' ? 'active' : ''}" onclick="userFilter='inactive';drawUsers()">🧹 Inactive / 0-Post (${inactCnt})</button>
       <button class="tab ${userFilter === 'suspended' ? 'active' : ''}" onclick="userFilter='suspended';drawUsers()">🚫 Suspended (${susCnt})</button>
       <button class="tab ${userFilter === 'reported' ? 'active' : ''}" onclick="userFilter='reported';drawUsers()">🚩 Reported (${repCnt})</button>
+      <button class="tab ${userFilter === 'deleting' ? 'active' : ''}" onclick="userFilter='deleting';drawUsers()">⏳ Pending Deletion (${delCnt})</button>
     `;
   }
   const t = q.trim().toLowerCase();
@@ -1907,6 +1918,7 @@ function drawUsers(){
     if (userFilter === 'inactive' && !isUserInactiveCandidate(u)) return false;
     if (userFilter === 'suspended' && !u.suspended) return false;
     if (userFilter === 'reported' && !(u.reports > 0)) return false;
+    if (userFilter === 'deleting' && !u.pendingDeletion) return false;
     if (t && !(u.username || '').toLowerCase().includes(t) && !(u.email || '').toLowerCase().includes(t) && !(u.roleBadge || '').toLowerCase().includes(t)) return false;
     return true;
   });
@@ -2635,6 +2647,30 @@ async function loadAdminAuditLog(){
         </div>
       </div>`).join('');
   } catch (e) { box.innerHTML = '<span class="meta">Failed to load audit log.</span>'; }
+}
+async function adminCancelDeletion(id, username){
+  if (!confirm('Cancel scheduled 14-day deletion and restore @' + username + '?')) return;
+  try {
+    const res = await fetch('/api/admin/users/' + id + '/cancel-deletion', { method: 'POST', headers: { 'x-no-prompt': '1' } });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || 'Failed');
+    alert('✅ Deletion cancelled and @' + username + ' restored!');
+    await load();
+  } catch (e) { alert(e.message); }
+}
+async function adminPurgeNow(id, username){
+  if (!confirm('Permanently wipe ALL data for @' + username + ' right now and send the final deletion email?')) return;
+  try {
+    const res = await fetch('/api/admin/users/' + id + '/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-no-prompt': '1' },
+      body: JSON.stringify({ sendEmail: true })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || 'Purge failed');
+    alert('🔥 @' + username + ' permanently deleted' + (d.emailSent ? ' and final email sent!' : '!'));
+    await load();
+  } catch (e) { alert(e.message); }
 }
 </script>
 </body>
