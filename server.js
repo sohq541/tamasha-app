@@ -258,11 +258,16 @@ app.use((req, res, next) => {
 
 // Suspended accounts: their login is blocked, and any session they already had (30-day token) stops working too.
 const suspendedIds = new Set();
+const pendingDeletionIds = new Set();
 async function refreshSuspendedIds() {
   try {
     const users = await readUsers();
     suspendedIds.clear();
-    users.forEach(u => { if (u && u.suspended) suspendedIds.add(u.id); });
+    pendingDeletionIds.clear();
+    users.forEach(u => {
+      if (u && u.suspended) suspendedIds.add(u.id);
+      if (u && u.deletionExecuteAt) pendingDeletionIds.add(u.id);
+    });
     sessionIndex.clear();
     users.forEach(u => (u && u.sessions || []).forEach(x => sessionIndex.set(x.sid, u.id)));
     sessionsReady = true;
@@ -1294,6 +1299,254 @@ async function sendBrevoOtpEmail(toEmail, otp, purpose) {
   return true;
 }
 
+async function sendBrevoEmail(toEmail, subject, htmlContent, textContent) {
+  const apiKey = String(process.env.BREVO_API_KEY || BREVO_API_KEY || '').trim();
+  if (!apiKey || !toEmail) return false;
+  const senderEmail = String(process.env.BREVO_SENDER_EMAIL || BREVO_SENDER_EMAIL || 'noreply@tamasha.qd.je').trim();
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'accept': 'application/json',
+      'content-type': 'application/json',
+      'api-key': apiKey
+    },
+    body: JSON.stringify({
+      sender: { name: BREVO_SENDER_NAME, email: senderEmail },
+      to: [{ email: toEmail }],
+      subject,
+      htmlContent,
+      textContent
+    })
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    console.error('Brevo email error:', res.status, errText);
+    return false;
+  }
+  return true;
+}
+
+const DELETE_GRACE_DAYS = 14;
+const DELETE_GRACE_MS = DELETE_GRACE_DAYS * 24 * 60 * 60 * 1000;
+
+function escEmailHtml(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function formatDeletionDate(tsMs) {
+  try {
+    return new Date(tsMs).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Kolkata' });
+  } catch (e) {
+    return new Date(tsMs).toISOString().slice(0, 10);
+  }
+}
+
+async function sendDeletionScheduledEmail(user, executeAt, reason) {
+  if (!user || !user.email) return false;
+  const dateStr = formatDeletionDate(executeAt);
+  const safeUser = escEmailHtml(user.username || 'User');
+  const safeReason = escEmailHtml(reason || 'Not specified');
+  const html = `
+    <div style="font-family:system-ui,-apple-system,sans-serif;max-width:500px;margin:0 auto;padding:24px;background:#0B0A1F;color:#EDEBFF;border-radius:16px;">
+      <h2 style="margin:0 0 10px;color:#7C5CFF;">YouSeries (TAMASHA)</h2>
+      <p style="margin:0 0 14px;color:#EDEBFF;font-size:15px;">Hi <b>@${safeUser}</b>,</p>
+      <p style="margin:0 0 14px;color:#A9A3C9;font-size:14px;line-height:1.6;">
+        We received your request to permanently delete your YouSeries account. Your profile, videos, photos, and stories are now hidden.
+      </p>
+      <div style="background:#16122E;border:1px solid rgba(255,95,126,0.45);border-radius:12px;padding:16px;margin:16px 0;">
+        <div style="font-size:12px;color:#A9A3C9;text-transform:uppercase;letter-spacing:0.6px;">Permanent Deletion Date</div>
+        <div style="font-size:20px;font-weight:800;color:#ff8fa3;margin-top:4px;">${dateStr} (14-Day Timeline)</div>
+        <div style="font-size:13px;color:#A9A3C9;margin-top:8px;"><b>Reason:</b> ${safeReason}</div>
+      </div>
+      <p style="margin:0 0 12px;color:#A9A3C9;font-size:13.5px;line-height:1.6;">
+        <b>Changed your mind?</b> Simply log back in at <a href="https://www.tamasha.qd.je/" style="color:#a78bfa;">www.tamasha.qd.je</a> anytime before <b>${dateStr}</b> and click <b>Cancel Deletion &amp; Restore Account</b>.
+      </p>
+      <p style="margin:0;color:#8E88B0;font-size:12.5px;line-height:1.5;">
+        After ${dateStr}, all of your account data (videos, photos, stories, chats, comments, likes, and profile) will be permanently cleared and you will receive a final confirmation email.
+      </p>
+    </div>`;
+  const text = `Hi @${user.username || 'User'}, your YouSeries account is scheduled for permanent deletion on ${dateStr} (14-day timeline). Reason: ${reason || 'Not specified'}. Log in at https://www.tamasha.qd.je/ before ${dateStr} to cancel deletion. After ${dateStr}, all your data will be permanently cleared and we will send a final confirmation email.`;
+  return sendBrevoEmail(user.email, 'Your YouSeries account is scheduled for permanent deletion', html, text).catch(() => false);
+}
+
+async function sendDeletionCompletedEmail(email, username) {
+  if (!email) return false;
+  const safeUser = escEmailHtml(username || 'User');
+  const html = `
+    <div style="font-family:system-ui,-apple-system,sans-serif;max-width:500px;margin:0 auto;padding:24px;background:#0B0A1F;color:#EDEBFF;border-radius:16px;">
+      <h2 style="margin:0 0 10px;color:#7C5CFF;">YouSeries (TAMASHA)</h2>
+      <p style="margin:0 0 14px;color:#EDEBFF;font-size:15px;">Hi <b>@${safeUser}</b>,</p>
+      <p style="margin:0 0 14px;color:#A9A3C9;font-size:14px;line-height:1.6;">
+        Your 14-day account deletion timeline has ended. Your YouSeries account and <b>all associated data</b> (uploaded videos, photos, stories, messages, comments, likes, followers, and profile details) have been <b>permanently deleted</b>.
+      </p>
+      <div style="background:#16122E;border:1px solid rgba(124,92,255,0.4);border-radius:12px;padding:14px;margin:16px 0;font-size:13px;color:#A9A3C9;">
+        Status: <b style="color:#5ad19a;">Permanently Deleted &amp; All Data Cleared</b>
+      </div>
+      <p style="margin:0;color:#8E88B0;font-size:12.5px;line-height:1.5;">
+        Thank you for being part of YouSeries. You are always welcome to create a new account in the future at <a href="https://www.tamasha.qd.je/" style="color:#a78bfa;">www.tamasha.qd.je</a>.
+      </p>
+    </div>`;
+  const text = `Hi @${username || 'User'}, your 14-day account deletion timeline has ended. Your YouSeries account and all associated data (videos, photos, stories, messages, comments, likes, and profile) have been permanently deleted.`;
+  return sendBrevoEmail(email, 'Your YouSeries account has been permanently deleted', html, text).catch(() => false);
+}
+
+async function sendDeletionCancelledEmail(user) {
+  if (!user || !user.email) return false;
+  const safeUser = escEmailHtml(user.username || 'User');
+  const html = `
+    <div style="font-family:system-ui,-apple-system,sans-serif;max-width:500px;margin:0 auto;padding:24px;background:#0B0A1F;color:#EDEBFF;border-radius:16px;">
+      <h2 style="margin:0 0 10px;color:#7C5CFF;">YouSeries (TAMASHA)</h2>
+      <p style="margin:0 0 14px;color:#EDEBFF;font-size:15px;">Welcome back, <b>@${safeUser}</b>!</p>
+      <p style="margin:0 0 14px;color:#A9A3C9;font-size:14px;line-height:1.6;">
+        Your scheduled account deletion has been <b>cancelled</b>. Your account, posts, and profile are active again.
+      </p>
+      <p style="margin:0;color:#8E88B0;font-size:12.5px;">If you did not do this, please reset your password immediately at <a href="https://www.tamasha.qd.je/forgot-password.html" style="color:#a78bfa;">Reset Password</a>.</p>
+    </div>`;
+  const text = `Welcome back @${user.username || 'User'}! Your scheduled YouSeries account deletion has been cancelled and your account is active again.`;
+  return sendBrevoEmail(user.email, 'Your YouSeries account deletion was cancelled', html, text).catch(() => false);
+}
+
+async function permanentlyPurgeUserAccount(userId, opts = {}) {
+  const sendFinalEmail = opts.sendFinalEmail !== false;
+  let users = await readUsers();
+  const u = users.find(x => x.id === userId);
+  if (!u) return { deleted: false, reason: 'not_found' };
+  const targetEmail = u.email || '';
+  const targetUsername = u.username || '';
+  const delFile = async (key) => { if (!key) return; try { await storeDelete(key); } catch (e) {} };
+
+  // 1. Delete user's films + R2 media + clean comments/likes/saves/collabs on others' films
+  try {
+    let films = await readFilms();
+    for (const f of films.filter(x => x.ownerId === userId)) {
+      await delFile(f.videoFile);
+      await delFile(f.posterFile);
+      await delFile(f.video360File);
+      for (const sl of (f.slides || [])) await delFile(sl.key);
+    }
+    films = films.filter(f => f.ownerId !== userId);
+    films.forEach(f => {
+      if (Array.isArray(f.comments)) f.comments = f.comments.filter(c => c.userId !== userId);
+      if (Array.isArray(f.likedBy)) f.likedBy = f.likedBy.filter(v => v !== userId);
+      if (Array.isArray(f.savedBy)) f.savedBy = f.savedBy.filter(v => v !== userId);
+      if (f.collaboratorId === userId) { delete f.collaboratorId; delete f.collaboratorUsername; delete f.collabStatus; }
+    });
+    await writeFilms(films);
+  } catch (e) { console.error('Purge films error:', e.message); }
+
+  // 2. Delete user's stories + R2 media + clean likes/comments/views on other stories
+  try {
+    let stories = await readStories();
+    for (const st of stories.filter(x => x.ownerId === userId)) {
+      await delFile(st.mediaFile || st.videoFile || st.posterFile);
+    }
+    stories = stories.filter(x => x.ownerId !== userId);
+    stories.forEach(st => {
+      if (Array.isArray(st.likes)) st.likes = st.likes.filter(v => v !== userId);
+      if (Array.isArray(st.views)) st.views = st.views.filter(v => (typeof v === 'string' ? v !== userId : v && v.userId !== userId));
+      if (Array.isArray(st.comments)) st.comments = st.comments.filter(c => c.userId !== userId);
+    });
+    await writeStories(stories);
+  } catch (e) { console.error('Purge stories error:', e.message); }
+
+  // 3. Delete user's highlights
+  try {
+    const highlights = await readHighlights();
+    await writeHighlights(highlights.filter(h => h.ownerId !== userId));
+  } catch (e) {}
+
+  // 4. Delete user's 1-on-1 DMs & media, remove user from groups/channels
+  try {
+    const convos = await readConversations();
+    const keepConvos = [];
+    for (const c of convos) {
+      const parts = Array.isArray(c.participants) ? c.participants : [];
+      if (!parts.includes(userId)) { keepConvos.push(c); continue; }
+      const isGroupOrChannel = c.type === 'group' || c.type === 'channel';
+      if (isGroupOrChannel && c.ownerId !== userId && parts.length > 1) {
+        c.participants = parts.filter(p => p !== userId);
+        if (Array.isArray(c.admins)) c.admins = c.admins.filter(p => p !== userId);
+        keepConvos.push(c);
+      } else {
+        try {
+          const msgs = await readChatMessages(c.id);
+          for (const m of msgs) { if (m && m.mediaKey) await delFile(m.mediaKey); }
+          await delFile(`chats/${c.id}.json`);
+        } catch (e) {}
+      }
+    }
+    await writeConversations(keepConvos);
+  } catch (e) { console.error('Purge chats error:', e.message); }
+
+  // 5. Delete watch history
+  try {
+    const wh = await readWatchHistory();
+    await writeWatchHistory(wh.filter(x => x.userId !== userId));
+  } catch (e) {}
+
+  // 6. Delete notifications
+  try {
+    const notifs = (await storeTryReadJSON('notifications.json')) || [];
+    await storeWriteJSON('notifications.json', notifs.filter(n => n.userId !== userId && n.fromUserId !== userId));
+  } catch (e) {}
+
+  // 7. Delete push subscriptions
+  try {
+    const subs = (await storeTryReadJSON('push-subscriptions.json')) || [];
+    await storeWriteJSON('push-subscriptions.json', subs.filter(s => s.userId !== userId));
+  } catch (e) {}
+
+  // 8. Delete blue-tick requests
+  try {
+    const reqs = await readBlueRequests();
+    await writeBlueRequests(reqs.filter(r => r.userId !== userId));
+  } catch (e) {}
+
+  // 9. Delete avatar + remove user from users.json & everyone's lists + clear sessions
+  await delFile(u.profileImage);
+  if (Array.isArray(u.sessions)) {
+    u.sessions.forEach(s => { if (s && s.sid) sessionIndex.delete(s.sid); });
+  }
+  users = users.filter(x => x.id !== userId);
+  users.forEach(x => {
+    ['following', 'blockedUsers', 'restrictedUsers', 'closeFriends', 'followRequests', 'pinnedFilmIds'].forEach(k => {
+      if (Array.isArray(x[k])) x[k] = x[k].filter(v => v !== userId);
+    });
+    if (Array.isArray(x.profileViews)) x.profileViews = x.profileViews.filter(v => v && v.userId !== userId);
+  });
+  await writeUsers(users);
+  suspendedIds.delete(userId);
+  pendingDeletionIds.delete(userId);
+  feedVer++;
+  feedCache.clear();
+
+  // 10. Send final deletion completed email via Brevo
+  let emailSent = false;
+  if (sendFinalEmail && targetEmail) {
+    emailSent = await sendDeletionCompletedEmail(targetEmail, targetUsername);
+  }
+  return { deleted: true, emailSent, username: targetUsername, email: targetEmail };
+}
+
+let isPurgingExpiredDeletions = false;
+async function processExpiredAccountDeletions() {
+  if (isPurgingExpiredDeletions) return;
+  isPurgingExpiredDeletions = true;
+  try {
+    const users = await readUsers();
+    const now = Date.now();
+    const expired = users.filter(u => u && u.deletionExecuteAt && now >= Number(u.deletionExecuteAt));
+    for (const u of expired) {
+      console.log(`Auto-purging expired scheduled deletion for @${u.username} (${u.id})`);
+      await permanentlyPurgeUserAccount(u.id, { sendFinalEmail: true });
+    }
+  } catch (e) {
+    console.error('processExpiredAccountDeletions error:', e.message);
+  } finally {
+    isPurgingExpiredDeletions = false;
+  }
+}
+
 function consumeValidOtp(purpose, emailLower, rawOtp) {
   const otp = String(rawOtp || '').replace(/[^0-9]/g, '').trim();
   if (otp.length !== 6) return { ok: false, status: 400, error: 'Please enter the 6-digit OTP.' };
@@ -1427,6 +1680,10 @@ app.post('/api/login', async (req, res) => {
     const user = findUserByIdentifier(users, rawId);
     if (!user) return res.status(404).json({ error: 'No account found. Please create an account first.' });
     if (user.suspended) return res.status(403).json({ error: 'This account has been suspended for violating the community guidelines.' });
+    if (user.deletionExecuteAt && Date.now() >= Number(user.deletionExecuteAt)) {
+      await permanentlyPurgeUserAccount(user.id, { sendFinalEmail: true });
+      return res.status(404).json({ error: 'This account has been permanently deleted after the 14-day timeline.' });
+    }
     if (!user.passwordHash) return res.status(401).json({ error: 'No password set on this account. Please log in using Email OTP or reset your password.' });
     const ok = await bcrypt.compare(password, user.passwordHash);
     if (!ok) return res.status(401).json({ error: 'Incorrect password. Try again or log in with Email OTP.' });
@@ -1447,6 +1704,10 @@ app.post('/api/auth/verify-otp', async (req, res) => {
     const user = findUserByIdentifier(users, rawId);
     if (!user) return res.status(404).json({ error: 'No account found. Please create an account first.' });
     if (user.suspended) return res.status(403).json({ error: 'This account has been suspended for violating community guidelines.' });
+    if (user.deletionExecuteAt && Date.now() >= Number(user.deletionExecuteAt)) {
+      await permanentlyPurgeUserAccount(user.id, { sendFinalEmail: true });
+      return res.status(404).json({ error: 'This account has been permanently deleted after the 14-day timeline.' });
+    }
 
     const otpCheck = consumeValidOtp('login', user.email.toLowerCase(), otp);
     if (!otpCheck.ok) return res.status(otpCheck.status).json({ error: otpCheck.error });
@@ -1627,8 +1888,20 @@ app.get('/api/me', async (req, res) => {
         const active = !!me.verified && (me.blueFree || !me.blueUntil || Date.now() < me.blueUntil);
         const isFounder = (me.email || '').toLowerCase() === 'sohailp541@gmail.com';
         const extras = await getPlatformExtras();
+        if (me.deletionExecuteAt && Date.now() >= Number(me.deletionExecuteAt)) {
+          await permanentlyPurgeUserAccount(me.id, { sendFinalEmail: true });
+          res.clearCookie('token');
+          return res.json(null);
+        }
+        const pendingDeletion = me.deletionExecuteAt ? {
+          scheduledAt: me.deletionScheduledAt || null,
+          executeAt: Number(me.deletionExecuteAt),
+          reason: me.deletionReason || '',
+          details: me.deletionDetails || '',
+          daysRemaining: Math.max(1, Math.ceil((Number(me.deletionExecuteAt) - Date.now()) / (24 * 60 * 60 * 1000)))
+        } : null;
         const isCotw = !!(extras.creatorOfWeek && extras.creatorOfWeek.userId === me.id);
-        u = { ...u, verified: active, isAdmin: !!(me.isAdmin || isFounder), vipRing: me.vipRing || 'none', blueFree: !!me.blueFree, blueUntil: me.blueUntil || null, bioLinks: Array.isArray(me.bioLinks) ? me.bioLinks : [], closeFriendsCount: Array.isArray(me.closeFriends) ? me.closeFriends.length : 0, isCreatorOfWeek: isCotw, isPrivate: !!me.isPrivate, followRequestsCount: Array.isArray(me.followRequests) ? me.followRequests.length : 0 };
+        u = { ...u, verified: active, isAdmin: !!(me.isAdmin || isFounder), vipRing: me.vipRing || 'none', blueFree: !!me.blueFree, blueUntil: me.blueUntil || null, bioLinks: Array.isArray(me.bioLinks) ? me.bioLinks : [], closeFriendsCount: Array.isArray(me.closeFriends) ? me.closeFriends.length : 0, isCreatorOfWeek: isCotw, isPrivate: !!me.isPrivate, followRequestsCount: Array.isArray(me.followRequests) ? me.followRequests.length : 0, pendingDeletion };
       }
     } catch (e) { /* keep the token data */ }
   }
@@ -1716,7 +1989,7 @@ app.get('/api/users/by-username/:username', async (req, res) => {
     const uname = String(req.params.username || '').toLowerCase();
     const users = await readUsers();
     const user = users.find(u => (u.username || '').toLowerCase() === uname);
-    if (!user) return res.status(404).json({ error: 'User not found' });
+    if (!user || user.deletionExecuteAt) return res.status(404).json({ error: 'User not found' });
     const directUrl = makeDirectUrlCache();
     res.json({
       id: user.id, username: user.username,
@@ -1729,9 +2002,8 @@ app.get('/api/users/:id/public', async (req, res) => {
   try {
     const users = await readUsers();
     const user = users.find(u => u.id === req.params.id);
-    if (!user) return res.status(404).json({ error: 'User not found' });
-
     const currentUser = getUserFromReq(req);
+    if (!user || (user.deletionExecuteAt && (!currentUser || currentUser.id !== user.id))) return res.status(404).json({ error: 'User not found' });
     const me = currentUser ? users.find(u => u.id === currentUser.id) : null;
     if (currentUser && currentUser.id !== user.id) {
       if (!Array.isArray(user.profileViews)) user.profileViews = [];
@@ -2251,6 +2523,7 @@ app.get('/api/films', async (req, res) => {
       .filter(f => !myBlocked.includes(f.ownerId))
       .filter(f => {
         const owner = userById.get(f.ownerId);
+        if (owner && owner.deletionExecuteAt) return false;
         if (owner && owner.shadowbanned && !(currentUser && currentUser.id === owner.id)) return false;
         if (owner && owner.isPrivate) {
           const isOwn = !!(currentUser && currentUser.id === owner.id);
@@ -2379,6 +2652,7 @@ app.get('/api/users/search', async (req, res) => {
     const me = currentUser ? users.find(u => u.id === currentUser.id) : null;
     const directUrl = makeDirectUrlCache();
     const hits = users
+      .filter(u => !u.deletionExecuteAt)
       .filter(u => u.username && u.username.toLowerCase().includes(q))
       .filter(u => !(me && (me.blockedUsers || []).includes(u.id)) && !(me && (u.blockedUsers || []).includes(me.id)))
       .sort((a, b) => (a.username.toLowerCase().startsWith(q) ? 0 : 1) - (b.username.toLowerCase().startsWith(q) ? 0 : 1))
@@ -2423,7 +2697,7 @@ app.get('/api/users/lookup/:username', async (req, res) => {
   try {
     const uname = String(req.params.username || '').replace(/^@/, '').toLowerCase();
     const u = (await readUsers()).find(x => (x.username || '').toLowerCase() === uname);
-    if (!u) return res.status(404).json({ error: 'User not found' });
+    if (!u || u.deletionExecuteAt) return res.status(404).json({ error: 'User not found' });
     res.json({ id: u.id, username: u.username });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -2465,6 +2739,7 @@ app.get('/api/films/:id', async (req, res) => {
     const users = await readUsers();
     const me = currentUser ? users.find(u => u.id === currentUser.id) : null;
     const owner = users.find(u => u.id === f.ownerId);
+    if (owner && owner.deletionExecuteAt && !isFilmOwner) return res.status(404).json({ error: 'Film not found' });
     if (owner && owner.isPrivate && !isFilmOwner) {
       const isFol = !!(me && Array.isArray(me.following) && me.following.includes(owner.id));
       if (!isFol) return res.status(403).json({ error: 'This post belongs to a private account' });
@@ -3655,6 +3930,7 @@ app.get('/api/stories', async (req, res) => {
     const byUser = {};
     stories.forEach(s => {
       const owner = users.find(u => u.id === s.ownerId);
+      if (owner && owner.deletionExecuteAt) return;
       // #14 Shadowban check: hide shadowbanned user's stories from others
       if (owner && owner.shadowbanned && !(currentUser && currentUser.id === owner.id)) return;
       // #3 Private Account check: hide private account stories from non-followers
@@ -6266,41 +6542,72 @@ app.post('/api/me/delete', async (req, res) => {
     const currentUser = getUserFromReq(req);
     if (!currentUser) return res.status(401).json({ error: 'Login required' });
 
-    const films = await readFilms();
-    const myFilms = films.filter(f => f.ownerId === currentUser.id);
-    for (const f of myFilms) {
-      await storeDelete(f.videoFile);
-      await storeDelete(f.posterFile);
-      for (const sl of (f.slides || [])) await storeDelete(sl.key);
-    }
-    const remainingFilms = films.filter(f => f.ownerId !== currentUser.id);
-    await writeFilms(remainingFilms);
-
-    let stories = await readStories();
-    const myStories = stories.filter(s => s.ownerId === currentUser.id);
-    for (const s of myStories) {
-      await storeDelete(s.mediaFile);
-    }
-    await writeStories(stories.filter(s => s.ownerId !== currentUser.id));
-
-    const conversations = await readConversations();
-    const myConversations = conversations.filter(c => c.participants.includes(currentUser.id));
-    for (const c of myConversations) {
-      const messages = await readChatMessages(c.id);
-      for (const m of messages) { if (m.mediaKey) await storeDelete(m.mediaKey); }
-      await storeDelete(`chats/${c.id}.json`);
-    }
-    await writeConversations(conversations.filter(c => !c.participants.includes(currentUser.id)));
+    const reason = String((req.body && req.body.reason) || '').trim().slice(0, 140);
+    const details = String((req.body && req.body.details) || '').trim().slice(0, 500);
+    if (!reason) return res.status(400).json({ error: 'Please select a reason for deleting your account.' });
 
     const users = await readUsers();
     const user = users.find(u => u.id === currentUser.id);
-    if (user && user.profileImage) await storeDelete(user.profileImage);
-    users.forEach(u => { if (u.following) u.following = u.following.filter(id => id !== currentUser.id); });
-    const remainingUsers = users.filter(u => u.id !== currentUser.id);
-    await writeUsers(remainingUsers);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    const now = Date.now();
+    const executeAt = now + DELETE_GRACE_MS;
+    user.deletionScheduledAt = now;
+    user.deletionExecuteAt = executeAt;
+    user.deletionReason = reason;
+    user.deletionDetails = details;
+
+    // Revoke all active sessions so user is logged out across all devices
+    if (Array.isArray(user.sessions)) {
+      user.sessions.forEach(s => { if (s && s.sid) sessionIndex.delete(s.sid); });
+    }
+    user.sessions = [];
+    await writeUsers(users);
+    pendingDeletionIds.add(user.id);
+    feedVer++;
+    feedCache.clear();
+
+    // Send confirmation email via Brevo
+    const emailSent = await sendDeletionScheduledEmail(user, executeAt, reason);
 
     res.clearCookie('token');
-    res.json({ success: true });
+    res.json({
+      success: true,
+      scheduled: true,
+      deletionScheduledAt: now,
+      deletionExecuteAt: executeAt,
+      daysRemaining: DELETE_GRACE_DAYS,
+      emailSent
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/me/delete/cancel', async (req, res) => {
+  try {
+    const currentUser = getUserFromReq(req);
+    if (!currentUser) return res.status(401).json({ error: 'Login required' });
+
+    const users = await readUsers();
+    const user = users.find(u => u.id === currentUser.id);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    if (user.deletionExecuteAt && Date.now() >= Number(user.deletionExecuteAt)) {
+      await permanentlyPurgeUserAccount(user.id, { sendFinalEmail: true });
+      res.clearCookie('token');
+      return res.status(410).json({ error: 'The 14-day timeline has already ended and your account was permanently deleted.' });
+    }
+
+    delete user.deletionScheduledAt;
+    delete user.deletionExecuteAt;
+    delete user.deletionReason;
+    delete user.deletionDetails;
+    await writeUsers(users);
+    pendingDeletionIds.delete(user.id);
+    feedVer++;
+    feedCache.clear();
+
+    await sendDeletionCancelledEmail(user);
+    res.json({ success: true, restored: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -6795,6 +7102,7 @@ app.get('/api/admin/dashboard', requireAdmin, async (req, res) => {
     const rows = users.map(u => ({
       id: u.id, username: u.username, email: u.email, createdAt: u.createdAt || null, lastActiveAt: u.lastActiveAt || null,
       online: isUserOnline(u), suspended: !!u.suspended, shadowbanned: !!u.shadowbanned, isCreatorOfWeek: u.id === cotwUserId,
+      pendingDeletion: !!u.deletionExecuteAt, deletionScheduledAt: u.deletionScheduledAt || null, deletionExecuteAt: u.deletionExecuteAt || null, deletionReason: u.deletionReason || '', deletionDetails: u.deletionDetails || '',
       verified: !!u.verified, roleBadge: u.roleBadge || (((u.email || '').toLowerCase() === 'sohailp541@gmail.com') ? '👑 Founder & CEO' : null), google: !u.passwordHash,
       posts: postCount[u.id] || 0, comments: commentCount[u.id] || 0, followers: followers[u.id] || 0, reports: reportsAgainst[u.id] || 0
     })).sort((a, b) => ts(b.lastActiveAt) - ts(a.lastActiveAt) || ts(b.createdAt) - ts(a.createdAt));
@@ -7995,48 +8303,27 @@ app.post('/api/admin/banned-words', requireAdmin, async (req, res) => {
 app.post('/api/admin/users/:id/delete', requireAdmin, async (req, res) => {
   try {
     const id = req.params.id;
-    let users = await readUsers();
-    const u = users.find(x => x.id === id);
+    const sendEmail = !!(req.body && req.body.sendEmail);
+    const out = await permanentlyPurgeUserAccount(id, { sendFinalEmail: sendEmail });
+    if (!out.deleted) return res.status(404).json({ error: 'User not found' });
+    res.json({ success: true, emailSent: out.emailSent });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/admin/users/:id/cancel-deletion', requireAdmin, async (req, res) => {
+  try {
+    const users = await readUsers();
+    const u = users.find(x => x.id === req.params.id);
     if (!u) return res.status(404).json({ error: 'User not found' });
-    const delFile = async (key, provider) => { if (!key) return; try { await storeDelete(key); } catch (e) {} };
-
-    let films = await readFilms();
-    for (const f of films.filter(x => x.ownerId === id)) {
-      await delFile(f.videoFile, f.storageProvider); await delFile(f.posterFile, f.storageProvider);
-      for (const sl of (f.slides || [])) await delFile(sl.key, f.storageProvider);
-    }
-    films = films.filter(f => f.ownerId !== id);
-    films.forEach(f => {
-      if (Array.isArray(f.comments)) f.comments = f.comments.filter(c => c.userId !== id);
-      if (f.collaboratorId === id) { delete f.collaboratorId; delete f.collaboratorUsername; delete f.collabStatus; }
-    });
-    await writeFilms(films);
-
-    try {
-      let stories = await readStories();
-      for (const st of stories.filter(x => x.ownerId === id)) await delFile(st.mediaFile || st.videoFile || st.posterFile, st.storageProvider || 'gdrive');
-      stories = stories.filter(x => x.ownerId !== id);
-      await writeStories(stories);
-    } catch (e) {}
-
-    await delFile(u.profileImage, u.avatarStorageProvider);
-    users = users.filter(x => x.id !== id);
-    users.forEach(x => {
-      ['following', 'blockedUsers', 'restrictedUsers', 'pinnedFilmIds'].forEach(k => { if (Array.isArray(x[k])) x[k] = x[k].filter(v => v !== id); });
-    });
+    delete u.deletionScheduledAt;
+    delete u.deletionExecuteAt;
+    delete u.deletionReason;
+    delete u.deletionDetails;
     await writeUsers(users);
-    suspendedIds.delete(id);
-
-    try {
-      const notifs = (await storeTryReadJSON('notifications.json')) || [];
-      await storeWriteJSON('notifications.json', notifs.filter(n => n.userId !== id && n.fromUserId !== id));
-    } catch (e) {}
-    try {
-      const convos = await readConversations();
-      const gone = convos.filter(c => (c.participants || []).includes(id));
-      for (const c of gone) await storeDelete(`chats/${c.id}.json`).catch(() => {});
-      await writeConversations(convos.filter(c => !(c.participants || []).includes(id)));
-    } catch (e) {}
+    pendingDeletionIds.delete(u.id);
+    feedVer++;
+    feedCache.clear();
+    await sendDeletionCancelledEmail(u);
     res.json({ success: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -8723,6 +9010,8 @@ async function alertAdminText(message) {
 app.listen(PORT, () => { console.log(`YouSeries server running on port ${PORT}`); });
 setTimeout(refreshSuspendedIds, 3000);
 setInterval(refreshSuspendedIds, 5 * 60 * 1000);
+setTimeout(processExpiredAccountDeletions, 15000);
+setInterval(processExpiredAccountDeletions, 30 * 60 * 1000);
 setTimeout(() => { usageLoad(); refreshStorageStats(true); }, 5000);
 setInterval(() => refreshStorageStats(true), 30 * 60 * 1000);
 setInterval(usageFlush, 5 * 60 * 1000);
