@@ -629,6 +629,128 @@
 .insights-stat-label{color:var(--cream-dim);font-size:14px;}
 .insights-stat-value{color:var(--cream);font-size:16px;font-weight:700;}
 
+/* ===== FULL-SCREEN STUDIO VIEW INSIGHTS ===== */
+#insightsOverlay.insights-studio-overlay{
+  position:fixed;inset:0;z-index:10060;background:var(--bg,#0d0d12);
+  display:none;flex-direction:column;padding:0;margin:0;overflow:hidden;
+}
+#insightsOverlay.insights-studio-overlay.open{display:flex;}
+.ins-topbar{
+  display:flex;align-items:center;gap:12px;padding:12px 14px;
+  border-bottom:1px solid var(--border,rgba(255,255,255,0.09));
+  background:var(--bg,#0d0d12);flex-shrink:0;
+}
+.ins-back-btn{
+  width:36px;height:36px;border-radius:50%;border:none;background:transparent;
+  color:var(--cream,#fff);font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.ins-back-btn:active{background:rgba(128,128,128,0.18);}
+.ins-top-thumb{width:32px;height:42px;border-radius:6px;object-fit:cover;background:#1a1a24;flex-shrink:0;}
+.ins-top-title{font-size:16px;font-weight:700;color:var(--cream,#fff);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ins-ai-btn{
+  width:36px;height:36px;border-radius:50%;border:none;background:transparent;
+  color:var(--cream,#fff);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;
+}
+.ins-tabs-bar{
+  display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none;
+  padding:0 12px;border-bottom:1px solid var(--border,rgba(255,255,255,0.09));
+  background:var(--bg,#0d0d12);flex-shrink:0;
+}
+.ins-tabs-bar::-webkit-scrollbar{display:none;}
+.ins-tab-btn{
+  position:relative;padding:12px 14px;border:none;background:transparent;
+  color:var(--cream-dim,#9a9ab0);font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;
+}
+.ins-tab-btn.active{color:var(--cream,#fff);font-weight:700;}
+.ins-tab-btn.active::after{
+  content:'';position:absolute;left:10px;right:10px;bottom:0;height:2.5px;border-radius:2px;
+  background:var(--cream,#fff);
+}
+.ins-scroll-body{
+  flex:1;overflow-y:auto;padding:16px 14px 36px;max-width:620px;width:100%;margin:0 auto;box-sizing:border-box;
+}
+.ins-loader-wrap{
+  flex:1;display:flex;align-items:center;justify-content:center;min-height:60vh;
+}
+.ins-spinner{
+  width:38px;height:38px;border-radius:50%;border:3.5px solid rgba(56,151,240,0.2);
+  border-top-color:#1a73e8;animation:insSpin 0.8s linear infinite;
+}
+@keyframes insSpin{to{transform:rotate(360deg);}}
+.ins-summary-head{display:flex;align-items:center;gap:14px;margin-bottom:20px;}
+.ins-summary-thumb{width:54px;height:72px;border-radius:10px;object-fit:cover;background:#1a1a24;flex-shrink:0;}
+.ins-summary-title{font-size:15.5px;font-weight:700;color:var(--cream,#fff);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.ins-summary-meta{font-size:12.5px;color:var(--cream-dim,#9a9ab0);margin-top:4px;}
+.ins-big-views{font-size:32px;font-weight:800;color:var(--cream,#fff);letter-spacing:-0.5px;line-height:1.1;}
+.ins-big-views-sub{font-size:13px;color:var(--cream-dim,#9a9ab0);margin-top:2px;margin-bottom:18px;}
+.ins-quick-grid{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;
+  padding:8px 0 18px;border-bottom:1px solid var(--border,rgba(255,255,255,0.08));margin-bottom:16px;
+}
+.ins-quick-item{display:flex;flex-direction:column;align-items:center;gap:4px;}
+.ins-quick-ic{font-size:18px;color:var(--cream,#fff);opacity:0.9;}
+.ins-quick-val{font-size:15px;font-weight:700;color:var(--cream,#fff);}
+.ins-quick-lbl{font-size:11.5px;color:var(--cream-dim,#9a9ab0);}
+.ins-milestone-card{
+  display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:14px;
+  background:var(--bg-card,rgba(255,255,255,0.05));border:1px solid var(--border,rgba(255,255,255,0.09));
+  margin-bottom:20px;font-size:13.5px;font-weight:600;color:var(--cream,#fff);line-height:1.4;
+}
+.ins-sec-title{font-size:17px;font-weight:800;color:var(--cream,#fff);margin:18px 0 10px;}
+.ins-sub-label{font-size:13px;font-weight:600;color:var(--cream-dim,#9a9ab0);margin:14px 0 8px;}
+.ins-bar-row{margin-bottom:11px;}
+.ins-bar-head{display:flex;justify-content:space-between;font-size:13px;color:var(--cream,#fff);margin-bottom:5px;}
+.ins-bar-track{height:6px;border-radius:999px;background:rgba(128,128,128,0.2);overflow:hidden;}
+.ins-bar-fill{height:100%;border-radius:999px;background:#1a73e8;transition:width 0.45s ease;}
+.ins-studio-cta-box{
+  margin-top:22px;padding:18px 16px;border-radius:16px;
+  background:var(--bg-card,rgba(255,255,255,0.05));border:1px solid var(--border,rgba(255,255,255,0.09));
+  text-align:center;
+}
+.ins-studio-cta-txt{font-size:13.5px;color:var(--cream,#fff);line-height:1.45;margin-bottom:14px;font-weight:500;}
+.ins-studio-cta-btn{
+  width:100%;padding:12px 16px;border-radius:999px;border:1px solid var(--border,rgba(255,255,255,0.18));
+  background:var(--bg,#12121a);color:var(--cream,#fff);font-size:14px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;
+}
+.ins-headline{
+  font-size:19px;font-weight:800;color:var(--cream,#fff);text-align:center;
+  line-height:1.35;margin:6px 4px 16px;
+}
+.ins-carousel{
+  display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:4px;
+}
+.ins-carousel::-webkit-scrollbar{display:none;}
+.ins-chart-card{
+  flex:0 0 92%;scroll-snap-align:start;border-radius:16px;padding:16px;box-sizing:border-box;
+  background:var(--bg-card,rgba(255,255,255,0.05));border:1px solid var(--border,rgba(255,255,255,0.09));
+}
+.ins-chart-card.full{flex:none;width:100%;margin-bottom:14px;}
+.ins-card-kicker{font-size:13.5px;font-weight:600;color:var(--cream-dim,#9a9ab0);}
+.ins-card-big{font-size:26px;font-weight:800;color:var(--cream,#fff);margin:4px 0 10px;display:flex;align-items:center;gap:8px;}
+.ins-dots{display:flex;justify-content:center;gap:6px;margin:10px 0 16px;}
+.ins-dot{width:7px;height:7px;border-radius:50%;background:rgba(128,128,128,0.35);}
+.ins-dot.active{background:var(--cream,#fff);}
+.ins-ret-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;}
+.ins-ret-title{font-size:16px;font-weight:800;color:var(--cream,#fff);}
+.ins-ret-val{font-size:14px;font-weight:700;color:var(--cream,#fff);}
+.ins-ret-sub{font-size:12.5px;color:var(--cream-dim,#9a9ab0);margin:2px 0 12px;}
+.ins-engage-bar{height:10px;border-radius:999px;background:rgba(224,36,130,0.28);overflow:hidden;margin:12px 0 10px;}
+.ins-engage-fill{height:100%;border-radius:999px;background:#e02482;}
+.ins-engage-split{display:flex;justify-content:space-between;gap:10px;}
+.ins-engage-num{font-size:18px;font-weight:800;color:var(--cream,#fff);}
+.ins-engage-lbl{font-size:12px;color:var(--cream-dim,#9a9ab0);}
+.ins-info-box{
+  display:flex;align-items:center;gap:10px;padding:14px;border-radius:12px;margin-top:10px;
+  background:rgba(128,128,128,0.12);color:var(--cream-dim,#9a9ab0);font-size:13px;line-height:1.45;
+}
+.ins-also-row{
+  display:flex;align-items:center;gap:12px;padding:10px 0;cursor:pointer;
+  border-bottom:1px solid var(--border,rgba(255,255,255,0.06));
+}
+.ins-also-row:last-child{border-bottom:none;}
+.ins-also-thumb{width:72px;height:44px;border-radius:8px;object-fit:cover;background:#1a1a24;flex-shrink:0;}
+
 .highlight-picker-list{max-height:50vh;overflow-y:auto;margin:10px 0;}
 .highlight-picker-item{display:flex;align-items:center;gap:12px;padding:10px 4px;cursor:pointer;}
 .highlight-picker-item img{width:48px;height:48px;border-radius:8px;object-fit:cover;background:#000;flex-shrink:0;}
@@ -3239,12 +3361,23 @@ html[data-theme="light"] #loginWall #wallOtpInput{background:transparent !import
   </div>
 </div>
 
-<!-- ===== POST INSIGHTS (creator analytics) ===== -->
-<div class="sheet-overlay" id="insightsOverlay" onclick="if(event.target===this) closeInsights()">
-  <div class="sheet">
-    <div class="sheet-header"><h3>View Insights</h3><button class="sheet-close" onclick="closeInsights()">×</button></div>
-    <div id="insightsBody"><p class="comment-empty">Loading...</p></div>
+<!-- ===== POST INSIGHTS (YouTube Studio-style creator analytics) ===== -->
+<div class="insights-studio-overlay" id="insightsOverlay">
+  <div class="ins-topbar" id="insTopBar">
+    <button type="button" class="ins-back-btn" id="insBackBtn" onclick="handleInsightsBack()" aria-label="Back">←</button>
+    <img id="insTopThumb" class="ins-top-thumb hidden" alt="">
+    <div class="ins-top-title" id="insTopTitle">Analytics</div>
+    <button type="button" class="ins-ai-btn hidden" id="insAiBtn" onclick="askAiFromInsights()" title="Ask AI about this post">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"/></svg>
+    </button>
   </div>
+  <div class="ins-tabs-bar hidden" id="insTabsBar">
+    <button type="button" class="ins-tab-btn active" data-tab="overview" onclick="switchInsightsTab('overview')">Overview</button>
+    <button type="button" class="ins-tab-btn" data-tab="reach" onclick="switchInsightsTab('reach')">Reach</button>
+    <button type="button" class="ins-tab-btn" data-tab="engagement" onclick="switchInsightsTab('engagement')">Engagement</button>
+    <button type="button" class="ins-tab-btn" data-tab="audience" onclick="switchInsightsTab('audience')">Audience</button>
+  </div>
+  <div class="ins-scroll-body" id="insightsBody"></div>
 </div>
 
 <!-- ===== ADD TO HIGHLIGHT (pick stories) ===== -->
@@ -6177,6 +6310,14 @@ function tryPlayHomeVideo(video){
     try { video.pause(); } catch (e) {}
     return;
   }
+  // Enforce strictly ONE playing video on the Home feed at any time
+  document.querySelectorAll('#grid .card-media-box video').forEach(other => {
+    if (other !== video && !other.paused) {
+      try { other.pause(); } catch (e) {}
+      const oBox = other.closest('.card-media-box');
+      if (oBox && oBox.dataset.id) watchTimeFlush(oBox.dataset.id);
+    }
+  });
   video.playsInline = true;
   video.muted = homeFeedSoundMuted;
   const p = video.play();
@@ -6193,7 +6334,7 @@ function tryPlayHomeVideo(video){
 function recordFeedCardView(id){
   if (!id || !currentUser) return;
   if (markViewed(id)) {
-    fetch('/api/films/' + id + '/view', { method: 'POST' })
+    fetch('/api/films/' + id + '/view', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'feed' }) })
       .then(r => r.json())
       .then(d => {
         const f = allFilms.find(x => x.id === id);
@@ -6204,17 +6345,44 @@ function recordFeedCardView(id){
 function setupHomeVideoObserver(){
   if (homeVideoObserver) homeVideoObserver.disconnect();
   if (homeCardViewObserver) homeCardViewObserver.disconnect();
-  const videos = document.querySelectorAll('#grid .card-media-box video');
+  const videos = Array.from(document.querySelectorAll('#grid .card-media-box video'));
+  const homeVideoRatios = new Map();
   homeVideoObserver = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
-      const video = entry.target;
-      const box = video.closest('.card-media-box');
+      homeVideoRatios.set(entry.target, entry.isIntersecting ? entry.intersectionRatio : 0);
+    });
+    if (isAnyModalOrOverlayOpen()) {
+      videos.forEach(v => {
+        if (!v.paused) {
+          try { v.pause(); } catch (e) {}
+          const b = v.closest('.card-media-box');
+          if (b && b.dataset.id) watchTimeFlush(b.dataset.id);
+        }
+      });
+      return;
+    }
+    // Pick ONLY the single most-visible video (>= 0.5 ratio, tie-broken by closest to viewport center)
+    const vpCenter = (window.innerHeight || 700) / 2;
+    let bestVideo = null;
+    let bestScore = -1;
+    videos.forEach(v => {
+      const r = homeVideoRatios.get(v) || 0;
+      if (r < 0.5) return;
+      const rect = v.getBoundingClientRect();
+      const centerDist = Math.abs((rect.top + rect.height / 2) - vpCenter);
+      const score = r * 1000 - centerDist * 0.25;
+      if (score > bestScore) { bestScore = score; bestVideo = v; }
+    });
+    videos.forEach(v => {
+      const box = v.closest('.card-media-box');
       const id = box ? box.dataset.id : null;
-      if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
-        tryPlayHomeVideo(video);
+      if (v === bestVideo) {
+        tryPlayHomeVideo(v);
         if (id) { recordFeedCardView(id); watchTimeStart(id); }
       } else {
-        video.pause();
+        if (!v.paused) {
+          try { v.pause(); } catch (e) {}
+        }
         if (id) watchTimeFlush(id);
       }
     });
@@ -6436,7 +6604,16 @@ function watchTimeFlush(filmId, keepRunning){
   if (secs >= 1) {
     const isNewSession = !a.countedSession;
     a.countedSession = true;
-    const payload = JSON.stringify({ seconds: secs, isNewSession });
+    let _vidDur = 0;
+    try {
+      const pEl = document.getElementById('player');
+      if (currentFilm && currentFilm.id === filmId && pEl && isFinite(pEl.duration) && pEl.duration > 0) _vidDur = Math.round(pEl.duration);
+      if (!_vidDur) {
+        const sVid = document.querySelector('.short-item[data-id="' + filmId + '"] video');
+        if (sVid && isFinite(sVid.duration) && sVid.duration > 0) _vidDur = Math.round(sVid.duration);
+      }
+    } catch (e) {}
+    const payload = JSON.stringify({ seconds: secs, isNewSession, duration: _vidDur || undefined });
     if (!keepRunning && navigator.sendBeacon) {
       try {
         navigator.sendBeacon('/api/films/' + filmId + '/watch-time', new Blob([payload], { type: 'application/json' }));
@@ -6482,25 +6659,431 @@ function formatWatchDuration(totalSec){
   return `${mins}m ${secs}s`;
 }
 
-async function openInsights(filmId){
-  document.getElementById('insightsOverlay').classList.add('open');
+let insState = { data: null, mode: 'summary', tab: 'overview', filmId: null };
+
+function fmtInsNum(n){
+  n = Number(n) || 0;
+  if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+  if (n >= 10000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+  if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+  return String(n);
+}
+
+function fmtInsExact(n){
+  return (Number(n) || 0).toLocaleString('en-US');
+}
+
+function fmtMmSs(sec){
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return m + ':' + (r < 10 ? '0' + r : r);
+}
+
+function buildInsLineChartSvg(series, color, maxDaysLabel){
+  const pts = Array.isArray(series) && series.length >= 2 ? series : [{ label: '0', value: 0 }, { label: maxDaysLabel || '1d', value: 0 }];
+  const W = 320, H = 148, pL = 38, pR = 10, pT = 10, pB = 22;
+  const gW = W - pL - pR, gH = H - pT - pB;
+  const rawMax = Math.max(3, ...pts.map(p => Number(p.value) || 0));
+  const topVal = Math.ceil(rawMax * 1.05);
+  const ticks = [topVal, Math.round(topVal * 0.66), Math.round(topVal * 0.33), 0];
+  let gridHtml = '';
+  ticks.forEach((tv, idx) => {
+    const y = pT + (idx / 3) * gH;
+    gridHtml += `<line x1="${pL}" y1="${y.toFixed(1)}" x2="${W - pR}" y2="${y.toFixed(1)}" stroke="rgba(128,128,128,0.22)" stroke-width="1"/>`;
+    gridHtml += `<text x="2" y="${(y + 4).toFixed(1)}" fill="var(--cream-dim,#9a9ab0)" font-size="10">${escapeHtml(fmtInsNum(tv))}</text>`;
+  });
+  const coords = pts.map((pt, i) => {
+    const x = pL + (i / (pts.length - 1)) * gW;
+    const y = pT + gH - ((Number(pt.value) || 0) / topVal) * gH;
+    return [x, y];
+  });
+  const dAttr = coords.map((c, i) => (i === 0 ? 'M' : 'L') + c[0].toFixed(1) + ' ' + c[1].toFixed(1)).join(' ');
+  const firstLbl = pts[0].label || '0';
+  const lastLbl = maxDaysLabel || pts[pts.length - 1].label || '';
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">
+    ${gridHtml}
+    <path d="${dAttr}" fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="${pL}" y="${H - 4}" fill="var(--cream-dim,#9a9ab0)" font-size="10">${escapeHtml(firstLbl)}</text>
+    <text x="${W - pR}" y="${H - 4}" text-anchor="end" fill="var(--cream-dim,#9a9ab0)" font-size="10">${escapeHtml(lastLbl)}</text>
+  </svg>`;
+}
+
+function buildInsRetentionSvg(curve, durationSec){
+  const pts = Array.isArray(curve) && curve.length >= 2 ? curve : [100, 88, 78, 72, 68, 64, 60, 58, 55, 52, 50];
+  const W = 320, H = 148, pL = 38, pR = 10, pT = 10, pB = 22;
+  const gW = W - pL - pR, gH = H - pT - pB;
+  const ticks = ['100%', '66%', '33%', '0%'];
+  let gridHtml = '';
+  ticks.forEach((lbl, idx) => {
+    const y = pT + (idx / 3) * gH;
+    gridHtml += `<line x1="${pL}" y1="${y.toFixed(1)}" x2="${W - pR}" y2="${y.toFixed(1)}" stroke="rgba(128,128,128,0.22)" stroke-width="1"/>`;
+    gridHtml += `<text x="2" y="${(y + 4).toFixed(1)}" fill="var(--cream-dim,#9a9ab0)" font-size="10">${lbl}</text>`;
+  });
+  const coords = pts.map((v, i) => {
+    const x = pL + (i / (pts.length - 1)) * gW;
+    const y = pT + gH - (Math.min(100, Math.max(0, Number(v) || 0)) / 100) * gH;
+    return [x, y];
+  });
+  const dAttr = coords.map((c, i) => (i === 0 ? 'M' : 'L') + c[0].toFixed(1) + ' ' + c[1].toFixed(1)).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">
+    ${gridHtml}
+    <path d="${dAttr}" fill="none" stroke="#e02482" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="${pL}" y="${H - 4}" fill="var(--cream-dim,#9a9ab0)" font-size="10">0:00</text>
+    <text x="${W - pR}" y="${H - 4}" text-anchor="end" fill="var(--cream-dim,#9a9ab0)" font-size="10">${escapeHtml(fmtMmSs(durationSec || 0))}</text>
+  </svg>`;
+}
+
+function animateInsCounter(el, target){
+  if (!el) return;
+  const end = Number(target) || 0;
+  if (end <= 0) { el.textContent = '0'; return; }
+  const start = Math.max(0, Math.floor(end * 0.35));
+  const t0 = performance.now();
+  const dur = 420;
+  function tick(now){
+    const p = Math.min(1, (now - t0) / dur);
+    const val = Math.round(start + (end - start) * (1 - Math.pow(1 - p, 3)));
+    el.textContent = fmtInsExact(val);
+    if (p < 1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+function renderInsightsSummary(){
+  const d = insState.data;
+  if (!d) return;
+  insState.mode = 'summary';
+  document.getElementById('insTopThumb').classList.add('hidden');
+  document.getElementById('insAiBtn').classList.add('hidden');
+  document.getElementById('insTabsBar').classList.add('hidden');
+  document.getElementById('insTopTitle').textContent = 'Analytics';
+
+  const typeLabel = d.type === 'short' ? 'Short' : (d.type === 'photo' ? 'Photo' : 'Video');
+  const timeStr = d.createdAt ? timeAgo(d.createdAt) : 'Recently';
+  const visStr = d.isPrivate ? 'Private' : 'Public';
+  const thumbHtml = d.posterUrl
+    ? `<img src="${escapeHtml(d.posterUrl)}" class="ins-summary-thumb" alt="">`
+    : `<div class="ins-summary-thumb" style="display:flex;align-items:center;justify-content:center;font-size:22px;">${d.type === 'short' ? '⚡' : (d.type === 'photo' ? '🖼️' : '🎬')}</div>`;
+  const milestoneMsg = d.rankAmongMine === 1
+    ? `This is your most-viewed ${typeLabel}. Wow!`
+    : `Ranked #${d.rankAmongMine} among your ${d.totalMyPosts} uploads.`;
+
+  const engRows = d.type === 'photo'
+    ? [
+        { label: 'Like Rate', pct: d.likeRate || 0 },
+        { label: 'Save Rate', pct: d.views > 0 ? Math.min(100, Math.round((d.saves / d.views) * 1000) / 10) : 0 },
+        { label: 'Share Rate', pct: d.views > 0 ? Math.min(100, Math.round((d.shares / d.views) * 1000) / 10) : 0 }
+      ]
+    : [
+        { label: 'Stayed to watch', pct: d.stayedPct || 0 },
+        { label: 'Audience retention', pct: d.retentionPct || 0 },
+        { label: 'Like Rate', pct: d.likeRate || 0 }
+      ];
+
+  const srcRows = (d.sourceRows && d.sourceRows.length) ? d.sourceRows.slice(0, 4) : [
+    { label: 'Home Feed', pct: 0 },
+    { label: 'Creator Profile', pct: 0 }
+  ];
+
   const body = document.getElementById('insightsBody');
-  body.innerHTML = '<p class="comment-empty">Loading...</p>';
+  body.innerHTML = `
+    <div class="ins-summary-head">
+      ${thumbHtml}
+      <div style="flex:1;min-width:0;">
+        <div class="ins-summary-title">${escapeHtml(d.title || 'Untitled')}</div>
+        <div class="ins-summary-meta">${escapeHtml(timeStr)} · ${visStr}</div>
+      </div>
+    </div>
+
+    <div class="ins-big-views" id="insAnimViews">${fmtInsExact(d.views)}</div>
+    <div class="ins-big-views-sub">Views</div>
+
+    <div class="ins-quick-grid">
+      <div class="ins-quick-item">
+        <span class="ins-quick-ic">👍</span>
+        <span class="ins-quick-val">${fmtInsExact(d.likes)}</span>
+        <span class="ins-quick-lbl">Likes</span>
+      </div>
+      <div class="ins-quick-item">
+        <span class="ins-quick-ic">💬</span>
+        <span class="ins-quick-val">${fmtInsExact(d.commentCount)}</span>
+        <span class="ins-quick-lbl">Comments</span>
+      </div>
+      <div class="ins-quick-item">
+        <span class="ins-quick-ic">👤</span>
+        <span class="ins-quick-val">${fmtInsExact(d.followersCount)}</span>
+        <span class="ins-quick-lbl">Followers</span>
+      </div>
+      <div class="ins-quick-item">
+        <span class="ins-quick-ic">↗️</span>
+        <span class="ins-quick-val">${fmtInsExact(d.shares)}</span>
+        <span class="ins-quick-lbl">Shares</span>
+      </div>
+    </div>
+
+    <div class="ins-milestone-card">
+      <span style="font-size:20px;">🏆</span>
+      <span>${escapeHtml(milestoneMsg)}</span>
+    </div>
+
+    <div class="ins-sec-title">Audience &amp; Performance</div>
+
+    <div class="ins-sub-label">Viewer behaviour</div>
+    ${engRows.map(r => `
+      <div class="ins-bar-row">
+        <div class="ins-bar-head"><span>${escapeHtml(r.label)}</span><b>${r.pct}%</b></div>
+        <div class="ins-bar-track"><div class="ins-bar-fill" style="width:${Math.min(100, Math.max(0, r.pct))}%;"></div></div>
+      </div>
+    `).join('')}
+
+    <div class="ins-sub-label">Audience split</div>
+    <div class="ins-bar-row">
+      <div class="ins-bar-head"><span>Followers</span><b>${d.followerViewPct || 0}%</b></div>
+      <div class="ins-bar-track"><div class="ins-bar-fill" style="width:${d.followerViewPct || 0}%;"></div></div>
+    </div>
+    <div class="ins-bar-row">
+      <div class="ins-bar-head"><span>New viewers</span><b>${d.nonFollowerViewPct || 0}%</b></div>
+      <div class="ins-bar-track"><div class="ins-bar-fill" style="width:${d.nonFollowerViewPct || 0}%;"></div></div>
+    </div>
+
+    <div class="ins-sub-label">Top traffic sources</div>
+    ${srcRows.map(r => `
+      <div class="ins-bar-row">
+        <div class="ins-bar-head"><span>${escapeHtml(r.label)}</span><b>${r.pct}%</b></div>
+        <div class="ins-bar-track"><div class="ins-bar-fill" style="width:${Math.min(100, Math.max(0, r.pct))}%;"></div></div>
+      </div>
+    `).join('')}
+
+    <div class="ins-studio-cta-box">
+      <div class="ins-studio-cta-txt">Get in-depth analytics, retention graphs, and audience insights</div>
+      <button type="button" class="ins-studio-cta-btn" onclick="openInsightsStudio('overview')">
+        <span>📊</span>
+        <span>View In-Depth Studio Analytics</span>
+      </button>
+    </div>
+  `;
+  body.scrollTop = 0;
+  animateInsCounter(document.getElementById('insAnimViews'), d.views);
+}
+
+function openInsightsStudio(tab){
+  const d = insState.data;
+  if (!d) return;
+  insState.mode = 'studio';
+  insState.tab = tab || 'overview';
+
+  const thumb = document.getElementById('insTopThumb');
+  if (d.posterUrl) { thumb.src = d.posterUrl; thumb.classList.remove('hidden'); }
+  else { thumb.classList.add('hidden'); }
+  document.getElementById('insTopTitle').textContent = d.title || 'Untitled';
+  document.getElementById('insAiBtn').classList.remove('hidden');
+  document.getElementById('insTabsBar').classList.remove('hidden');
+
+  switchInsightsTab(insState.tab);
+}
+
+function switchInsightsTab(tab){
+  insState.tab = tab;
+  document.querySelectorAll('#insTabsBar .ins-tab-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === tab);
+  });
+  const d = insState.data;
+  if (!d) return;
+  const body = document.getElementById('insightsBody');
+  const typeLabel = d.type === 'short' ? 'Short' : (d.type === 'photo' ? 'Photo' : 'Video');
+  const daysLbl = d.daysSincePublished + ' days';
+
+  if (tab === 'overview') {
+    body.innerHTML = `
+      <div class="ins-headline">This ${typeLabel} has had ${fmtInsExact(d.views)} views since it was published</div>
+      <div class="ins-carousel" id="insOverviewCarousel">
+        <div class="ins-chart-card">
+          <div class="ins-card-kicker">Views</div>
+          <div class="ins-card-big">${fmtInsNum(d.views)}</div>
+          ${buildInsLineChartSvg(d.viewsSeries, '#00a8e8', daysLbl)}
+        </div>
+        <div class="ins-chart-card">
+          <div class="ins-card-kicker">Watch time &amp; Saves</div>
+          <div class="ins-card-big">${escapeHtml(formatWatchDuration(d.totalWatchSeconds || 0))}</div>
+          <div style="font-size:13px;color:var(--cream-dim);line-height:1.8;margin-top:8px;">
+            <div>Average Watch Time: <b style="color:var(--cream);">${escapeHtml(formatWatchDuration(d.avgWatchSeconds || 0))}</b></div>
+            <div>Likes: <b style="color:var(--cream);">${fmtInsExact(d.likes)} (${d.likeRate}%)</b></div>
+            <div>Saves: <b style="color:var(--cream);">${fmtInsExact(d.saves)}</b></div>
+            <div>Shares: <b style="color:var(--cream);">${fmtInsExact(d.shares)}</b></div>
+          </div>
+        </div>
+      </div>
+      <div class="ins-dots" id="insOvDots"><span class="ins-dot active"></span><span class="ins-dot"></span></div>
+
+      ${d.type !== 'photo' ? `
+        <div class="ins-chart-card full">
+          <div class="ins-ret-head">
+            <span class="ins-ret-title">Audience retention</span>
+            <span class="ins-ret-val">${fmtMmSs(d.avgWatchSeconds)} (${d.retentionPct || 0}%)</span>
+          </div>
+          <div class="ins-ret-sub">Average view duration · Lifetime</div>
+          ${buildInsRetentionSvg(d.retentionCurve, d.durationSeconds)}
+        </div>
+      ` : `
+        <div class="ins-chart-card full">
+          <div class="ins-ret-head">
+            <span class="ins-ret-title">Engagement Rate</span>
+            <span class="ins-ret-val">${d.stayedPct || 0}%</span>
+          </div>
+          <div class="ins-ret-sub">Interactions per view · Lifetime</div>
+          <div class="ins-engage-bar"><div class="ins-engage-fill" style="width:${Math.min(100, d.stayedPct || 0)}%;"></div></div>
+        </div>
+      `}
+    `;
+  } else if (tab === 'reach') {
+    const srcRows = (d.sourceRows && d.sourceRows.length) ? d.sourceRows : [{ label: 'Home Feed', count: d.views, pct: 100 }];
+    body.innerHTML = `
+      <div class="ins-chart-card full">
+        <div class="ins-card-kicker">Views &amp; Reach</div>
+        <div class="ins-card-big">${fmtInsNum(d.views)}</div>
+        ${buildInsLineChartSvg(d.viewsSeries, '#00a8e8', daysLbl)}
+      </div>
+
+      <div class="ins-chart-card full">
+        <div class="ins-ret-title">How viewers found this ${typeLabel}</div>
+        <div class="ins-ret-sub">Traffic sources · Since published</div>
+        ${srcRows.map(r => `
+          <div class="ins-bar-row">
+            <div class="ins-bar-head"><span>${escapeHtml(r.label)}</span><b>${r.pct}% (${fmtInsExact(r.count)})</b></div>
+            <div class="ins-bar-track"><div class="ins-bar-fill" style="width:${Math.min(100, Math.max(0, r.pct))}%;background:#00a8e8;"></div></div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  } else if (tab === 'engagement') {
+    body.innerHTML = `
+      <div class="ins-carousel">
+        <div class="ins-chart-card">
+          <div class="ins-card-kicker">Engaged views</div>
+          <div class="ins-card-big">${fmtInsNum(d.engagedViews)}</div>
+          ${buildInsLineChartSvg(d.engagedSeries, '#e02482', daysLbl)}
+        </div>
+        <div class="ins-chart-card">
+          <div class="ins-card-kicker">Unique viewers</div>
+          <div class="ins-card-big">${fmtInsNum(d.uniqueViewers)}</div>
+          ${buildInsLineChartSvg(d.uniqueSeries, '#7c5cff', daysLbl)}
+        </div>
+      </div>
+      <div class="ins-dots"><span class="ins-dot active"></span><span class="ins-dot"></span></div>
+
+      <div class="ins-chart-card full">
+        <div class="ins-ret-title">How viewers engaged</div>
+        <div class="ins-ret-sub">Since published</div>
+        <div class="ins-engage-bar"><div class="ins-engage-fill" style="width:${Math.min(100, Math.max(0, d.stayedPct || 0))}%;"></div></div>
+        <div class="ins-engage-split">
+          <div>
+            <div class="ins-engage-num">${d.stayedPct || 0}%</div>
+            <div class="ins-engage-lbl">${d.type === 'photo' ? 'Interacted' : 'Stayed to watch'}</div>
+          </div>
+          <div style="text-align:right;">
+            <div class="ins-engage-num">${d.swipedPct || 0}%</div>
+            <div class="ins-engage-lbl">${d.type === 'photo' ? 'Scrolled past' : 'Swiped away'}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ins-chart-card full">
+        <div class="ins-ret-title" style="margin-bottom:10px;">Interactions</div>
+        <div class="ins-quick-grid" style="border-bottom:none;padding:4px 0 0;margin:0;">
+          <div class="ins-quick-item"><span class="ins-quick-ic">👍</span><span class="ins-quick-val">${fmtInsExact(d.likes)}</span><span class="ins-quick-lbl">Likes</span></div>
+          <div class="ins-quick-item"><span class="ins-quick-ic">💬</span><span class="ins-quick-val">${fmtInsExact(d.commentCount)}</span><span class="ins-quick-lbl">Comments</span></div>
+          <div class="ins-quick-item"><span class="ins-quick-ic">🔖</span><span class="ins-quick-val">${fmtInsExact(d.saves)}</span><span class="ins-quick-lbl">Saves</span></div>
+          <div class="ins-quick-item"><span class="ins-quick-ic">↗️</span><span class="ins-quick-val">${fmtInsExact(d.shares)}</span><span class="ins-quick-lbl">Shares</span></div>
+        </div>
+      </div>
+    `;
+  } else if (tab === 'audience') {
+    const also = Array.isArray(d.viewersAlsoWatch) ? d.viewersAlsoWatch : [];
+    body.innerHTML = `
+      <div class="ins-carousel">
+        <div class="ins-chart-card">
+          <div class="ins-card-kicker">Unique viewers 🕒</div>
+          <div class="ins-card-big">${fmtInsNum(d.uniqueViewers)}</div>
+          ${buildInsLineChartSvg(d.uniqueSeries, '#7c5cff', daysLbl)}
+        </div>
+        <div class="ins-chart-card">
+          <div class="ins-card-kicker">Followers</div>
+          <div class="ins-card-big">${fmtInsExact(d.followersCount)}</div>
+          <div style="font-size:13px;color:var(--cream-dim);line-height:1.7;margin-top:8px;">
+            <div>Followers who viewed: <b style="color:var(--cream);">${d.followerViewPct || 0}%</b></div>
+            <div>Non-followers: <b style="color:var(--cream);">${d.nonFollowerViewPct || 0}%</b></div>
+          </div>
+        </div>
+      </div>
+      <div class="ins-dots"><span class="ins-dot active"></span><span class="ins-dot"></span></div>
+
+      <div class="ins-chart-card full">
+        <div class="ins-ret-title">Audience by watch behaviour</div>
+        <div class="ins-ret-sub">Unique viewers · Since published</div>
+        ${d.uniqueViewers > 0 ? `
+          <div class="ins-bar-row" style="margin-top:10px;">
+            <div class="ins-bar-head"><span>Followers</span><b>${d.followerViewPct || 0}%</b></div>
+            <div class="ins-bar-track"><div class="ins-bar-fill" style="width:${d.followerViewPct || 0}%;background:#7c5cff;"></div></div>
+          </div>
+          <div class="ins-bar-row" style="margin-bottom:0;">
+            <div class="ins-bar-head"><span>New &amp; non-follower viewers</span><b>${d.nonFollowerViewPct || 0}%</b></div>
+            <div class="ins-bar-track"><div class="ins-bar-fill" style="width:${d.nonFollowerViewPct || 0}%;background:#a78bfa;"></div></div>
+          </div>
+        ` : `
+          <div class="ins-info-box"><span>ℹ️</span><span>Not enough data to show this report yet.</span></div>
+        `}
+      </div>
+
+      <div class="ins-chart-card full">
+        <div class="ins-ret-title">Viewers also watch</div>
+        <div class="ins-ret-sub">Last 90 days</div>
+        ${also.length ? also.map(x => `
+          <div class="ins-also-row" onclick="openInsights('${escapeHtml(x.id)}')">
+            ${x.posterUrl ? `<img src="${escapeHtml(x.posterUrl)}" class="ins-also-thumb" alt="">` : `<div class="ins-also-thumb" style="display:flex;align-items:center;justify-content:center;">🎬</div>`}
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:13.5px;font-weight:700;color:var(--cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(x.title)}</div>
+              <div style="font-size:12px;color:var(--cream-dim);margin-top:2px;">@${escapeHtml(x.ownerUsername || '')} · ${fmtInsNum(x.views)} views · ${escapeHtml(x.createdAt ? timeAgo(x.createdAt) : '')}</div>
+            </div>
+          </div>
+        `).join('') : '<div class="ins-info-box"><span>ℹ️</span><span>Upload more posts to see cross-viewing insights.</span></div>'}
+      </div>
+    `;
+  }
+  body.scrollTop = 0;
+}
+
+function handleInsightsBack(){
+  if (insState.mode === 'studio') {
+    renderInsightsSummary();
+  } else {
+    closeInsights();
+  }
+}
+
+function askAiFromInsights(){
+  const id = insState.filmId;
+  closeInsights();
+  if (id && typeof askAiAboutPost === 'function') askAiAboutPost(id);
+}
+
+async function openInsights(filmId){
+  insState = { data: null, mode: 'summary', tab: 'overview', filmId };
+  const ov = document.getElementById('insightsOverlay');
+  ov.classList.add('open');
+  document.getElementById('insTopThumb').classList.add('hidden');
+  document.getElementById('insAiBtn').classList.add('hidden');
+  document.getElementById('insTabsBar').classList.add('hidden');
+  document.getElementById('insTopTitle').textContent = 'Analytics';
+  const body = document.getElementById('insightsBody');
+  body.innerHTML = '<div class="ins-loader-wrap"><div class="ins-spinner"></div></div>';
   try {
-    // Flush any live watch time for this video before fetching fresh insights
     await watchTimeFlush(filmId, true);
     const res = await fetch('/api/films/' + filmId + '/insights');
     const d = await res.json();
     if (!res.ok) { body.innerHTML = `<p class="comment-empty">${escapeHtml(d.error || 'Insights failed to load')}</p>`; return; }
-    body.innerHTML = `
-      <div class="insights-stat-row"><span class="insights-stat-label">Total Views</span><span class="insights-stat-value">${d.views}</span></div>
-      <div class="insights-stat-row"><span class="insights-stat-label">Likes</span><span class="insights-stat-value">${d.likes}</span></div>
-      <div class="insights-stat-row"><span class="insights-stat-label">Like Rate</span><span class="insights-stat-value">${d.likeRate}%</span></div>
-      <div class="insights-stat-row"><span class="insights-stat-label">Share Count</span><span class="insights-stat-value">${d.shares}</span></div>
-      <div class="insights-stat-row"><span class="insights-stat-label">Comments</span><span class="insights-stat-value">${d.commentCount}</span></div>
-      <div class="insights-stat-row"><span class="insights-stat-label">Total Watch Time</span><span class="insights-stat-value">${formatWatchDuration(d.totalWatchSeconds || 0)}</span></div>
-      <div class="insights-stat-row"><span class="insights-stat-label">Average Watch Time</span><span class="insights-stat-value">${formatWatchDuration(d.avgWatchSeconds || 0)}</span></div>
-    `;
+    insState.data = d;
+    renderInsightsSummary();
   } catch (e) {
     body.innerHTML = '<p class="comment-empty">Couldn\'t load insights.</p>';
   }
@@ -6554,7 +7137,7 @@ function setupShortsObserver(){
         });
         const sf = allFilms.find(x => x.id === id);
         if (sf && sf.song) playSong(sf.song, video); else stopSong();
-        if (markViewed(id)) fetch('/api/films/' + id + '/view', { method: 'POST' }).catch(() => {});
+        if (markViewed(id)) fetch('/api/films/' + id + '/view', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'shorts' }) }).catch(() => {});
         watchTimeStart(id);
         // Preload next 2 Shorts with full buffer & release distant Shorts (>3 away) to free mobile RAM
         const idx = videos.indexOf(video);
@@ -7267,7 +7850,7 @@ async function playFilm(id){
     }
   } catch (e) {}
   if (markViewed(f.id)) {
-    fetch('/api/films/' + id + '/view', { method: 'POST' }).then(r => r.json()).then(data => {
+    fetch('/api/films/' + id + '/view', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'feed' }) }).then(r => r.json()).then(data => {
       document.getElementById('viewCount').textContent = data.views + ' views';
       if (currentFilm && currentFilm.id === id) currentFilm.views = data.views;
       const localF = allFilms.find(x => x.id === id);
@@ -8549,13 +9132,18 @@ function showYtHudTemporarily(){
   if (p && !p.paused) {
     ytHudHideTimer = setTimeout(() => {
       const pop = document.getElementById('ytSettingsPopover');
-      if (pop && !pop.classList.contains('hidden')) return;
+      const qSheet = document.getElementById('ytQualitySheet');
+      if ((pop && !pop.classList.contains('hidden')) || (qSheet && qSheet.classList.contains('open'))) return;
       hud.classList.add('hud-hidden');
-    }, 3500);
+    }, 4500);
   }
 }
 
 function handleYtStageTap(ev){
+  if (ev && ev.target && ev.target.closest && ev.target.closest('.yt-hud-top, .yt-hud-bottom, .yt-center-btn, #ytSettingsPopover, #ytQualitySheet, button, input, a')) {
+    if (typeof showYtHudTemporarily === 'function') showYtHudTemporarily();
+    return;
+  }
   const ov = document.getElementById('overlay');
   if (ov && ov.classList.contains('p2p-mini-mode')) {
     restoreFromP2PMini();
@@ -16770,18 +17358,19 @@ if (!window._igSubTickerStarted) {
   const hud = document.getElementById('ytCustomHud');
   const ov = document.getElementById('overlay');
   if (stage && hud) {
-    // Desktop mousemove / pointermove wakes auto-hidden HUD so user is never trapped
+    // Desktop fine-pointer mousemove wakes auto-hidden HUD (skip on touch devices to avoid race with tap toggle)
     stage.addEventListener('mousemove', () => {
+      if (window.matchMedia && !window.matchMedia('(pointer: fine)').matches) return;
       if (hud.classList.contains('hud-hidden') && typeof showYtHudTemporarily === 'function') {
         showYtHudTemporarily();
       }
     }, { passive: true });
-    // Direct tap/click on video when HUD is hidden always reveals HUD immediately
-    stage.addEventListener('click', () => {
-      if (hud.classList.contains('hud-hidden') && typeof showYtHudTemporarily === 'function') {
-        showYtHudTemporarily();
+    // Keep HUD visible whenever user taps any button/control inside the HUD
+    hud.addEventListener('pointerdown', (e) => {
+      if (e.target && e.target.closest && e.target.closest('button, input, .yt-hud-top, .yt-hud-bottom, #ytSettingsPopover, #ytQualitySheet')) {
+        if (typeof showYtHudTemporarily === 'function') showYtHudTemporarily();
       }
-    }, true);
+    }, { passive: true });
   }
   // Escape key exits fullscreen or closes Full Video modal cleanly
   document.addEventListener('keydown', (e) => {
