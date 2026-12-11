@@ -8992,6 +8992,114 @@ app.post('/api/admin/creator-of-week', requireAdmin, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// ---- Feature: Brevo Re-Engagement Email Campaigns ----
+async function readEmailCampaigns() { return (await storeTryReadJSON('email-campaigns.json')) || []; }
+async function writeEmailCampaigns(list) { await storeWriteJSON('email-campaigns.json', (list || []).slice(0, 40)); }
+
+function filterCampaignUsers(users, segment) {
+  const now = Date.now();
+  const valid = (users || []).filter(u => u && u.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u.email) && !u.suspended && !u.deletionExecuteAt);
+  if (segment === 'inactive15') {
+    return valid.filter(u => (now - new Date(u.lastActiveAt || u.createdAt || 0).getTime()) >= 15 * 86400000);
+  }
+  if (segment === 'inactive30') {
+    return valid.filter(u => (now - new Date(u.lastActiveAt || u.createdAt || 0).getTime()) >= 30 * 86400000);
+  }
+  if (segment === 'creators') {
+    return valid; // filtered with films below when needed
+  }
+  return valid;
+}
+
+app.get('/api/admin/email-campaign/stats', requireAdmin, async (req, res) => {
+  try {
+    const [users, films, history] = await Promise.all([readUsers(), readFilms(), readEmailCampaigns()]);
+    const creatorIds = new Set(films.map(f => f.ownerId).filter(Boolean));
+    const allValid = filterCampaignUsers(users, 'all');
+    const inactive15 = filterCampaignUsers(users, 'inactive15');
+    const inactive30 = filterCampaignUsers(users, 'inactive30');
+    const creators = allValid.filter(u => creatorIds.has(u.id));
+    res.json({
+      counts: {
+        all: allValid.length,
+        inactive15: inactive15.length,
+        inactive30: inactive30.length,
+        creators: creators.length
+      },
+      history: history.slice(0, 15)
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/admin/email-campaign/send', requireAdmin, async (req, res) => {
+  try {
+    const segment = String((req.body && req.body.segment) || 'inactive15');
+    const subjectTpl = String((req.body && req.body.subject) || '').trim().slice(0, 140);
+    const headlineTpl = String((req.body && req.body.headline) || '').trim().slice(0, 140);
+    const messageTpl = String((req.body && req.body.message) || '').trim().slice(0, 2000);
+    const ctaText = String((req.body && req.body.ctaText) || 'Open YouSeries').trim().slice(0, 50);
+    const ctaUrlRaw = String((req.body && req.body.ctaUrl) || 'https://www.tamasha.qd.je/').trim();
+    const ctaUrl = /^https?:\/\//i.test(ctaUrlRaw) ? ctaUrlRaw : 'https://www.tamasha.qd.je/';
+    const testOnly = !!(req.body && req.body.testOnly);
+
+    if (!subjectTpl || !messageTpl) {
+      return res.status(400).json({ error: 'Subject and message are required.' });
+    }
+
+    const [users, films] = await Promise.all([readUsers(), readFilms()]);
+    let targets = [];
+    if (testOnly) {
+      targets = [{ username: 'Sohail_parvez', email: 'sohailp541@gmail.com' }];
+    } else {
+      const creatorIds = new Set(films.map(f => f.ownerId).filter(Boolean));
+      const base = filterCampaignUsers(users, segment);
+      targets = segment === 'creators' ? base.filter(u => creatorIds.has(u.id)) : base;
+    }
+
+    if (!targets.length) {
+      return res.status(400).json({ error: 'No matching users found for this segment.' });
+    }
+
+    let sentCount = 0;
+    let failedCount = 0;
+    for (const u of targets) {
+      const uname = u.username || 'Creator';
+      const subj = subjectTpl.replace(/\{username\}/gi, uname);
+      const head = (headlineTpl || subj).replace(/\{username\}/gi, uname);
+      const msg = messageTpl.replace(/\{username\}/gi, uname);
+      const html = `
+        <div style="font-family:system-ui,-apple-system,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#0B0A1F;color:#EDEBFF;border-radius:16px;">
+          <div style="font-size:13px;font-weight:800;color:#7C5CFF;letter-spacing:0.5px;margin-bottom:10px;">YOUSERIES (TAMASHA)</div>
+          <h2 style="margin:0 0 12px;color:#FFFFFF;font-size:21px;line-height:1.3;">${escEmailHtml(head)}</h2>
+          <div style="color:#C8C2E6;font-size:14.5px;line-height:1.65;white-space:pre-wrap;margin-bottom:22px;">${escEmailHtml(msg)}</div>
+          <a href="${escEmailHtml(ctaUrl)}" style="display:inline-block;padding:12px 24px;border-radius:999px;background:linear-gradient(135deg,#7C5CFF,#5B3FE0);color:#FFFFFF;font-weight:700;font-size:14px;text-decoration:none;">${escEmailHtml(ctaText)}</a>
+          <p style="margin:24px 0 0;color:#7F79A6;font-size:11.5px;line-height:1.5;">You are receiving this email as a registered member of YouSeries (TAMASHA) at www.tamasha.qd.je.</p>
+        </div>`;
+      const text = `${head}\n\n${msg}\n\n${ctaText}: ${ctaUrl}`;
+      const ok = await sendBrevoEmail(u.email, subj, html, text).catch(() => false);
+      if (ok) sentCount++; else failedCount++;
+    }
+
+    if (!testOnly) {
+      const hist = await readEmailCampaigns();
+      hist.unshift({
+        id: 'cmp_' + Date.now(),
+        segment,
+        subject: subjectTpl,
+        sentCount,
+        failedCount,
+        sentAt: new Date().toISOString()
+      });
+      await writeEmailCampaigns(hist);
+      if (typeof appendAuditLog === 'function') {
+        await appendAuditLog(req, 'Email Campaign Sent', `${segment}: ${sentCount} sent, ${failedCount} failed`).catch(() => {});
+      }
+    }
+
+    res.json({ success: true, testOnly, sentCount, failedCount, totalTargets: targets.length });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // ---- Feature #14: Shadowban / Reach Control Toggle ----
 app.post('/api/admin/users/:id/shadowban', requireAdmin, async (req, res) => {
   try {
