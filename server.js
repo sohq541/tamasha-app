@@ -685,9 +685,42 @@ function readFileAsBuffer(filePath) {
   return buf;
 }
 
-app.get(['/admin', '/admin.html'], (req, res) => res.redirect('/dashboard.html'));
+// ---- Clean URLs (serve public/*.html without .html extension + 301 redirect legacy *.html URLs) ----
+const CLEAN_HTML_ROUTES = {
+  '/login': 'login.html',
+  '/signup': 'signup.html',
+  '/forgot-password': 'forgot-password.html',
+  '/privacy-policy': 'privacy-policy.html',
+  '/terms-of-service': 'terms-of-service.html',
+  '/dashboard': 'dashboard.html'
+};
 
-app.get('/moderation.html', (req, res) => {
+app.get(['/admin', '/admin.html', '/dashboard.html'], (req, res) => {
+  const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+  return res.redirect(301, '/dashboard' + qs);
+});
+
+app.get('/index.html', (req, res) => {
+  const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+  return res.redirect(301, '/' + qs);
+});
+
+Object.keys(CLEAN_HTML_ROUTES).forEach(cleanPath => {
+  const fileName = CLEAN_HTML_ROUTES[cleanPath];
+  if (cleanPath !== '/dashboard') {
+    app.get('/' + fileName, (req, res) => {
+      const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+      return res.redirect(301, cleanPath + qs);
+    });
+  }
+  app.get(cleanPath, (req, res) => {
+    res.set('Cache-Control', 'no-cache');
+    return res.sendFile(path.join(__dirname, 'public', fileName));
+  });
+});
+
+app.get('/moderation.html', (req, res) => res.redirect(301, '/moderation'));
+app.get('/moderation', (req, res) => {
   if (!isAdminBasicAuth(req)) {
     res.set('WWW-Authenticate', 'Basic realm="Moderation"');
     return res.status(401).send('Admin login required');
@@ -853,16 +886,16 @@ app.get('/sitemap.xml', (req, res) => {
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${baseUrl}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
   <url><loc>${baseUrl}/founder</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
-  <url><loc>${baseUrl}/privacy-policy.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>${baseUrl}/terms-of-service.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>${baseUrl}/privacy-policy</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>${baseUrl}/terms-of-service</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>${baseUrl}/security</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>${baseUrl}/login.html</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
-  <url><loc>${baseUrl}/signup.html</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>${baseUrl}/login</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>${baseUrl}/signup</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
 </urlset>`);
 });
 
-app.get(['/privacy', '/privacy-policy'], (req, res) => res.redirect(301, '/privacy-policy.html'));
-app.get(['/terms', '/terms-of-service'], (req, res) => res.redirect(301, '/terms-of-service.html'));
+app.get('/privacy', (req, res) => res.redirect(301, '/privacy-policy'));
+app.get('/terms', (req, res) => res.redirect(301, '/terms-of-service'));
 app.get('/security', (req, res) => {
   res.set('Content-Type', 'text/html; charset=utf-8');
   res.send(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -882,7 +915,7 @@ ul{padding-left:20px;} li{margin-bottom:10px;} a{color:#7C5CFF;}</style></head>
 <li><b>HTTP Security Headers:</b> Protected with Content-Security-Policy (CSP), X-Frame-Options (SAMEORIGIN), X-Content-Type-Options (nosniff), and Referrer-Policy.</li>
 <li><b>Abuse &amp; Spam Protection:</b> Tiered API rate limiting, phishing link warnings, Private Account mode, and moderation controls.</li>
 </ul>
-<p style="margin-top:18px;font-size:13.5px;">Read our <a href="/privacy-policy.html">Privacy Policy</a> · <a href="/terms-of-service.html">Terms of Service</a> · <a href="/founder">About Founder</a> · <a href="/">Back to Home</a></p>
+<p style="margin-top:18px;font-size:13.5px;">Read our <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms-of-service">Terms of Service</a> · <a href="/founder">About Founder</a> · <a href="/">Back to Home</a></p>
 </div></body></html>`);
 });
 
@@ -1400,7 +1433,7 @@ async function sendDeletionCancelledEmail(user) {
       <p style="margin:0 0 14px;color:#A9A3C9;font-size:14px;line-height:1.6;">
         Your scheduled account deletion has been <b>cancelled</b>. Your account, posts, and profile are active again.
       </p>
-      <p style="margin:0;color:#8E88B0;font-size:12.5px;">If you did not do this, please reset your password immediately at <a href="https://www.tamasha.qd.je/forgot-password.html" style="color:#a78bfa;">Reset Password</a>.</p>
+      <p style="margin:0;color:#8E88B0;font-size:12.5px;">If you did not do this, please reset your password immediately at <a href="https://www.tamasha.qd.je/forgot-password" style="color:#a78bfa;">Reset Password</a>.</p>
     </div>`;
   const text = `Welcome back @${user.username || 'User'}! Your scheduled YouSeries account deletion has been cancelled and your account is active again.`;
   return sendBrevoEmail(user.email, 'Your YouSeries account deletion was cancelled', html, text).catch(() => false);
@@ -1800,7 +1833,7 @@ function googleRedirectUri(req) {
 }
 
 app.get('/api/auth/google', (req, res) => {
-  if (!GOOGLE_CLIENT_ID) return res.redirect('/login.html?error=google_not_configured');
+  if (!GOOGLE_CLIENT_ID) return res.redirect('/login?error=google_not_configured');
   const params = new URLSearchParams({
     client_id: GOOGLE_CLIENT_ID,
     redirect_uri: googleRedirectUri(req),
@@ -1856,14 +1889,14 @@ app.get('/api/auth/google/callback', async (req, res) => {
       await writeUsers(users);
       sendAutoWelcomeDmIfEnabled(user).catch(() => {});
     }
-    if (user.suspended) { res.redirect('/login.html?error=suspended'); return; }
+    if (user.suspended) { res.redirect('/login?error=suspended'); return; }
 
     const token = signToken(user, await startSession(req, user));
     activateAccountToken(req, res, user.id, token);
     res.redirect('/');
   } catch (err) {
     console.error('Google auth error:', err);
-    res.redirect('/login.html?error=google_failed');
+    res.redirect('/login?error=google_failed');
   }
 });
 
@@ -7412,7 +7445,7 @@ async function alertAdminOfReport(r) {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify({ from: 'YouSeries <onboarding@resend.dev>', to: [ALERT_EMAIL_TO], subject: '🚨 New report — ' + label,
-          text: `New ${label}\nReporter: ${r.reporterUsername || 'unknown'}\nNote: ${r.note || '-'}\n${r.targetPreview ? 'Content: ' + r.targetPreview + '\n' : ''}\nDashboard: /dashboard.html (Reports tab)` })
+          text: `New ${label}\nReporter: ${r.reporterUsername || 'unknown'}\nNote: ${r.note || '-'}\n${r.targetPreview ? 'Content: ' + r.targetPreview + '\n' : ''}\nDashboard: /dashboard (Reports tab)` })
       });
     }
   } catch (e) { console.error('report alert failed:', e.message); }
