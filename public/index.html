@@ -3766,7 +3766,7 @@ function clearUploadCollab(){
   popup.classList.add('hidden'); popup.innerHTML = '';
 }
 function openCollabSheet(filmId){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   const film = (currentFilm && currentFilm.id === filmId ? currentFilm : null) || allFilms.find(f => f.id === filmId);
   if (!film || film.ownerId !== currentUser.id) { showToast('Only the post owner can set the collab'); return; }
   collabTargetId = filmId;
@@ -4007,7 +4007,7 @@ async function sendWallOtp(){
     const d = await res.json().catch(() => ({}));
     if (!res.ok) {
       if (res.status === 404) {
-        err.innerHTML = 'No account found. <a href="/signup.html" style="color:#b79eff;font-weight:700;">Create an account first →</a>';
+        err.innerHTML = 'No account found. <a href="/signup" style="color:#b79eff;font-weight:700;">Create an account first →</a>';
       } else {
         err.textContent = d.error || 'Could not send OTP';
       }
@@ -4064,11 +4064,11 @@ function renderLoginWall(){
         <div id="wallErr" style="color:#fb7185;font-size:13px;min-height:18px;margin-top:10px;text-align:center;font-weight:600;"></div>
       </form>
       <div style="text-align:center;margin-top:8px;">
-        <a href="/forgot-password.html" style="color:#b79eff;font-size:13px;font-weight:600;text-decoration:none;">Forgot password?</a>
+        <a href="/forgot-password" style="color:#b79eff;font-size:13px;font-weight:600;text-decoration:none;">Forgot password?</a>
       </div>
       <div style="margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.08);text-align:center;">
         <div style="font-size:13px;color:#9E98B8;margin-bottom:10px;">Don’t have an account?</div>
-        <a href="/signup.html" style="display:block;width:100%;box-sizing:border-box;height:42px;line-height:42px;border:1px solid rgba(124,92,255,0.55);border-radius:12px;color:#d4c6ff;font-weight:700;text-decoration:none;font-size:14px;background:rgba(124,92,255,0.12);">Create a new account</a>
+        <a href="/signup" style="display:block;width:100%;box-sizing:border-box;height:42px;line-height:42px;border:1px solid rgba(124,92,255,0.55);border-radius:12px;color:#d4c6ff;font-weight:700;text-decoration:none;font-size:14px;background:rgba(124,92,255,0.12);">Create a new account</a>
         <div style="margin-top:16px;font-size:11px;color:rgba(158,152,184,0.7);">YouSeries · Video &amp; Shorts Streaming</div>
       </div>
     </div>`;
@@ -4109,7 +4109,7 @@ async function wallLogin(){
       const res = await fetch('/api/auth/verify-otp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier, otp }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (res.status === 404) { err.innerHTML = 'No account found. <a href="/signup.html" style="color:#b79eff;font-weight:700;">Create an account first →</a>'; btn.disabled = false; btn.textContent = 'Verify OTP & Log in'; return; }
+        if (res.status === 404) { err.innerHTML = 'No account found. <a href="/signup" style="color:#b79eff;font-weight:700;">Create an account first →</a>'; btn.disabled = false; btn.textContent = 'Verify OTP & Log in'; return; }
         throw new Error(data.error || 'OTP login failed');
       }
       window.location.reload();
@@ -4127,7 +4127,7 @@ async function wallLogin(){
     const res = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier, password }) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      if (res.status === 404) { err.innerHTML = 'No account found. <a href="/signup.html" style="color:#b79eff;font-weight:700;">Create an account first →</a>'; btn.disabled = false; btn.textContent = 'Log in'; return; }
+      if (res.status === 404) { err.innerHTML = 'No account found. <a href="/signup" style="color:#b79eff;font-weight:700;">Create an account first →</a>'; btn.disabled = false; btn.textContent = 'Log in'; return; }
       throw new Error(data.error || 'Login failed');
     }
     window.location.reload();
@@ -4197,7 +4197,7 @@ async function loadProfile(){
       }
     } else {
       headerRight.innerHTML = `
-        <a href="/login.html" style="margin-right:14px;">Login</a>
+        <a href="/login" style="margin-right:14px;">Login</a>
         ${gotApp ? '' : `<a href="https://github.com/sohq541/tamasha-app/releases/download/v1.0/Youseries.apk" onclick="localStorage.setItem('appDownloaded','1')" style="margin-right:14px;">📲 Get App</a>`}
         <a href="#" onclick="openUploadModal();return false;">+ Upload</a>
       `;
@@ -4286,8 +4286,8 @@ function openRestrictionMenu(){
         <div style="font-weight:700;font-size:16px;">YouSeries restriction</div>
       </div>
       <div style="border:1px solid #3a3a3c;border-radius:16px;overflow:hidden;">
-        ${item('Privacy Policy', '/privacy-policy.html')}
-        ${item('Terms &amp; Conditions', '/terms-of-service.html')}
+        ${item('Privacy Policy', '/privacy-policy')}
+        ${item('Terms &amp; Conditions', '/terms-of-service')}
       </div>
     </div>`;
 }
@@ -4301,7 +4301,7 @@ async function switchAccount(id){
 }
 async function addAccount(){
   try { await fetch('/api/accounts/stash', { method: 'POST' }); } catch (e) {}
-  window.location.href = '/login.html';
+  window.location.href = '/login';
 }
 
 function goToMyProfile(){
@@ -4422,7 +4422,7 @@ function switchOtherProfileGrid(type){
 // ---- Safety / Moderation ----
 function openProfileSafetyMenu(){
   if (!viewingProfile) return;
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   const isBlocked = viewingProfile.blocked;
   const isRestricted = viewingProfile.restricted;
   document.getElementById('profileSafetyMenuItems').innerHTML = `
@@ -4461,7 +4461,7 @@ async function toggleRestrictFromMenu(userId){
 }
 
 function openPostSafetyMenu(filmId){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   const film = allFilms.find(f => f.id === filmId);
   const isOwner = !!(film && currentUser && film.ownerId === currentUser.id);
   const isCollab = !!(film && currentUser && film.collaboratorId === currentUser.id && film.collabStatus === 'accepted');
@@ -4531,7 +4531,7 @@ const REPORT_REASONS = [
 ];
 let reportTarget = null;
 function openReportSheet(type, targetId){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   reportTarget = { type, targetId };
   document.getElementById('reportReasonList').innerHTML = REPORT_REASONS.map(([val, label]) =>
     `<div class="menu-item" onclick="submitReport('${val}')">${escapeHtml(label)}</div>`
@@ -4658,8 +4658,8 @@ async function renderProfile(){
       <div class="settings-panel" style="text-align:center;">
         <p style="color:var(--cream-dim);margin-bottom:16px;">Log in to view this profile.</p>
         <div class="profile-btn-row">
-          <a class="profile-btn primary" href="/login.html">Login</a>
-          <a class="profile-btn" href="/signup.html">Sign up</a>
+          <a class="profile-btn primary" href="/login">Login</a>
+          <a class="profile-btn" href="/signup">Sign up</a>
         </div>
       </div>
     `;
@@ -5110,7 +5110,7 @@ function confirmLogoutFromMenu(){
 // ---- Settings and Privacy ----
 const NOTIF_LABELS = { like: '❤️ Likes', comment: '💬 Comments', follow: '👤 New followers', mention: '@ Mentions', message: '✉️ Messages', collab: '🤝 Collab', story: '🔵 Stories' };
 async function openNotifPrefs(){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   closeProfileMenu && closeProfileMenu();
   const old = document.getElementById('notifPrefsModal'); if (old) old.remove();
   const el = document.createElement('div');
@@ -5157,7 +5157,7 @@ function openVerifiedTrustModal(){
 }
 
 async function openBlueTick(){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   closeProfileMenu && closeProfileMenu();
   const old = document.getElementById('blueOverlay'); if (old) old.remove();
   const el = document.createElement('div');
@@ -5420,8 +5420,8 @@ function renderSettingsPrivacyMenu(){
     ${menuRow('🔔', 'Notifications', 'openNotifPrefs()')}
     ${menuRow('✔', 'Blue tick', 'openBlueTick()')}
     ${menuRow('🆘', 'Help Desk', 'renderHelpDesk()')}
-    ${menuRow('📄', 'Privacy Policy', "window.open('/privacy-policy.html','_blank')")}
-    ${menuRow('📋', 'Terms and Conditions', "window.open('/terms-of-service.html','_blank')")}
+    ${menuRow('📄', 'Privacy Policy', "window.open('/privacy-policy','_blank')")}
+    ${menuRow('📋', 'Terms and Conditions', "window.open('/terms-of-service','_blank')")}
     ${menuRow('🗑️', 'Permanently Delete Account', 'confirmDeleteAccount()', true)}
   `;
 }
@@ -6511,7 +6511,7 @@ function seekShortFromBar(e, barEl){
 }
 
 async function toggleSaveShort(id, btn){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   try {
     const res = await fetch('/api/films/' + id + '/save', { method: 'POST' });
     const data = await res.json();
@@ -7188,7 +7188,7 @@ function setupShortsObserver(){
 }
 
 async function likeShort(id, btn){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   try {
     const res = await fetch('/api/films/' + id + '/like', { method: 'POST' });
     const data = await res.json();
@@ -7208,7 +7208,7 @@ async function likeShort(id, btn){
 }
 
 function shareShort(id){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   openSendTo(id);
 }
 
@@ -7249,7 +7249,7 @@ function openMenu(id){
 function closeMenu(){ document.getElementById('menuOverlay').classList.remove('open'); }
 
 async function toggleSaveFromMenu(id){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   try {
     const res = await fetch('/api/films/' + id + '/save', { method: 'POST' });
     const data = await res.json();
@@ -7359,7 +7359,7 @@ function closeSheet(){ document.getElementById('sheetOverlay').classList.remove(
 document.getElementById('sheetCommentForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!currentShortId) return;
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   const textInput = document.getElementById('sheetCommentText');
   if (!textInput.value.trim()) return;
   try {
@@ -7467,7 +7467,7 @@ function saveMyCommentToken(commentId, editToken){
   }
 
 async function toggleCommentLike(filmId, commentId, btn){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   try {
     const res = await fetch(`/api/films/${filmId}/comments/${commentId}/like`, { method: 'POST' });
     const data = await res.json();
@@ -7502,7 +7502,7 @@ function replyToComment(username){
   input.focus();
 }
 async function askAiAboutPost(filmId){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   await openChatConvo('ai-assistant', 'Ask AI');
   if (!chatConvoId) return;
   try {
@@ -7883,7 +7883,7 @@ async function playFilm(id){
 }
 
 async function toggleSaveCurrentFilm(){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   if (!currentFilm) return;
   try {
     const res = await fetch('/api/films/' + currentFilm.id + '/save', { method: 'POST' });
@@ -7960,7 +7960,7 @@ document.addEventListener('click', function(e){
   }
 });
 async function likeProfilePhoto(id, card){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   if (card.dataset.liked === '1') { showHeartBurst(card); return; }
   try {
     const res = await fetch('/api/films/' + id + '/like', { method: 'POST' });
@@ -9510,7 +9510,7 @@ function renderYtSidePanelContent(mode){
 async function submitYtPanelComment(ev){
   ev.preventDefault();
   if (!currentFilm) return;
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   const inp = document.getElementById('ytPanelCommentInput');
   if (!inp || !inp.value.trim()) return;
   const txt = inp.value.trim();
@@ -9597,7 +9597,7 @@ async function generateAiUploadCaption(){
 function openPlayerMenu(){
   const f = currentFilm;
   if (!f) return;
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   const isOwner = f.ownerId === currentUser.id;
   const canManage = !!isMyPost(f, currentUser.id);
   const saveBtn = document.getElementById('modalSaveBtn');
@@ -9633,7 +9633,7 @@ function reportCurrentFilm(){
 
 async function likeCurrentFilm(){
   if (!currentFilm) return;
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   const likeBtn = document.getElementById('likeBtn');
   likeBtn.disabled = true;
   try {
@@ -9684,7 +9684,7 @@ function shareCurrentFilm(){
 document.getElementById('commentForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!currentFilm) return;
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   const textInput = document.getElementById('commentText');
   if (!textInput.value.trim()) return;
   try {
@@ -10357,7 +10357,7 @@ function renderStoriesBar(){
 
 // ---- Upload (Enhanced Story Studio) ----
 function openStoryUploadModal(){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   pauseFeedMedia();
   document.getElementById('storyFileInput').value = '';
   document.getElementById('storyPickArea').classList.remove('hidden');
@@ -11043,7 +11043,7 @@ function openOtherChannel(channelId, title, count){
   document.body.appendChild(ov);
 }
 async function subscribeChannel(channelId, btn){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   btn.disabled = true;
   try {
     const r = await fetch('/api/channels/' + channelId + '/join', { method: 'POST' });
@@ -11538,7 +11538,7 @@ function triggerStoryHeartAnimation(sourceBtn){
 }
 
 async function toggleStoryLike(event){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   const btn = event ? event.currentTarget : document.getElementById('storyLikeBtn');
   if (!currentStoryId) return;
 
@@ -11596,7 +11596,7 @@ function triggerStoryEmojiAnimation(sourceBtn, emoji){
 }
 
 async function sendStoryQuickReaction(emoji, event){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   if (!currentStoryId || !emoji) return;
   const btn = event ? event.currentTarget : null;
   if (btn) triggerStoryEmojiAnimation(btn, emoji);
@@ -11612,7 +11612,7 @@ async function sendStoryQuickReaction(emoji, event){
 }
 
 async function postStoryComment(){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   const input = document.getElementById('storyCommentInput');
   const text = (input ? input.value : '').trim();
   if (!text || !currentStoryId) return;
@@ -11809,7 +11809,7 @@ function handleNotifRowClick(el){
 async function handleNotifClick(filmId, storyId, fromUserId, fromUsername, type, conversationId, filmTypeHint, filmOwnerHint, storyOwnerHint){
   // Close all open sheets/modals first so no background overlay hides the target media
   closeAllOverlays();
-  if (type === 'report_alert') { window.location.href = '/dashboard.html'; return; }
+  if (type === 'report_alert') { window.location.href = '/dashboard'; return; }
   if (type === 'helpdesk_reply') { openProfileMenu(); setTimeout(() => { renderSettingsPrivacyMenu(); setTimeout(renderHelpDesk, 60); }, 60); return; }
   if (type === 'bluetick') { openBlueTick(); return; }
   if (type === 'message' || type === 'message_reaction') {
@@ -11984,7 +11984,7 @@ async function onChatInboxSearch(query){
 }
 
 async function openChatInbox(){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   pauseFeedMedia();
   const sIn = document.getElementById('chatInboxSearchInput');
   if (sIn) sIn.value = '';
@@ -12157,7 +12157,7 @@ async function renderDiscoverChannels(){
 }
 
 async function toggleJoinChannel(channelId, btn){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   const isJoined = btn.textContent.includes('Joined');
   const action = isJoined ? 'leave' : 'join';
   btn.disabled = true;
@@ -12220,7 +12220,7 @@ function clearChatReplyTarget(){
 let chatConvoData = null;
 
 async function openConvoById(convoId){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   pauseFeedMedia();
   stopVoiceRecording(true);
   clearChatAttachPreview();
@@ -12302,7 +12302,7 @@ async function openConvoById(convoId){
 }
 
 async function joinChannelFromBanner(channelId, btn){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   if (btn) { btn.disabled = true; btn.textContent = 'Joining...'; }
   try {
     const res = await fetch('/api/channels/' + channelId + '/join', { method: 'POST' });
@@ -12576,7 +12576,7 @@ async function submitAddSelectedFollowers(convoId){
 }
 
 function openNewChannelModal(){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   if (!currentUser.verified && !currentUser.isAdmin) {
     if (confirm('🔒 Broadcast Channels are exclusive to Verified creators! Get a Blue Tick to unlock channel creation. Open Blue Tick page?')) {
       openBlueTick();
@@ -12642,7 +12642,7 @@ async function submitNewChannel(){
 }
 
 function openNewGroupModal(){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   pauseHomeFeedMedia();
   const old = document.getElementById('newGroupModal');
   if (old) old.remove();
@@ -12933,7 +12933,7 @@ async function voteChatPoll(convoId, messageId, optionIndex){
 }
 
 async function openChatConvo(userId, usernameHint){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   pauseFeedMedia();
   if (document.getElementById('otherProfileOverlay').classList.contains('open')) closeOtherProfile();
   stopVoiceRecording(true);
@@ -14597,7 +14597,7 @@ async function renderEditedPhotoFile(origFile){
 }
 
 function openUploadModal(){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   pauseFeedMedia();
   clearUploadCollab();
   igUpStep = 1;
@@ -14978,7 +14978,7 @@ window.UploadMgr = (function(){
   }
 
   async function add(meta, mainFile, posterFile, extraFiles){
-    if (!currentUser) { window.location.href = '/login.html'; return; }
+    if (!currentUser) { window.location.href = '/login'; return; }
     const job = { id: 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), userId: currentUser.id, meta, createdAt: Date.now(),
       status: 'preparing', error: '', main: { file: mainFile, key: null, uploadId: null, done: false }, poster: posterFile ? { file: posterFile, key: null, uploadId: null, done: false } : null,
       extras: (extraFiles || []).map(f => ({ file: f, key: null, uploadId: null, done: false })) };
@@ -15147,7 +15147,7 @@ if ('serviceWorker' in navigator) {
   }
 }
 async function likeFeedPost(id, btn) {
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   try {
     const res = await fetch('/api/films/' + id + '/like', { method: 'POST' });
     const data = await res.json();
@@ -15171,7 +15171,7 @@ async function likeFeedPost(id, btn) {
 }
 
 async function toggleSaveFeedPost(id, btn) {
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   try {
     const res = await fetch('/api/films/' + id + '/save', { method: 'POST' });
     const data = await res.json();
@@ -15190,7 +15190,7 @@ async function toggleSaveFeedPost(id, btn) {
 }
 
 function shareCurrentFilmById(id, title) {
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   openSendTo(id);
 }
 
@@ -15225,7 +15225,7 @@ function shareCurrentFilmById(id, title) {
 <footer class="seo-footer" style="padding:18px 16px 90px;text-align:center;font-size:12.5px;line-height:1.6;color:#A9A3C9;">
   <h2 style="font-size:14px;margin:0 0 6px;color:#EDEBFF;">YouSeries (TAMASHA) – Video, Reels &amp; Stories</h2>
   <p style="margin:0 0 8px;color:#A9A3C9;">Watch and share short reels, full videos, 24h stories, and photos with viral music on YouSeries (TAMASHA).</p>
-  <p style="margin:0;"><a href="/login.html" style="color:#7C5CFF;">Login</a> · <a href="/signup.html" style="color:#7C5CFF;">Sign up</a> · <a href="/founder" style="color:#7C5CFF;">About Founder</a> · <a href="/privacy-policy.html" style="color:#7C5CFF;">Privacy Policy</a> · <a href="/terms-of-service.html" style="color:#7C5CFF;">Terms of Service</a></p>
+  <p style="margin:0;"><a href="/login" style="color:#7C5CFF;">Login</a> · <a href="/signup" style="color:#7C5CFF;">Sign up</a> · <a href="/founder" style="color:#7C5CFF;">About Founder</a> · <a href="/privacy-policy" style="color:#7C5CFF;">Privacy Policy</a> · <a href="/terms-of-service" style="color:#7C5CFF;">Terms of Service</a></p>
 </footer>
 <script>
 (function(){
@@ -15419,7 +15419,7 @@ let myUploadsBulkMode = false;
 let myUploadsSelected = new Set();
 
 async function openMyUploadsManager(){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   pauseFeedMedia();
   myUploadsBulkMode = false;
   myUploadsSelected.clear();
@@ -16101,7 +16101,7 @@ function renderStoryPollBox(story){
 }
 
 async function voteStoryPoll(storyId, choice){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   try {
     const res = await fetch('/api/stories/' + storyId + '/poll-vote', {
       method: 'POST',
@@ -16288,7 +16288,7 @@ async function pickStoryAutoHighlight(){
 
 let superThanksSelectedTier = 'gem';
 function openSuperThanksModal(filmId){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   if (!filmId) return;
   const existing = document.getElementById('superThanksOverlay');
   if (existing) existing.remove();
@@ -16523,7 +16523,7 @@ function toggleAudioPagePlay(song){
 function useSongInNewPost(song){
   const ov = document.getElementById('audioPageOverlay');
   if (ov) ov.remove();
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   const normId = song.id || song.songId || '';
   uploadSongChoice = {
     songId: normId,
@@ -16547,7 +16547,7 @@ function useSongInNewStory(song){
   if (document.getElementById('storyViewerOverlay').classList.contains('open')) {
     closeStoryViewer();
   }
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   openStoryUploadModal();
   storyChosenSong = {
     songId: song.id || song.songId || '',
@@ -16593,7 +16593,7 @@ function syncStoryCloseFriendsUI(){
 }
 
 async function toggleUserCloseFriend(userId, btnEl){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   if (btnEl) btnEl.disabled = true;
   try {
     const res = await fetch('/api/me/close-friends', {
@@ -16618,7 +16618,7 @@ async function toggleUserCloseFriend(userId, btnEl){
 }
 
 async function openCloseFriendsModal(){
-  if (!currentUser) { window.location.href = '/login.html'; return; }
+  if (!currentUser) { window.location.href = '/login'; return; }
   const old = document.getElementById('closeFriendsModal');
   if (old) old.remove();
   const ov = document.createElement('div');
