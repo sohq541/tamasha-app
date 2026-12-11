@@ -1341,6 +1341,37 @@ async function renderTools(){
     }
   } catch (e) {}
   view.innerHTML = `
+    <div class="card" style="border-color:rgba(124,92,255,0.45);">
+      <b>📧 Brevo Email Campaigns (Re-Engagement &amp; Updates)</b>
+      <div class="meta">Send branded emails via <code>noreply@tamasha.qd.je</code> to inactive users or all creators. Supports <code>{username}</code> placeholder.</div>
+      <div class="row1" style="margin-top:10px;gap:8px;flex-wrap:wrap;" id="cmpPresetRow">
+        <button class="btn" onclick="applyCampaignPreset('miss')">👋 We Miss You (15d+)</button>
+        <button class="btn" onclick="applyCampaignPreset('trending')">🔥 Trending Reels</button>
+        <button class="btn" onclick="applyCampaignPreset('creator')">🎬 Creator Tip</button>
+      </div>
+      <div class="row1" style="margin-top:10px;gap:8px;flex-wrap:wrap;">
+        <select class="adm-select" id="cmpSegment" style="flex:1;min-width:210px;">
+          <option value="inactive15">⏳ Inactive 15+ Days (loading...)</option>
+          <option value="inactive30">💤 Inactive 30+ Days (loading...)</option>
+          <option value="creators">🎬 Active Creators with Posts (loading...)</option>
+          <option value="all">🌐 All Valid Users (loading...)</option>
+        </select>
+      </div>
+      <input type="text" class="search" id="cmpSubject" placeholder="Email Subject (e.g., We miss you on YouSeries, {username}!)" style="margin-top:8px;margin-bottom:6px;">
+      <input type="text" class="search" id="cmpHeadline" placeholder="Headline inside email (optional)" style="margin-bottom:6px;">
+      <textarea class="search" id="cmpMessage" rows="4" placeholder="Email message body... Use {username} for personalization." style="margin-bottom:6px;resize:vertical;"></textarea>
+      <div class="row1" style="gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <input type="text" class="search" id="cmpCtaText" value="Watch Now on YouSeries" placeholder="Button Text" style="flex:1;min-width:150px;margin:0;">
+        <input type="text" class="search" id="cmpCtaUrl" value="https://www.tamasha.qd.je/" placeholder="Button URL" style="flex:2;min-width:200px;margin:0;">
+      </div>
+      <div class="row1" style="gap:8px;flex-wrap:wrap;">
+        <button class="btn" onclick="sendEmailCampaign(true)">🧪 Send Test to Me</button>
+        <button class="btn btn-ok" onclick="sendEmailCampaign(false)">🚀 Send Campaign Now</button>
+        <span class="meta" id="cmpStatus" style="margin:0;"></span>
+      </div>
+      <div id="cmpHistoryBox" style="margin-top:12px;"></div>
+    </div>
+
     <div class="card">
       <b>🎯 Featured Hero Banner Manager (Home Feed Spotlight)</b>
       <div class="meta">Pin a rich gradient hero spotlight card at the top of the Home Feed for contests, new series, or big announcements.</div>
@@ -1473,7 +1504,8 @@ async function renderTools(){
       <b>🚨 Report alert</b>
       <div class="meta">When a new report comes in, your account (email: your ALERT_EMAIL_TO) gets an in-app notification and a push. To get it by Gmail too, set it in Render: <b>RESEND_API_KEY</b> (SMTP is off on the free plan, so Resend is used.)</div>
     </div>`;
-    setTimeout(() => { loadBannedIpsList(); loadAdminAuditLog(); }, 30);
+    setTimeout(() => { loadBannedIpsList(); loadAdminAuditLog();
+  loadEmailCampaignStats(); }, 30);
 }
 async function sendAnnouncement(){
   const text = document.getElementById('annText').value.trim();
@@ -2671,6 +2703,78 @@ async function adminPurgeNow(id, username){
     alert('🔥 @' + username + ' permanently deleted' + (d.emailSent ? ' and final email sent!' : '!'));
     await load();
   } catch (e) { alert(e.message); }
+}
+async function loadEmailCampaignStats(){
+  const sel = document.getElementById('cmpSegment');
+  const histBox = document.getElementById('cmpHistoryBox');
+  if (!sel) return;
+  try {
+    const res = await fetch('/api/admin/email-campaign/stats');
+    const d = await res.json();
+    if (!res.ok) return;
+    const c = d.counts || {};
+    sel.options[0].text = `⏳ Inactive 15+ Days (${c.inactive15 || 0} users)`;
+    sel.options[1].text = `💤 Inactive 30+ Days (${c.inactive30 || 0} users)`;
+    sel.options[2].text = `🎬 Active Creators with Posts (${c.creators || 0} users)`;
+    sel.options[3].text = `🌐 All Valid Users (${c.all || 0} users)`;
+    if (histBox) {
+      const h = d.history || [];
+      histBox.innerHTML = h.length
+        ? `<div class="meta" style="margin-bottom:6px;"><b>Recent Campaigns</b></div>` + h.slice(0, 5).map(x => `
+            <div class="ev"><div class="txt" style="flex:1;"><b>${esc(x.subject)}</b> · <span style="color:var(--cream-dim);">${esc(x.segment)}</span><div class="when">${x.sentCount} sent · ${ago(x.sentAt)}</div></div></div>
+          `).join('')
+        : '';
+    }
+  } catch (e) {}
+}
+
+function applyCampaignPreset(kind){
+  const subj = document.getElementById('cmpSubject');
+  const head = document.getElementById('cmpHeadline');
+  const msg = document.getElementById('cmpMessage');
+  const cta = document.getElementById('cmpCtaText');
+  if (kind === 'miss') {
+    subj.value = 'We miss you on YouSeries, {username}!';
+    head.value = 'Hey {username}, new Reels & Videos are waiting!';
+    msg.value = 'A lot has happened on YouSeries (TAMASHA) since your last visit! Come check out the latest trending Shorts, Stories, and creator uploads today.';
+    cta.value = 'Explore Trending Now';
+  } else if (kind === 'trending') {
+    subj.value = '🔥 Trending now on YouSeries — Don\'t miss out!';
+    head.value = 'Top Trending Videos & Shorts This Week';
+    msg.value = 'Hi {username}, creators are posting fresh Reels, Stories, and Videos every day on YouSeries. Jump back in and see what\'s trending!';
+    cta.value = 'Watch Trending';
+  } else {
+    subj.value = '🚀 Grow your views on YouSeries, {username}';
+    head.value = 'Ready for your next viral Short or Video?';
+    msg.value = 'Hi {username}, upload a fresh Short or Video this week and check your new Studio View Insights for live views, retention, and audience analytics!';
+    cta.value = 'Upload & Check Insights';
+  }
+}
+
+async function sendEmailCampaign(testOnly){
+  const segment = document.getElementById('cmpSegment').value;
+  const subject = (document.getElementById('cmpSubject').value || '').trim();
+  const headline = (document.getElementById('cmpHeadline').value || '').trim();
+  const message = (document.getElementById('cmpMessage').value || '').trim();
+  const ctaText = (document.getElementById('cmpCtaText').value || '').trim();
+  const ctaUrl = (document.getElementById('cmpCtaUrl').value || '').trim();
+  const st = document.getElementById('cmpStatus');
+  if (!subject || !message) { alert('Please enter a subject and message.'); return; }
+  if (!testOnly && !confirm('Send this email campaign via Brevo to the selected user segment?')) return;
+  if (st) st.textContent = testOnly ? 'Sending test email...' : 'Sending campaign...';
+  try {
+    const res = await fetch('/api/admin/email-campaign/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-no-prompt': '1' },
+      body: JSON.stringify({ segment, subject, headline, message, ctaText, ctaUrl, testOnly })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || 'Send failed');
+    if (st) st.textContent = testOnly ? `✅ Test email sent!` : `✅ Sent to ${d.sentCount}/${d.totalTargets} users!`;
+    if (!testOnly) loadEmailCampaignStats();
+  } catch (e) {
+    if (st) st.textContent = '❌ ' + e.message;
+  }
 }
 </script>
 </body>

@@ -4705,6 +4705,7 @@ async function renderProfile(){
         <div onclick="openUserList('${currentUser.id}','following')" style="cursor:pointer;"><div class="profile-stat-num">${mine.followingCount}</div><div class="profile-stat-label">Following</div></div>
       </div>
     </div>
+    ${currentUser && currentUser.followRequestsCount > 0 ? `<div onclick="openFollowRequestsSheet()" style="cursor:pointer;margin-bottom:10px;padding:10px 12px;border-radius:12px;background:rgba(124,92,255,0.14);border:1px solid rgba(124,92,255,0.4);display:flex;align-items:center;justify-content:space-between;gap:8px;"><span style="font-size:13px;font-weight:700;color:var(--cream);">👤 ${currentUser.followRequestsCount} Pending Follow Request${currentUser.followRequestsCount === 1 ? '' : 's'}</span><span style="font-size:12px;font-weight:700;color:#b79eff;">Review ›</span></div>` : ''}
     <div class="profile-username" onclick="openAccountsSheet()" style="cursor:pointer;">@${escapeHtml(currentUser.username)}${vb(mine.verified)}${roleBadgeHtml(mine.roleBadge, mine.isCreatorOfWeek)} <span style="font-size:13px;opacity:.7;">▾</span></div>
     ${mine.bio ? `<div class="profile-bio">${linkifyRich(mine.bio, [])}</div>` : ''}
     ${renderProfileBioLinksHtml(mine.bioLinks, mine.website, currentUser.username)}
@@ -4997,6 +4998,7 @@ async function toggleFollow(userId){
     if (!res.ok) throw new Error(data.error || 'Failed');
     syncFollowStateLocal(userId, data.following);
     if (data.requested) showToast('🔒 Follow request sent');
+    else if (!data.following) showToast('Unfollowed / Request removed');
     if (otherProfileUserId === userId) renderOtherProfile(userId);
     else renderProfile();
   } catch (err) {
@@ -5011,13 +5013,26 @@ async function followFromFeed(userId, btn){
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Failed');
     syncFollowStateLocal(userId, data.following);
+    if (data.requested) showToast('🔒 Follow request sent');
     document.querySelectorAll('.feed-follow-btn[data-owner="' + userId + '"]').forEach(b => {
-      if (data.following) b.remove();
+      if (data.following) {
+        b.remove();
+      } else if (data.requested) {
+        b.disabled = false;
+        b.textContent = 'Requested';
+        b.style.background = 'rgba(255,255,255,0.14)';
+        b.style.color = 'var(--cream)';
+      } else {
+        b.disabled = false;
+        b.textContent = 'Follow';
+        b.style.background = '';
+        b.style.color = '';
+      }
     });
     document.querySelectorAll('.yt-follow-pill[data-owner="' + userId + '"]').forEach(b => {
       b.disabled = false;
-      b.classList.toggle('following', !!data.following);
-      b.textContent = data.following ? '🔔 Following' : 'Follow';
+      b.classList.toggle('following', !!(data.following || data.requested));
+      b.textContent = data.following ? '🔔 Following' : (data.requested ? 'Requested' : 'Follow');
     });
   } catch (err) {
     btn.disabled = false;
@@ -11660,18 +11675,58 @@ function notifIcon(type){
   return '🔔';
 }
 
+async function decideNotifFollowReq(uid, action, btn){
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch('/api/me/follow-requests/' + encodeURIComponent(uid) + '/decide', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action })
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Failed');
+    const row = document.getElementById('nfreq-' + uid);
+    if (row) row.remove();
+    if (currentUser) currentUser.followRequestsCount = d.remaining || 0;
+    const box = document.getElementById('notifFollowReqWrap');
+    if (box && !box.querySelector('[id^="nfreq-"]')) box.remove();
+    showToast(action === 'accept' ? '✅ Follow request accepted' : 'Request declined');
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    showToast(e.message || 'Failed');
+  }
+}
+
 async function openNotifications(){
   const listEl = document.getElementById('notifList');
   listEl.innerHTML = '<p class="comment-empty">Loading...</p>';
   document.getElementById('notifOverlay').classList.add('open');
   try {
-    const res = await fetch('/api/notifications');
+    const [res, reqRes] = await Promise.all([
+      fetch('/api/notifications'),
+      fetch('/api/me/follow-requests').catch(() => null)
+    ]);
     const data = await res.json();
+    const reqData = (reqRes && reqRes.ok) ? await reqRes.json().catch(() => ({})) : {};
+    const pendingReqs = Array.isArray(reqData.requests) ? reqData.requests : [];
+    if (currentUser) currentUser.followRequestsCount = pendingReqs.length;
     const notifs = data.notifications || [];
-    if (!notifs.length) {
+    const reqHtml = pendingReqs.length ? `
+      <div id="notifFollowReqWrap" style="margin-bottom:12px;padding:12px;border-radius:14px;background:rgba(124,92,255,0.12);border:1px solid rgba(124,92,255,0.35);">
+        <div style="font-size:13.5px;font-weight:800;color:var(--cream);margin-bottom:8px;">👤 Follow Requests (${pendingReqs.length})</div>
+        ${pendingReqs.map(u => `
+          <div id="nfreq-${escapeAttr(u.id)}" style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--gold-line);">
+            ${u.profileImage ? `<img src="${escapeAttr(u.profileImage)}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;cursor:pointer;" onclick="closeAllOverlays();goToProfileDirect('${escapeAttr(u.id)}','${escapeAttr(u.username)}')">` : `<div style="width:36px;height:36px;border-radius:50%;background:var(--chip);display:flex;align-items:center;justify-content:center;font-weight:800;cursor:pointer;" onclick="closeAllOverlays();goToProfileDirect('${escapeAttr(u.id)}','${escapeAttr(u.username)}')">${escapeHtml((u.username || '?')[0].toUpperCase())}</div>`}
+            <div style="flex:1;min-width:0;font-size:13.5px;font-weight:700;color:var(--cream);cursor:pointer;" onclick="closeAllOverlays();goToProfileDirect('${escapeAttr(u.id)}','${escapeAttr(u.username)}')">@${escapeHtml(u.username)}</div>
+            <button type="button" class="profile-btn primary" style="flex:none;padding:5px 12px;font-size:12px;height:30px !important;min-height:30px !important;" onclick="event.stopPropagation();decideNotifFollowReq('${escapeAttr(u.id)}','accept',this)">Confirm</button>
+            <button type="button" class="profile-btn" style="flex:none;padding:5px 10px;font-size:12px;height:30px !important;min-height:30px !important;" onclick="event.stopPropagation();decideNotifFollowReq('${escapeAttr(u.id)}','decline',this)">Delete</button>
+          </div>
+        `).join('')}
+      </div>` : '';
+    if (!notifs.length && !pendingReqs.length) {
       listEl.innerHTML = '<p class="comment-empty">No notifications yet.</p>';
     } else {
-      listEl.innerHTML = notifs.map(n => {
+      listEl.innerHTML = reqHtml + notifs.map(n => {
         const thumbHtml = n.thumbUrl
           ? (n.mediaKind === 'video'
               ? `<video src="${escapeAttr(n.thumbUrl)}" muted playsinline preload="metadata" style="width:44px;height:44px;border-radius:8px;object-fit:cover;background:#000;flex-shrink:0;"></video>`
