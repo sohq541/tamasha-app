@@ -251,12 +251,17 @@ async function sendSignupOtp(){
   const hint = document.getElementById('otpHint');
   const btn = document.getElementById('sendOtpBtn');
   if (!email || !email.includes('@')) {
+    const msg = 'Please enter a valid Gmail / email address first.';
+    hint.style.color = '#fb7185';
+    hint.textContent = msg;
     status.className = 'status-box err';
-    status.textContent = 'Please enter a valid Gmail / email address first.';
+    status.textContent = msg;
     document.getElementById('email').focus();
     return;
   }
   btn.disabled = true; btn.textContent = 'Sending...';
+  hint.style.color = '#9E98B8';
+  hint.textContent = 'Sending 6-digit OTP to ' + email + '...';
   status.className = 'status-box'; status.textContent = '';
   try {
     const res = await fetch('/api/auth/send-otp', {
@@ -264,15 +269,18 @@ async function sendSignupOtp(){
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, purpose: 'signup' })
     });
-    const d = await res.json();
-    if (!res.ok) throw new Error(d.error || 'Could not send OTP');
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || ('Could not send OTP (HTTP ' + res.status + ')'));
     hint.style.color = '#34d399';
     hint.textContent = '6-digit OTP sent to ' + email + ' (check Spam if needed).';
     startOtpTimer(60);
     document.getElementById('otp').focus();
   } catch (err) {
+    const msg = err && err.message ? err.message : 'Could not send OTP. Please try again.';
+    hint.style.color = '#fb7185';
+    hint.textContent = msg;
     status.className = 'status-box err';
-    status.textContent = err.message;
+    status.textContent = msg;
     btn.disabled = false; btn.textContent = 'Send OTP';
   }
 }
