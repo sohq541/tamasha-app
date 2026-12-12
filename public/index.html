@@ -2386,24 +2386,33 @@ html[data-theme="light"] .sheet{
 }
 
 /* ===================== INSTAGRAM-STYLE PHOTO POST LAYOUT + 2s SUBTITLE TICKER ===================== */
-.card.photo-card .card-header-row{
+.card.photo-card .card-header-row,
+.card.film-card .card-header-row{
   position:relative !important;
   top:auto !important;left:auto !important;right:auto !important;
   background:transparent !important;
   padding:10px 12px !important;
   gap:10px !important;
 }
-.card.photo-card .card-username{
+.card.photo-card .card-username,
+.card.film-card .card-username{
   color:var(--cream) !important;
   text-shadow:none !important;
   font-size:14px !important;
   line-height:1.25 !important;
 }
-.card.photo-card .card-avatar{
+.card.photo-card .card-avatar,
+.card.film-card .card-avatar{
   border-color:rgba(255,255,255,0.22) !important;
 }
-html[data-theme="light"] .card.photo-card .card-avatar{
+html[data-theme="light"] .card.photo-card .card-avatar,
+html[data-theme="light"] .card.film-card .card-avatar{
   border-color:rgba(0,0,0,0.12) !important;
+}
+.card.photo-card .card-header-row .feed-act-btn,
+.card.film-card .card-header-row .feed-act-btn{
+  color:var(--cream) !important;
+  text-shadow:none !important;
 }
 .card.photo-card .card-media-box{
   aspect-ratio:auto !important;
@@ -2457,7 +2466,7 @@ html[data-theme="light"] .ig-sub-slide.is-role{color:#5B3FE0;}
   font-weight:700;
 }
 html[data-theme="light"] .ig-sub-slide.is-cotw{color:#c97a00;}
-.card:not(.photo-card) .ig-sub-slide{
+.card:not(.photo-card):not(.film-card) .ig-sub-slide{
   color:rgba(255,255,255,0.88);
   text-shadow:0 1px 4px rgba(0,0,0,0.75);
 }
@@ -6217,7 +6226,7 @@ function renderHome(films) {
     const isShort = f.type === 'short';
 
     return `
-      <div class="card ${isPhoto ? 'photo-card' : ''}" id="feed-card-${f.id}">
+      <div class="card ${isPhoto ? 'photo-card' : (!isShort ? 'film-card' : '')}" id="feed-card-${f.id}">
         <div class="card-header-row">
           ${dualOrSingleAvatarHtml(f)}
           <div style="min-width:0;flex:1;">

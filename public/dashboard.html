@@ -110,6 +110,45 @@ input.search,textarea.t,select.adm-select{background:var(--field);color:var(--cr
 .btn,.tab{transition:transform .14s ease, opacity .14s ease, background .14s ease;}
 .btn:active,.tab:active{transform:scale(0.95);}
 .card{overflow-x:auto;}
+.card.menu-open{overflow:visible !important;position:relative;z-index:60;}
+.kebab-wrap{position:relative;display:inline-flex;align-items:center;flex-shrink:0;}
+.kebab-btn{
+  width:32px;height:32px;border-radius:9px;
+  border:1px solid var(--gold-line);
+  background:var(--field);color:var(--cream);
+  display:inline-flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:18px;line-height:1;padding:0;
+  transition:background .14s ease, transform .14s ease, border-color .14s ease;
+}
+.kebab-btn:hover{border-color:var(--marigold);}
+.kebab-btn:active{transform:scale(0.93);}
+.kebab-menu{
+  display:none;position:absolute;top:calc(100% + 6px);
+  min-width:210px;max-width:260px;
+  background:var(--panel);border:1px solid var(--gold-line);
+  border-radius:12px;padding:6px;
+  box-shadow:0 12px 32px rgba(0,0,0,0.42);
+  z-index:200;flex-direction:column;gap:2px;
+}
+html[data-theme="light"] .kebab-menu{
+  background:#ffffff;
+  box-shadow:0 10px 28px rgba(0,0,0,0.16);
+}
+.kebab-menu.align-left{left:0;right:auto;}
+.kebab-menu.align-right{right:0;left:auto;}
+.kebab-wrap.open .kebab-menu{display:flex;}
+.kebab-item{
+  width:100%;text-align:left;border:none;background:transparent;
+  color:var(--cream);font-size:13px;font-weight:600;
+  padding:9px 10px;border-radius:8px;cursor:pointer;
+  display:flex;align-items:center;gap:8px;text-decoration:none;
+  box-sizing:border-box;font-family:inherit;
+}
+.kebab-item:hover{background:var(--field);}
+.kebab-item.ok{color:var(--ok);}
+.kebab-item.danger{color:var(--bad);}
+.kebab-item.purple{color:#b57cff;}
+.kebab-sep{height:1px;background:var(--gold-line);margin:4px 2px;}
 @media (max-width:600px){
   .top h1{font-size:20px;}
   .grid .stat{padding:14px;}
@@ -472,6 +511,7 @@ function systemHealthCard(){
       <span>Groq AI: ${pill(s.groqConfigured, 'Connected ✔', 'Missing GROQ_API_KEY')}</span>
       <span>Vision Model: <span class="chip">${esc(s.visionModel || 'llama-4-scout')}</span></span>
       <span>Tavily Live Search: ${pill(s.tavilyConfigured, 'Connected ✔', 'Off')}</span>
+      <span>Brevo Email: ${pill(s.brevoConfigured, 'Connected ✔', 'Missing BREVO_API_KEY')}${s.brevoConfigured && s.brevoSender ? ` <span class="chip">${esc(s.brevoSender)}</span>` : ''}</span>
       <span>Resend Email: ${pill(s.resendConfigured, 'Connected ✔', 'Off')}</span>
       <span>Cloudflare R2: ${pill(s.r2Configured, 'Connected ✔', 'Missing R2 env')}</span>
     </div>
@@ -709,10 +749,54 @@ function renderDataHub(){
   v.innerHTML = '<div class="meta" style="margin-bottom:12px;">Storage and bandwidth in one place. These are not shown on the Overview.</div>' + usageCards();
 }
 
+function closeAllKebabMenus(){
+  document.querySelectorAll('.kebab-wrap.open').forEach(w => w.classList.remove('open'));
+  document.querySelectorAll('.card.menu-open').forEach(c => c.classList.remove('menu-open'));
+}
+function toggleKebabMenu(btn, ev){
+  if (ev) ev.stopPropagation();
+  const wrap = btn && btn.closest('.kebab-wrap');
+  if (!wrap) return;
+  const wasOpen = wrap.classList.contains('open');
+  closeAllKebabMenus();
+  if (!wasOpen) {
+    wrap.classList.add('open');
+    const card = wrap.closest('.card');
+    if (card) card.classList.add('menu-open');
+  }
+}
+if (!window._kebabDocBound) {
+  window._kebabDocBound = true;
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.kebab-wrap')) closeAllKebabMenus();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAllKebabMenus();
+  });
+}
+
 function userCard(u){
   return `
     <div class="card" id="u-${u.id}">
       <div class="row1">
+        <div class="kebab-wrap">
+          <button type="button" class="kebab-btn" title="User actions" aria-label="User actions" onclick="toggleKebabMenu(this, event)">⋮</button>
+          <div class="kebab-menu align-left" onclick="closeAllKebabMenus()">
+            <button type="button" class="kebab-item ${u.suspended ? 'ok' : 'danger'}" onclick="toggleSuspend('${u.id}')">${u.suspended ? '✅ Unsuspend' : '⛔ Suspend'}</button>
+            <button type="button" class="kebab-item" onclick="toggleVerify('${u.id}')">${u.verified ? '✔ Remove verified' : '✔ Verify'}</button>
+            <button type="button" class="kebab-item" onclick="giftUserBluetick('${escJs(u.id)}', '${escJs(u.username)}')">👑 Gift Blue Tick</button>
+            <button type="button" class="kebab-item ${u.isCreatorOfWeek ? 'ok' : ''}" onclick="setCreatorOfWeek('${escJs(u.isCreatorOfWeek ? '' : u.id)}', '${escJs(u.username)}')">${u.isCreatorOfWeek ? '👑 Unset COTW' : '🏆 Crown COTW'}</button>
+            <button type="button" class="kebab-item ${u.shadowbanned ? 'ok' : 'purple'}" onclick="toggleShadowban('${escJs(u.id)}', '${escJs(u.username)}')">${u.shadowbanned ? '✅ Un-Shadowban' : '🕵️ Shadowban'}</button>
+            <button type="button" class="kebab-item" onclick="setRoleBadge('${escJs(u.id)}', '${escJs(u.username)}', '${escJs(u.roleBadge || '')}')">🏷️ Role Tag</button>
+            <button type="button" class="kebab-item" onclick="adminDmUser('${escJs(u.id)}', '${escJs(u.username)}')">✉️ Send DM</button>
+            <button type="button" class="kebab-item" onclick="showUserDetail('${u.id}')">👁 Detail</button>
+            ${u.pendingDeletion ? `<div class="kebab-sep"></div>
+            <button type="button" class="kebab-item ok" onclick="adminCancelDeletion('${escJs(u.id)}', '${escJs(u.username)}')">♻️ Cancel Deletion &amp; Restore</button>
+            <button type="button" class="kebab-item danger" onclick="adminPurgeNow('${escJs(u.id)}', '${escJs(u.username)}')">🔥 Purge Now &amp; Send Email</button>` : ''}
+            <div class="kebab-sep"></div>
+            <button type="button" class="kebab-item danger" onclick="deleteUser('${u.id}')">🗑️ Account delete</button>
+          </div>
+        </div>
         <span class="dot ${u.online ? 'on' : ''}"></span>
         <span class="name">@${esc(u.username)}${u.verified ? ' <span class="vtick">✔</span>' : ''}</span>
         ${u.roleBadge ? `<span class="pill g" style="background:rgba(255,190,60,0.2);color:#ffcf5c;">${esc(u.roleBadge)}</span>` : ''}
@@ -722,7 +806,6 @@ function userCard(u){
         ${u.pendingDeletion ? '<span class="pill rep" style="background:rgba(255,159,28,0.22);color:#ffbf69;">⏳ 14d deletion</span>' : ''}
         ${u.google ? '<span class="pill g">google</span>' : ''}
         ${u.reports ? `<span class="pill rep">${u.reports} report${u.reports > 1 ? 's' : ''}</span>` : ''}
-        <button class="btn push ${u.suspended ? 'btn-ok' : 'btn-danger'}" onclick="toggleSuspend('${u.id}')">${u.suspended ? 'Unsuspend' : 'Suspend'}</button>
       </div>
       <div class="meta">${esc(u.email || '')}</div>
       <div class="meta">Joined: ${ago(u.createdAt)} · Last active: ${u.online ? '🟢 online now' : ago(u.lastActiveAt)}</div>
@@ -731,21 +814,7 @@ function userCard(u){
       ${u.pendingDeletion ? `<div style="margin-top:8px;padding:10px;border-radius:10px;background:rgba(230,57,80,0.12);border:1px solid rgba(230,57,80,0.4);font-size:12.5px;">
         <div style="color:#ff8fa3;font-weight:700;">⏳ Scheduled for Permanent Deletion on ${new Date(u.deletionExecuteAt).toLocaleDateString()} (${Math.max(0, Math.ceil((u.deletionExecuteAt - Date.now()) / 86400000))}d left)</div>
         <div style="color:var(--cream);margin-top:4px;"><b>Reason:</b> ${esc(u.deletionReason || 'Not specified')}${u.deletionDetails ? ' — ' + esc(u.deletionDetails) : ''}</div>
-        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-ok" onclick="adminCancelDeletion('${escJs(u.id)}', '${escJs(u.username)}')">♻️ Cancel Deletion &amp; Restore</button>
-          <button class="btn btn-danger" onclick="adminPurgeNow('${escJs(u.id)}', '${escJs(u.username)}')">🔥 Purge Now &amp; Send Email</button>
-        </div>
       </div>` : ''}
-      <div class="row1" style="margin-top:10px;flex-wrap:wrap;gap:6px;">
-        <button class="btn" onclick="toggleVerify('${u.id}')">${u.verified ? '✔ Remove verified' : '✔ Verify'}</button>
-        <button class="btn" onclick="giftUserBluetick('${escJs(u.id)}', '${escJs(u.username)}')">👑 Gift Blue Tick</button>
-        <button class="btn ${u.isCreatorOfWeek ? 'btn-ok' : ''}" onclick="setCreatorOfWeek('${escJs(u.isCreatorOfWeek ? '' : u.id)}', '${escJs(u.username)}')">${u.isCreatorOfWeek ? '👑 Unset COTW' : '🏆 Crown COTW'}</button>
-        <button class="btn ${u.shadowbanned ? 'btn-ok' : ''}" style="${u.shadowbanned ? '' : 'border-color:#b57cff;color:#d8b4fe;'}" onclick="toggleShadowban('${escJs(u.id)}', '${escJs(u.username)}')">${u.shadowbanned ? '✅ Un-Shadowban' : '🕵️ Shadowban'}</button>
-        <button class="btn" onclick="setRoleBadge('${escJs(u.id)}', '${escJs(u.username)}', '${escJs(u.roleBadge || '')}')">🏷️ Role Tag</button>
-        <button class="btn" onclick="adminDmUser('${escJs(u.id)}', '${escJs(u.username)}')">✉️ Send DM</button>
-        <button class="btn" onclick="showUserDetail('${u.id}')">👁 Detail</button>
-        <button class="btn btn-danger" onclick="deleteUser('${u.id}')">🗑️ Account delete</button>
-      </div>
     </div>`;
 }
 
@@ -1156,9 +1225,23 @@ async function renderBluetickAdmin(){
       </div>
     </div>
 
+    <h3 class="sec">🛡️ Active Verified Users (${(BT.activeVerifiedUsers || []).length})</h3>
+    ${(BT.activeVerifiedUsers || []).length ? (BT.activeVerifiedUsers || []).map(vu => `
+      <div class="card">
+        <div class="row1">
+          <span class="name">@${esc(vu.username)} <span class="vtick">✔</span></span>
+          ${vu.permanent
+            ? `<span class="pill g" style="background:rgba(46,204,113,0.18);color:var(--ok);">✔ PERMANENT</span>`
+            : `<span class="pill g">ACTIVE (${vu.daysRemaining}d left)</span>`}
+          <button class="btn btn-danger push" onclick="revokeUserBluetick('${escJs(vu.id)}')">🚫 Revoke</button>
+        </div>
+        <div class="meta" style="margin-top:4px;">${vu.permanent ? 'Permanent Blue Tick — never expires' : ('Active until: ' + new Date(vu.blueUntil).toLocaleDateString() + ' (' + vu.daysRemaining + ' days remaining)')}</div>
+      </div>
+    `).join('') : '<div class="empty" style="margin-bottom:14px;">No active verified users right now.</div>'}
+
     <h3 class="sec">Verification Requests (${allReqs.length})</h3>
     <input class="search" id="btSearchInput" placeholder="Search by username or 12-digit UTR…" value="${esc(btSearch)}" oninput="btSearch=this.value;drawBluetickRows()">
-    <div class="row1" style="margin-bottom:12px;gap:6px;">
+    <div class="row1" style="margin-bottom:12px;gap:6px;flex-wrap:wrap;">
       ${['all','pending','approved','rejected'].map(f => `<button class="btn ${btFilter === f ? 'btn-ok' : ''}" onclick="btFilter='${f}';renderBluetickAdmin()">${f.toUpperCase()}</button>`).join('')}
     </div>
     <div id="btRowsWrap"></div>
@@ -1172,14 +1255,30 @@ function drawBluetickRows(){
   const q = btSearch.trim().toLowerCase();
   const rows = (BT.requests || []).filter(r => (btFilter === 'all' || r.status === btFilter) && (!q || (r.username || '').toLowerCase().includes(q) || (r.utr || '').includes(q)));
   if (!rows.length) { box.innerHTML = '<div class="empty">No matching verification requests.</div>'; return; }
-  box.innerHTML = rows.map(r => `
+  box.innerHTML = rows.map(r => {
+    const ls = r.liveStatus || r.status;
+    let badgeHtml = '';
+    if (ls === 'permanent') badgeHtml = '<span class="pill g" style="background:rgba(46,204,113,0.18);color:var(--ok);">✔ PERMANENT</span>';
+    else if (ls === 'active') badgeHtml = `<span class="pill g">ACTIVE (${r.daysRemaining}d left)</span>`;
+    else if (ls === 'expired') badgeHtml = '<span class="pill rep" style="background:rgba(255,159,28,0.2);color:#ffbf69;">⏳ EXPIRED</span>';
+    else if (ls === 'revoked') badgeHtml = '<span class="pill sus">REVOKED</span>';
+    else if (ls === 'rejected') badgeHtml = '<span class="pill sus">REJECTED</span>';
+    else badgeHtml = '<span class="pill rep">PENDING</span>';
+
+    let liveDetail = '';
+    if (ls === 'permanent') liveDetail = ' · <b style="color:var(--ok);">Permanent Verified</b>';
+    else if (ls === 'active' && r.userBlueUntil) liveDetail = ` · <b style="color:var(--ok);">Expires ${new Date(r.userBlueUntil).toLocaleDateString()} (${r.daysRemaining}d left)</b>`;
+    else if (ls === 'expired') liveDetail = ' · <span style="color:#ffbf69;">Badge expired</span>';
+    else if (ls === 'revoked') liveDetail = ' · <span style="color:var(--bad);">Badge revoked</span>';
+
+    return `
     <div class="card" id="btr-${r.id}">
       <div class="row1">
-        <span class="name">@${esc(r.username)}</span>
-        <span class="pill ${r.status === 'approved' ? 'g' : r.status === 'rejected' ? 'sus' : 'rep'}">${esc(r.status)}</span>
+        <span class="name">@${esc(r.username)}${r.userVerified ? ' <span class="vtick">✔</span>' : ''}</span>
+        ${badgeHtml}
         <span class="meta push" style="margin:0;">${ago(r.createdAt)}</span>
       </div>
-      <div class="meta" style="margin-top:6px;">UTR: <b>${esc(r.utr)}</b> · Amount: ₹<b>${esc(r.amount)}</b> ${r.duration ? '· Plan: ' + esc(r.duration === 'permanent' ? 'Permanent' : r.duration + ' days') : ''}</div>
+      <div class="meta" style="margin-top:6px;">UTR: <b>${esc(r.utr)}</b> · Amount: ₹<b>${esc(r.amount)}</b> ${r.duration ? '· Plan: ' + esc(r.duration === 'permanent' ? 'Permanent' : r.duration + ' days') : ''}${liveDetail}</div>
       ${r.screenshotUrl ? `<div style="margin-top:8px;">
         <span class="meta" style="display:block;margin-bottom:4px;">Payment Receipt:</span>
         <a href="${esc(r.screenshotUrl)}" target="_blank"><img src="${esc(r.screenshotUrl)}" style="max-width:180px;max-height:220px;border-radius:8px;border:1px solid var(--gold-line);object-fit:contain;background:#000;" loading="lazy"></a>
@@ -1196,11 +1295,12 @@ function drawBluetickRows(){
           <button class="btn btn-ok" onclick="decideBluetick('${r.id}', true)">✔ Approve</button>
           <button class="btn btn-danger" onclick="decideBluetick('${r.id}', false)">Reject</button>
         </div>` : ''}
-      ${r.status === 'approved' ? `
+      ${(r.status === 'approved' && r.userVerified) ? `
         <div class="row1" style="margin-top:10px;">
           <button class="btn btn-danger" onclick="revokeUserBluetick('${r.userId}')">🚫 Revoke Verified Badge</button>
         </div>` : ''}
-    </div>`).join('');
+    </div>`;
+  }).join('');
 }
 
 async function decideBluetick(id, approve){
@@ -1777,17 +1877,21 @@ function drawContentList(){
           ${f.adminBoosted ? '<span class="pill g" style="background:rgba(255,190,60,0.2);color:#ffcf5c;">📌 Boosted</span>' : ''}
           ${f.pendingReview ? '<span class="pill rep">pending</span>' : ''}
           ${f.isSensitive ? '<span class="pill sus">18+/sensitive</span>' : ''}
+          <div class="kebab-wrap push">
+            <button type="button" class="kebab-btn" title="Post actions" aria-label="Post actions" onclick="toggleKebabMenu(this, event)">⋮</button>
+            <div class="kebab-menu align-right" onclick="closeAllKebabMenus()">
+              <a class="kebab-item" href="/?${f.type === 'short' ? 'short=' : 'film='}${f.id}" target="_blank">↗ Open</a>
+              <button type="button" class="kebab-item" onclick="adminAddPostStats('${f.id}')">🚀 +Views/Likes</button>
+              <button type="button" class="kebab-item" onclick="adminEditPost('${f.id}')">✏️ Edit</button>
+              <button type="button" class="kebab-item ${f.adminBoosted ? 'ok' : ''}" onclick="adminBoostPost('${f.id}')">${f.adminBoosted ? '📌 Unboost' : '📌 Pin/Boost'}</button>
+              <div class="kebab-sep"></div>
+              <button type="button" class="kebab-item danger" onclick="adminDeletePost('${f.id}')">🗑️ Delete</button>
+            </div>
+          </div>
         </div>
         <div class="meta">@${esc(f.ownerUsername)} · ${ago(f.uploadedAt)}</div>
         ${f.description ? `<div class="meta" style="font-size:12px;opacity:0.85;">${esc(f.description.slice(0, 100))}</div>` : ''}
         <div class="nums"><span><b>${f.views}</b> views</span><span><b>${f.likes}</b> likes</span><span><b>${f.comments}</b> comments</span></div>
-      </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <a class="btn" href="/?${f.type === 'short' ? 'short=' : 'film='}${f.id}" target="_blank" style="text-align:center;text-decoration:none;">↗ Open</a>
-        <button class="btn" onclick="adminAddPostStats('${f.id}')">🚀 +Views/Likes</button>
-        <button class="btn" onclick="adminEditPost('${f.id}')">✏️ Edit</button>
-        <button class="btn ${f.adminBoosted ? 'btn-ok' : ''}" onclick="adminBoostPost('${f.id}')">${f.adminBoosted ? '📌 Unboost' : '📌 Pin/Boost'}</button>
-        <button class="btn btn-danger" onclick="adminDeletePost('${f.id}')">🗑️ Delete</button>
       </div>
     </div>`;
   }).join('') || '<div class="empty">No matching posts found.</div>';
