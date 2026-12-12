@@ -5373,10 +5373,241 @@ async function logoutOtherDevices(){
   renderDevicesMenu();
 }
 
+function formatDobDisplay(dobStr){
+  if (!dobStr) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dobStr).trim());
+  if (!m) return dobStr;
+  const dt = new Date(parseInt(m[1],10), parseInt(m[2],10)-1, parseInt(m[3],10));
+  return dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function showUnder18Popup(){
+  let el = document.getElementById('appUnder18Modal');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'appUnder18Modal';
+    el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px;';
+    el.onclick = (e) => { if (e.target === el) el.remove(); };
+    el.innerHTML = `
+      <div style="width:100%;max-width:340px;background:var(--panel);border:1px solid rgba(251,113,133,0.45);border-radius:18px;padding:22px 18px;text-align:center;color:var(--cream);box-shadow:0 18px 48px rgba(0,0,0,0.5);">
+        <div style="font-size:40px;margin-bottom:8px;">🔞</div>
+        <div style="font-size:19px;font-weight:800;color:#fb7185;margin-bottom:8px;">Only 18+ Allowed</div>
+        <div style="font-size:13.5px;line-height:1.5;color:var(--cream-dim);margin-bottom:16px;">Sorry, you must be at least <b style="color:var(--cream);">18 years old</b> to use YouSeries (TAMASHA).</div>
+        <button type="button" onclick="document.getElementById('appUnder18Modal').remove()" style="width:100%;padding:11px 16px;border-radius:12px;border:none;background:linear-gradient(135deg,#fb7185,#e11d48);color:#fff;font-size:14px;font-weight:700;cursor:pointer;">OK, I Understand</button>
+      </div>`;
+    document.body.appendChild(el);
+  }
+}
+
+function openSetDobModal(){
+  if (!currentUser) { window.location.href = '/login'; return; }
+  const old = document.getElementById('setDobModal');
+  if (old) old.remove();
+  const wrap = document.createElement('div');
+  wrap.id = 'setDobModal';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,0.72);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:20px;';
+  wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+  wrap.innerHTML = `
+    <div style="width:100%;max-width:360px;background:var(--panel);border:1px solid var(--gold-line);border-radius:18px;padding:20px;color:var(--cream);box-shadow:0 18px 44px rgba(0,0,0,0.45);">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <div style="font-size:17px;font-weight:800;">🎂 Set Date of Birth</div>
+        <button type="button" onclick="document.getElementById('setDobModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">✕</button>
+      </div>
+      <div style="font-size:13px;color:var(--cream-dim);line-height:1.45;margin-bottom:14px;">Enter your Date of Birth to confirm 18+ age verification. Your DOB will be visible privately in your Settings &amp; Privacy.</div>
+      <input type="date" id="modalDobInput" value="${escapeAttr((currentUser && currentUser.dob) || '')}" style="width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--gold-line);background:var(--field);color:var(--cream);font-size:15px;box-sizing:border-box;margin-bottom:12px;">
+      <div id="modalDobErr" style="font-size:12.5px;color:#fb7185;margin-bottom:10px;display:none;"></div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="profile-btn" style="flex:1;" onclick="document.getElementById('setDobModal').remove()">Cancel</button>
+        <button type="button" class="profile-btn primary" id="saveDobBtn" style="flex:1;" onclick="submitUserDob()">Save DOB</button>
+      </div>
+    </div>`;
+  document.body.appendChild(wrap);
+}
+
+async function submitUserDob(){
+  const inp = document.getElementById('modalDobInput');
+  const errEl = document.getElementById('modalDobErr');
+  const btn = document.getElementById('saveDobBtn');
+  const val = (inp && inp.value || '').trim();
+  if (!val) {
+    if (errEl) { errEl.textContent = 'Please select your Date of Birth.'; errEl.style.display = 'block'; }
+    return;
+  }
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(val);
+  if (m) {
+    const y = parseInt(m[1],10), mo = parseInt(m[2],10), d = parseInt(m[3],10);
+    const today = new Date();
+    let age = today.getFullYear() - y;
+    const md = (today.getMonth() + 1) - mo;
+    if (md < 0 || (md === 0 && today.getDate() < d)) age--;
+    if (age < 18) {
+      showUnder18Popup();
+      return;
+    }
+  }
+  if (errEl) errEl.style.display = 'none';
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+  try {
+    const res = await fetch('/api/me/dob', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dob: val })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (data && data.under18) showUnder18Popup();
+      if (errEl) { errEl.textContent = data.error || 'Could not save Date of Birth.'; errEl.style.display = 'block'; }
+      if (btn) { btn.disabled = false; btn.textContent = 'Save DOB'; }
+      return;
+    }
+    if (currentUser) currentUser.dob = data.dob;
+    const modal = document.getElementById('setDobModal');
+    if (modal) modal.remove();
+    const dobNotifRow = document.querySelector('[data-type="dob_reminder"]');
+    if (dobNotifRow) dobNotifRow.remove();
+    if (typeof showToast === 'function') showToast('Date of Birth saved! ✔');
+    if (document.getElementById('profileMenuBody') && document.getElementById('profileMenuTitle') && document.getElementById('profileMenuTitle').textContent === 'Settings and Privacy') {
+      renderSettingsPrivacyMenu();
+    }
+    if (typeof updateNotifBadge === 'function') updateNotifBadge();
+  } catch (e) {
+    if (errEl) { errEl.textContent = 'Network error. Please try again.'; errEl.style.display = 'block'; }
+    if (btn) { btn.disabled = false; btn.textContent = 'Save DOB'; }
+  }
+}
+
+async function openMyDataExportModal(){
+  if (!currentUser) { window.location.href = '/login'; return; }
+  const old = document.getElementById('myDataModal');
+  if (old) old.remove();
+  const wrap = document.createElement('div');
+  wrap.id = 'myDataModal';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,0.72);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:18px;';
+  wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+  wrap.innerHTML = `
+    <div style="width:100%;max-width:390px;max-height:84vh;overflow-y:auto;background:var(--panel);border:1px solid var(--gold-line);border-radius:18px;padding:20px;color:var(--cream);box-shadow:0 18px 44px rgba(0,0,0,0.45);">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <div style="font-size:17px;font-weight:800;">📥 My Personal Data Summary</div>
+        <button type="button" onclick="document.getElementById('myDataModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">✕</button>
+      </div>
+      <div id="myDataBody" style="font-size:13px;color:var(--cream-dim);">Loading your data summary...</div>
+    </div>`;
+  document.body.appendChild(wrap);
+  try {
+    const res = await fetch('/api/me/data-export');
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Could not load data');
+    window._lastDataExport = data;
+    const acc = data.account || {};
+    const act = data.activitySummary || {};
+    document.getElementById('myDataBody').innerHTML = `
+      <div style="margin-bottom:10px;line-height:1.5;">Under <b>DPDP Act, 2023 (Section 11)</b>, here is a summary of your stored personal data and processing partners:</div>
+      <div style="background:var(--field);border:1px solid var(--gold-line);border-radius:12px;padding:12px;margin-bottom:12px;font-size:12.5px;color:var(--cream);line-height:1.6;">
+        <div><b>Username:</b> @${escapeHtml(acc.username || '')}</div>
+        <div><b>Email:</b> ${escapeHtml(acc.email || '—')}</div>
+        <div><b>Date of Birth:</b> ${acc.dob ? escapeHtml(formatDobDisplay(acc.dob)) : 'Not set'}</div>
+        <div><b>Account Type:</b> ${acc.isPrivate ? 'Private' : 'Public'}</div>
+        <div><b>Nominee:</b> ${acc.nominee ? (escapeHtml(acc.nominee.name) + ' (' + escapeHtml(acc.nominee.email) + ')') : 'Not set'}</div>
+        <div><b>Activity:</b> ${act.totalPosts || 0} posts · ${act.totalStories || 0} stories · ${act.followers || 0} followers · ${act.following || 0} following</div>
+      </div>
+      <div style="font-size:12px;color:var(--cream-dim);margin-bottom:14px;">
+        <b style="color:var(--cream);">Data Processors:</b> ${(data.thirdPartyProcessors || []).map(p => escapeHtml(p)).join(', ')}
+      </div>
+      <button type="button" class="profile-btn primary" style="width:100%;" onclick="downloadMyDataJson()">⬇️ Download Full JSON Copy</button>
+    `;
+  } catch (e) {
+    const b = document.getElementById('myDataBody');
+    if (b) b.innerHTML = '<div style="color:#fb7185;">' + escapeHtml(e.message || 'Failed to load data summary') + '</div>';
+  }
+}
+
+function downloadMyDataJson(){
+  if (!window._lastDataExport) return;
+  const blob = new Blob([JSON.stringify(window._lastDataExport, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'youseries-my-data-' + ((currentUser && currentUser.username) || 'account') + '.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  if (typeof showToast === 'function') showToast('Personal data copy downloaded ✔');
+}
+
+function openNomineeModal(){
+  if (!currentUser) { window.location.href = '/login'; return; }
+  const old = document.getElementById('nomineeModal');
+  if (old) old.remove();
+  const nom = currentUser.nominee || null;
+  const wrap = document.createElement('div');
+  wrap.id = 'nomineeModal';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,0.72);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:18px;';
+  wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+  wrap.innerHTML = `
+    <div style="width:100%;max-width:370px;background:var(--panel);border:1px solid var(--gold-line);border-radius:18px;padding:20px;color:var(--cream);box-shadow:0 18px 44px rgba(0,0,0,0.45);">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <div style="font-size:17px;font-weight:800;">🤝 Account Nominee</div>
+        <button type="button" onclick="document.getElementById('nomineeModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">✕</button>
+      </div>
+      <div style="font-size:12.5px;color:var(--cream-dim);line-height:1.45;margin-bottom:12px;">Under <b>DPDP Act, 2023 (Section 14)</b>, you can nominate a trusted person to exercise your account &amp; data rights in case of death or incapacity.</div>
+      <input type="text" id="nomName" placeholder="Nominee Full Name" value="${escapeAttr(nom ? nom.name : '')}" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--gold-line);background:var(--field);color:var(--cream);font-size:14px;box-sizing:border-box;margin-bottom:8px;">
+      <input type="email" id="nomEmail" placeholder="Nominee Email Address" value="${escapeAttr(nom ? nom.email : '')}" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--gold-line);background:var(--field);color:var(--cream);font-size:14px;box-sizing:border-box;margin-bottom:8px;">
+      <input type="text" id="nomRel" placeholder="Relationship (e.g. Father, Mother, Spouse, Sibling)" value="${escapeAttr(nom ? nom.relation : '')}" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--gold-line);background:var(--field);color:var(--cream);font-size:14px;box-sizing:border-box;margin-bottom:10px;">
+      <div id="nomErr" style="font-size:12.5px;color:#fb7185;margin-bottom:10px;display:none;"></div>
+      <div style="display:flex;gap:8px;">
+        ${nom ? `<button type="button" class="profile-btn" style="color:#fb7185;border-color:rgba(251,113,133,0.4);" onclick="saveAccountNominee(true)">Remove</button>` : ''}
+        <button type="button" class="profile-btn primary" id="saveNomBtn" style="flex:1;" onclick="saveAccountNominee(false)">Save Nominee</button>
+      </div>
+    </div>`;
+  document.body.appendChild(wrap);
+}
+
+async function saveAccountNominee(clear){
+  const errEl = document.getElementById('nomErr');
+  const btn = document.getElementById('saveNomBtn');
+  if (errEl) errEl.style.display = 'none';
+  const payload = clear ? { clear: true } : {
+    name: (document.getElementById('nomName').value || '').trim(),
+    email: (document.getElementById('nomEmail').value || '').trim(),
+    relation: (document.getElementById('nomRel').value || '').trim()
+  };
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+  try {
+    const res = await fetch('/api/me/nominee', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (errEl) { errEl.textContent = d.error || 'Could not save nominee.'; errEl.style.display = 'block'; }
+      if (btn) { btn.disabled = false; btn.textContent = 'Save Nominee'; }
+      return;
+    }
+    if (currentUser) currentUser.nominee = d.nominee || null;
+    const modal = document.getElementById('nomineeModal');
+    if (modal) modal.remove();
+    if (typeof showToast === 'function') showToast(clear ? 'Nominee removed' : 'Account nominee saved ✔');
+    renderSettingsPrivacyMenu();
+  } catch (e) {
+    if (errEl) { errEl.textContent = 'Network error. Please try again.'; errEl.style.display = 'block'; }
+    if (btn) { btn.disabled = false; btn.textContent = 'Save Nominee'; }
+  }
+}
+
 function renderSettingsPrivacyMenu(){
   setMenuTitle('Settings and Privacy', true, 'renderProfileMenuMain()');
   const pushEnabled = localStorage.getItem('pushEnabled') === '1';
+  const myDob = currentUser && currentUser.dob ? formatDobDisplay(currentUser.dob) : '';
   document.getElementById('profileMenuBody').innerHTML = `
+    <div onclick="openSetDobModal()" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:14px 4px;border-bottom:1px solid var(--gold-line);">
+      <div>
+        <div style="font-size:14.5px;font-weight:600;">🎂 Date of Birth</div>
+        <div style="font-size:12px;color:${myDob ? '#34d399' : '#fbbf24'};margin-top:2px;">${myDob ? (escapeHtml(myDob) + ' · 18+ Verified ✔') : 'Not set — Tap to set & verify 18+'}</div>
+      </div>
+      <span style="color:var(--cream-dim);font-size:13px;font-weight:600;">${myDob ? 'Edit ›' : 'Set ›'}</span>
+    </div>
     <div onclick="renderDevicesMenu()" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:14px 4px;border-bottom:1px solid var(--gold-line);">
       <span style="font-size:14.5px;font-weight:600;">📱 Devices</span>
       <span style="color:var(--cream-dim);font-size:18px;">›</span>
@@ -5429,6 +5660,14 @@ function renderSettingsPrivacyMenu(){
     ${menuRow('🔔', 'Notifications', 'openNotifPrefs()')}
     ${menuRow('✔', 'Blue tick', 'openBlueTick()')}
     ${menuRow('🆘', 'Help Desk', 'renderHelpDesk()')}
+    <div onclick="openNomineeModal()" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:14px 4px;border-bottom:1px solid var(--gold-line);">
+      <div>
+        <div style="font-size:14.5px;font-weight:600;">🤝 Account Nominee</div>
+        <div style="font-size:12px;color:${(currentUser && currentUser.nominee) ? '#34d399' : 'var(--cream-dim)'};margin-top:2px;">${(currentUser && currentUser.nominee) ? (escapeHtml(currentUser.nominee.name) + ' (' + escapeHtml(currentUser.nominee.email) + ')') : 'Appoint a nominee for your data rights (DPDP Act)'}</div>
+      </div>
+      <span style="color:var(--cream-dim);font-size:13px;font-weight:600;">${(currentUser && currentUser.nominee) ? 'Edit ›' : 'Set ›'}</span>
+    </div>
+    ${menuRow('📥', 'Download My Data', 'openMyDataExportModal()')}
     ${menuRow('📄', 'Privacy Policy', "window.open('/privacy-policy','_blank')")}
     ${menuRow('📋', 'Terms and Conditions', "window.open('/terms-of-service','_blank')")}
     ${menuRow('🗑️', 'Permanently Delete Account', 'confirmDeleteAccount()', true)}
@@ -11681,6 +11920,7 @@ function notifIcon(type){
   if (type === 'bluetick') return '✔';
   if (type === 'helpdesk_reply') return '🆘';
   if (type === 'report_alert') return '🚨';
+  if (type === 'dob_reminder') return '🎂';
   return '🔔';
 }
 
@@ -11750,6 +11990,7 @@ async function openNotifications(){
             <div style="font-size:13.5px;color:var(--cream);line-height:1.35;">${escapeHtml(n.message)}</div>
             <div style="font-size:11.5px;color:var(--cream-dim);margin-top:2px;">${storyTimeAgo(n.createdAt)}</div>
             ${n.type === 'collab_invite' ? `<div style="display:flex;gap:8px;margin-top:8px;"><button type="button" class="profile-btn primary" style="padding:6px 14px;font-size:12.5px;" onclick="event.stopPropagation();respondCollab('${escapeAttr(n.filmId)}','accept',this)">Accept</button><button type="button" class="profile-btn" style="padding:6px 14px;font-size:12.5px;" onclick="event.stopPropagation();respondCollab('${escapeAttr(n.filmId)}','decline',this)">Decline</button></div>` : ''}
+            ${n.type === 'dob_reminder' ? `<div style="margin-top:8px;"><button type="button" class="profile-btn primary" style="padding:6px 14px;font-size:12.5px;" onclick="event.stopPropagation();openSetDobModal()">🎂 Set Date of Birth</button></div>` : ''}
           </div>
           ${thumbHtml}
           ${n.read ? '' : '<span style="width:8px;height:8px;border-radius:50%;background:var(--marigold);flex-shrink:0;"></span>'}
@@ -11818,6 +12059,7 @@ function handleNotifRowClick(el){
 async function handleNotifClick(filmId, storyId, fromUserId, fromUsername, type, conversationId, filmTypeHint, filmOwnerHint, storyOwnerHint){
   // Close all open sheets/modals first so no background overlay hides the target media
   closeAllOverlays();
+  if (type === 'dob_reminder') { openSetDobModal(); return; }
   if (type === 'report_alert') { window.location.href = '/dashboard'; return; }
   if (type === 'helpdesk_reply') { openProfileMenu(); setTimeout(() => { renderSettingsPrivacyMenu(); setTimeout(renderHelpDesk, 60); }, 60); return; }
   if (type === 'bluetick') { openBlueTick(); return; }
