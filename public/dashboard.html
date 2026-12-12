@@ -727,7 +727,7 @@ function userCard(u){
       <div class="meta">${esc(u.email || '')}</div>
       <div class="meta">Joined: ${ago(u.createdAt)} · Last active: ${u.online ? '🟢 online now' : ago(u.lastActiveAt)}</div>
       <div class="nums"><span><b>${u.posts}</b> posts</span><span><b>${u.comments}</b> comments</span><span><b>${u.followers}</b> followers</span></div>
-      ${u.verifiedUntil ? `<div class="meta" style="color:#ffd166;">👑 Gifted Blue Tick active until: ${new Date(u.verifiedUntil).toLocaleDateString()}</div>` : ''}
+      ${u.verified && u.blueFree ? `<div class="meta" style="color:#5ad19a;">✔ Permanent Verified Blue Tick Active</div>` : (u.verifiedUntil ? `<div class="meta" style="color:#ffd166;">👑 Gifted Blue Tick active until: ${new Date(u.verifiedUntil).toLocaleDateString()}</div>` : '')}
       ${u.pendingDeletion ? `<div style="margin-top:8px;padding:10px;border-radius:10px;background:rgba(230,57,80,0.12);border:1px solid rgba(230,57,80,0.4);font-size:12.5px;">
         <div style="color:#ff8fa3;font-weight:700;">⏳ Scheduled for Permanent Deletion on ${new Date(u.deletionExecuteAt).toLocaleDateString()} (${Math.max(0, Math.ceil((u.deletionExecuteAt - Date.now()) / 86400000))}d left)</div>
         <div style="color:var(--cream);margin-top:4px;"><b>Reason:</b> ${esc(u.deletionReason || 'Not specified')}${u.deletionDetails ? ' — ' + esc(u.deletionDetails) : ''}</div>
@@ -2408,7 +2408,7 @@ async function giftUserBluetick(userId, username){
     const res = await fetch('/api/admin/users/' + encodeURIComponent(userId) + '/gift-bluetick', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-no-prompt': '1' },
-      body: JSON.stringify({ days })
+      body: JSON.stringify({ days, duration: days === 0 ? 'permanent' : String(days) })
     });
     const d = await res.json();
     if (!res.ok) throw new Error(d.error || 'Failed');
