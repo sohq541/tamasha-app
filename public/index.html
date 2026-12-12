@@ -4041,6 +4041,7 @@ async function sendWallOtp(){
 }
 
 function renderLoginWall(){
+  document.querySelectorAll('video, audio').forEach(m => { try { m.pause(); m.muted = true; } catch (e) {} });
   if (document.getElementById('loginWall')) return;
   const w = document.createElement('div');
   w.id = 'loginWall';
@@ -6554,6 +6555,7 @@ function toggleCardMute(id, btnEl){
 let homeVideoObserver = null;
 let homeCardViewObserver = null;
 function isAnyModalOrOverlayOpen(){
+  if (!currentUser || document.getElementById('loginWall') || document.getElementById('pendingDeletionWall')) return true;
   if (activeMainTab !== 'home') return true;
   const checkIds = [
     'overlay', 'chatInboxOverlay', 'chatConvoOverlay', 'chatMediaLightbox',
@@ -14355,6 +14357,7 @@ async function init(){
     await loadProfile();
     if (currentUser) startHeartbeat();
   } catch (e) {}
+  if (!currentUser || currentUser.pendingDeletion) return;
   await Promise.allSettled([
     loadStories(),
     loadFilms()
