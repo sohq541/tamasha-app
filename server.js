@@ -7360,6 +7360,8 @@ app.get('/api/admin/dashboard', requireAdmin, async (req, res) => {
         groqConfigured: !!GROQ_API_KEY,
         visionModel: GROQ_VISION_MODEL,
         tavilyConfigured: !!TAVILY_API_KEY,
+        brevoConfigured: !!String(process.env.BREVO_API_KEY || BREVO_API_KEY || '').trim(),
+        brevoSender: String(process.env.BREVO_SENDER_EMAIL || BREVO_SENDER_EMAIL || '').trim() || 'noreply@tamasha.qd.je',
         resendConfigured: !!RESEND_API_KEY,
         r2Configured: r2On()
       },
@@ -8673,16 +8675,73 @@ app.post('/api/bluetick/request', upload.single('screenshot'), async (req, res) 
 app.get('/api/admin/bluetick', requireAdmin, async (req, res) => {
   try {
     const [reqs, st, users] = await Promise.all([readBlueRequests(), readBlueSettings(), readUsers()]);
+    const now = Date.now();
+    let usersDirty = false;
+    for (const u of users) {
+      if (u.verified && !u.blueFree && u.blueUntil && now >= Number(u.blueUntil)) {
+        u.verified = false;
+        delete u.blueUntil;
+        usersDirty = true;
+      }
+    }
+    if (usersDirty) await writeUsers(users);
+
+    const userMap = new Map(users.map(u => [u.id, u]));
     const totalRevenue = reqs.filter(r => r.status === 'approved').reduce((a, r) => a + (Number(r.amount) || 0), 0);
     const pendingCount = reqs.filter(r => r.status === 'pending').length;
     const approvedCount = reqs.filter(r => r.status === 'approved').length;
-    const activeVerifiedCount = users.filter(u => u.verified).length;
-    const enrichedReqs = reqs.map(r => ({
-      ...r,
-      screenshotUrl: r.screenshotKey ? r2PublicUrl(r.screenshotKey) : null
-    }));
+    const activeVerifiedUsers = users
+      .filter(u => u.verified)
+      .map(u => {
+        const isPerm = !!(u.blueFree || !u.blueUntil);
+        const untilTs = (!isPerm && u.blueUntil) ? Number(u.blueUntil) : null;
+        const daysLeft = untilTs ? Math.max(0, Math.ceil((untilTs - now) / 86400000)) : null;
+        return {
+          id: u.id,
+          username: u.username,
+          email: u.email || '',
+          permanent: isPerm,
+          blueUntil: untilTs,
+          daysRemaining: daysLeft
+        };
+      });
+    const activeVerifiedCount = activeVerifiedUsers.length;
+
+    const enrichedReqs = reqs.map(r => {
+      const u = userMap.get(r.userId);
+      const userVerified = !!(u && u.verified);
+      const userBlueFree = !!(u && (u.blueFree || (u.verified && !u.blueUntil)));
+      const userBlueUntil = (u && !userBlueFree && u.blueUntil) ? Number(u.blueUntil) : null;
+      const daysRemaining = (userVerified && !userBlueFree && userBlueUntil)
+        ? Math.max(0, Math.ceil((userBlueUntil - now) / 86400000))
+        : null;
+      let liveStatus = r.status;
+      if (r.status === 'approved') {
+        if (userVerified) {
+          liveStatus = userBlueFree ? 'permanent' : 'active';
+        } else {
+          const planDays = (r.duration && r.duration !== 'permanent') ? (parseInt(r.duration, 10) || 30) : (r.duration === 'permanent' ? 0 : 30);
+          const decidedTs = r.decidedAt ? new Date(r.decidedAt).getTime() : (r.createdAt ? new Date(r.createdAt).getTime() : 0);
+          if (planDays > 0 && decidedTs && (decidedTs + planDays * 86400000 <= now)) {
+            liveStatus = 'expired';
+          } else {
+            liveStatus = 'revoked';
+          }
+        }
+      }
+      return {
+        ...r,
+        screenshotUrl: r.screenshotKey ? r2PublicUrl(r.screenshotKey) : null,
+        userVerified,
+        userBlueFree,
+        userBlueUntil,
+        daysRemaining,
+        liveStatus
+      };
+    });
     res.json({
       requests: enrichedReqs.slice().reverse(),
+      activeVerifiedUsers,
       settings: st,
       analytics: { totalRevenue, pendingCount, approvedCount, activeVerifiedCount }
     });
