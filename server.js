@@ -1662,16 +1662,39 @@ app.post('/api/auth/send-otp', async (req, res) => {
   }
 });
 
+function validateDob18Plus(rawDob) {
+  const str = String(rawDob || '').trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+  if (!m) return { ok: false, error: 'Please enter a valid Date of Birth (YYYY-MM-DD).' };
+  const y = parseInt(m[1], 10), mo = parseInt(m[2], 10), d = parseInt(m[3], 10);
+  if (y < 1900 || mo < 1 || mo > 12 || d < 1 || d > 31) return { ok: false, error: 'Please enter a valid Date of Birth.' };
+  const dt = new Date(y, mo - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) {
+    return { ok: false, error: 'Please enter a valid calendar Date of Birth.' };
+  }
+  const today = new Date();
+  if (dt > today) return { ok: false, error: 'Date of Birth cannot be in the future.' };
+  let age = today.getFullYear() - y;
+  const mDiff = (today.getMonth() + 1) - mo;
+  if (mDiff < 0 || (mDiff === 0 && today.getDate() < d)) age--;
+  if (age < 18) {
+    return { ok: false, under18: true, error: 'Only 18+ users are allowed on YouSeries (TAMASHA).' };
+  }
+  return { ok: true, dob: str, age };
+}
+
 app.post('/api/signup', async (req, res) => {
   try {
-    const { email, password, username, otp, ageConfirm, securityQuestion, securityAnswer } = req.body || {};
+    const { email, password, username, otp, dob, ageConfirm, securityQuestion, securityAnswer } = req.body || {};
     const cleanEmail = String(email || '').trim().toLowerCase();
     const cleanUser = String(username || '').trim().replace(/^@/, '');
     if (!cleanEmail || !password || !cleanUser) return res.status(400).json({ error: 'Username, email, and password are required.' });
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) return res.status(400).json({ error: 'Please enter a valid email address.' });
     if (password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+    const dobCheck = validateDob18Plus(dob);
+    if (!dobCheck.ok) return res.status(400).json({ error: dobCheck.error, under18: !!dobCheck.under18 });
     if (!securityQuestion || !securityAnswer || !String(securityAnswer).trim()) return res.status(400).json({ error: 'Security question and answer are required.' });
-    if (!ageConfirm) return res.status(400).json({ error: 'You must confirm that you will not upload 18+ content.' });
+    if (!ageConfirm) return res.status(400).json({ error: 'You must confirm that you are 18+ and will follow community guidelines.' });
 
     const plat = (await storeTryReadJSON('platform-settings.json').catch(() => null)) || {};
     if (plat.signupsEnabled === false) return res.status(403).json({ error: 'New signups are temporarily paused.' });
@@ -1689,6 +1712,7 @@ app.post('/api/signup', async (req, res) => {
     const newUser = {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
       email: cleanEmail, username: cleanUser, passwordHash, otpVerified: true,
+      dob: dobCheck.dob,
       securityQuestion, securityAnswerHash,
       usernameChanges: [], bio: '', website: '', following: [],
       createdAt: new Date().toISOString()
@@ -1934,11 +1958,108 @@ app.get('/api/me', async (req, res) => {
           daysRemaining: Math.max(1, Math.ceil((Number(me.deletionExecuteAt) - Date.now()) / (24 * 60 * 60 * 1000)))
         } : null;
         const isCotw = !!(extras.creatorOfWeek && extras.creatorOfWeek.userId === me.id);
-        u = { ...u, verified: active, isAdmin: !!(me.isAdmin || isFounder), vipRing: me.vipRing || 'none', blueFree: !!me.blueFree, blueUntil: me.blueUntil || null, bioLinks: Array.isArray(me.bioLinks) ? me.bioLinks : [], closeFriendsCount: Array.isArray(me.closeFriends) ? me.closeFriends.length : 0, isCreatorOfWeek: isCotw, isPrivate: !!me.isPrivate, followRequestsCount: Array.isArray(me.followRequests) ? me.followRequests.length : 0, pendingDeletion };
+        u = { ...u, verified: active, isAdmin: !!(me.isAdmin || isFounder), vipRing: me.vipRing || 'none', blueFree: !!me.blueFree, blueUntil: me.blueUntil || null, dob: me.dob || null, nominee: me.nominee || null, bioLinks: Array.isArray(me.bioLinks) ? me.bioLinks : [], closeFriendsCount: Array.isArray(me.closeFriends) ? me.closeFriends.length : 0, isCreatorOfWeek: isCotw, isPrivate: !!me.isPrivate, followRequestsCount: Array.isArray(me.followRequests) ? me.followRequests.length : 0, pendingDeletion };
       }
     } catch (e) { /* keep the token data */ }
   }
   res.json(u);
+});
+
+app.post('/api/me/dob', async (req, res) => {
+  try {
+    const currentUser = getUserFromReq(req);
+    if (!currentUser) return res.status(401).json({ error: 'Login required' });
+    const dobCheck = validateDob18Plus(req.body && req.body.dob);
+    if (!dobCheck.ok) return res.status(400).json({ error: dobCheck.error, under18: !!dobCheck.under18 });
+    const users = await readUsers();
+    const u = users.find(x => x.id === currentUser.id);
+    if (!u) return res.status(404).json({ error: 'User not found' });
+    u.dob = dobCheck.dob;
+    u.dobUpdatedAt = new Date().toISOString();
+    await writeUsers(users);
+    res.json({ success: true, dob: u.dob });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.get('/api/me/data-export', async (req, res) => {
+  try {
+    const currentUser = getUserFromReq(req);
+    if (!currentUser) return res.status(401).json({ error: 'Login required' });
+    const [users, films, stories] = await Promise.all([
+      readUsers(),
+      readFilms().catch(() => []),
+      readStories().catch(() => [])
+    ]);
+    const u = users.find(x => x.id === currentUser.id);
+    if (!u) return res.status(404).json({ error: 'User not found' });
+    const myPosts = films.filter(f => f.ownerId === u.id).map(f => ({
+      id: f.id,
+      title: f.title || '',
+      type: f.type || 'film',
+      uploadedAt: f.uploadedAt || null,
+      views: f.views || 0,
+      likes: f.likes || 0
+    }));
+    const myStoriesCount = stories.filter(st => st.ownerId === u.id).length;
+    const followersCount = users.filter(x => Array.isArray(x.following) && x.following.includes(u.id)).length;
+    res.json({
+      exportedAt: new Date().toISOString(),
+      platform: 'YouSeries (TAMASHA)',
+      legalBasis: 'Digital Personal Data Protection Act, 2023 (Section 11 — Right to Access)',
+      account: {
+        id: u.id,
+        username: u.username,
+        email: u.email || '',
+        dob: u.dob || null,
+        createdAt: u.createdAt || null,
+        bio: u.bio || '',
+        website: u.website || '',
+        isPrivate: !!u.isPrivate,
+        verified: !!u.verified,
+        permanentVerified: !!u.blueFree,
+        verifiedUntil: u.blueUntil || null,
+        nominee: u.nominee || null
+      },
+      activitySummary: {
+        totalPosts: myPosts.length,
+        totalStories: myStoriesCount,
+        followers: followersCount,
+        following: Array.isArray(u.following) ? u.following.length : 0,
+        blockedUsers: Array.isArray(u.blockedUsers) ? u.blockedUsers.length : 0
+      },
+      posts: myPosts,
+      thirdPartyProcessors: [
+        'Cloudflare R2 (Media & Platform Data Storage)',
+        'Render (Application Hosting)',
+        'Brevo (Transactional Email Delivery)',
+        'Groq AI & Tavily (Optional Ask AI Assistant)',
+        'Google OAuth (Optional Google Sign-In)'
+      ]
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/me/nominee', async (req, res) => {
+  try {
+    const currentUser = getUserFromReq(req);
+    if (!currentUser) return res.status(401).json({ error: 'Login required' });
+    const users = await readUsers();
+    const u = users.find(x => x.id === currentUser.id);
+    if (!u) return res.status(404).json({ error: 'User not found' });
+    if (req.body && req.body.clear) {
+      delete u.nominee;
+      await writeUsers(users);
+      return res.json({ success: true, nominee: null });
+    }
+    const name = String((req.body && req.body.name) || '').trim().slice(0, 80);
+    const email = String((req.body && req.body.email) || '').trim().toLowerCase().slice(0, 120);
+    const relation = String((req.body && req.body.relation) || '').trim().slice(0, 40);
+    if (!name) return res.status(400).json({ error: 'Nominee full name is required.' });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return res.status(400).json({ error: 'Please enter a valid nominee email address.' });
+    u.nominee = { name, email, relation: relation || 'Family / Trusted Contact', updatedAt: new Date().toISOString() };
+    await writeUsers(users);
+    res.json({ success: true, nominee: u.nominee });
+  } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // ---------------- Multiple accounts on this site ----------------
@@ -4754,7 +4875,24 @@ app.get('/api/notifications', async (req, res) => {
       return out;
     }));
 
-    res.json({ notifications: mine, unreadCount });
+    const meUser = userMap.get(currentUser.id);
+    let finalUnread = unreadCount;
+    if (meUser && !meUser.dob) {
+      mine.unshift({
+        id: 'dob-reminder-sys',
+        userId: currentUser.id,
+        type: 'dob_reminder',
+        fromUserId: 'system',
+        fromUsername: 'YouSeries',
+        message: '🎂 Action Required: Please set your Date of Birth to verify that you are 18+.',
+        read: false,
+        createdAt: meUser.createdAt || new Date().toISOString(),
+        filmType: null, filmOwnerId: null, storyOwnerId: null, thumbUrl: null, mediaKind: null, fromAvatar: null,
+        isDobReminder: true
+      });
+      finalUnread += 1;
+    }
+    res.json({ notifications: mine, unreadCount: finalUnread });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -4762,8 +4900,13 @@ app.get('/api/notifications/unread-count', async (req, res) => {
   try {
     const currentUser = getUserFromReq(req);
     if (!currentUser) return res.json({ unreadCount: 0 });
-    const all = await storeTryReadJSON('notifications.json') || [];
-    const unreadCount = all.filter(n => n.userId === currentUser.id && !n.read).length;
+    const [all, users] = await Promise.all([
+      storeTryReadJSON('notifications.json').then(x => x || []),
+      readUsers().catch(() => [])
+    ]);
+    let unreadCount = all.filter(n => n.userId === currentUser.id && !n.read).length;
+    const meUser = users.find(u => u.id === currentUser.id);
+    if (meUser && !meUser.dob) unreadCount += 1;
     res.json({ unreadCount });
   } catch (err) { res.json({ unreadCount: 0 }); }
 });
