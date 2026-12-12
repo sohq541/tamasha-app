@@ -7308,7 +7308,7 @@ app.get('/api/admin/dashboard', requireAdmin, async (req, res) => {
       id: u.id, username: u.username, email: u.email, createdAt: u.createdAt || null, lastActiveAt: u.lastActiveAt || null,
       online: isUserOnline(u), suspended: !!u.suspended, shadowbanned: !!u.shadowbanned, isCreatorOfWeek: u.id === cotwUserId,
       pendingDeletion: !!u.deletionExecuteAt, deletionScheduledAt: u.deletionScheduledAt || null, deletionExecuteAt: u.deletionExecuteAt || null, deletionReason: u.deletionReason || '', deletionDetails: u.deletionDetails || '',
-      verified: !!u.verified, roleBadge: u.roleBadge || (((u.email || '').toLowerCase() === 'sohailp541@gmail.com') ? '👑 Founder & CEO' : null), google: !u.passwordHash,
+      verified: !!u.verified, blueFree: !!u.blueFree, verifiedUntil: u.blueUntil || null, roleBadge: u.roleBadge || (((u.email || '').toLowerCase() === 'sohailp541@gmail.com') ? '👑 Founder & CEO' : null), google: !u.passwordHash,
       posts: postCount[u.id] || 0, comments: commentCount[u.id] || 0, followers: followers[u.id] || 0, reports: reportsAgainst[u.id] || 0
     })).sort((a, b) => ts(b.lastActiveAt) - ts(a.lastActiveAt) || ts(b.createdAt) - ts(a.createdAt));
 
@@ -7677,8 +7677,15 @@ app.post('/api/admin/users/:id/verify', requireAdmin, async (req, res) => {
     const u = users.find(x => x.id === req.params.id);
     if (!u) return res.status(404).json({ error: 'User not found' });
     u.verified = !u.verified;
+    if (u.verified) {
+      u.blueFree = true;
+      delete u.blueUntil;
+    } else {
+      u.blueFree = false;
+      delete u.blueUntil;
+    }
     await writeUsers(users);
-    res.json({ verified: u.verified });
+    res.json({ verified: u.verified, blueFree: !!u.blueFree, verifiedUntil: null });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -8282,28 +8289,44 @@ app.post('/api/admin/storage/clean-orphans', requireAdmin, async (req, res) => {
 // ---- Feature #18: Gift Blue Tick Verification with Duration Selector ----
 app.post('/api/admin/users/:id/gift-bluetick', requireAdmin, async (req, res) => {
   try {
-    const duration = String((req.body && req.body.duration) || '30');
+    const body = req.body || {};
+    let isPermanent = false;
+    let days = 30;
+    if (body.days !== undefined && body.days !== null && body.days !== '') {
+      const parsedDays = parseInt(body.days, 10);
+      if (parsedDays === 0) {
+        isPermanent = true;
+      } else if (!isNaN(parsedDays) && parsedDays > 0) {
+        days = parsedDays;
+      }
+    } else if (body.duration !== undefined && body.duration !== null) {
+      const durStr = String(body.duration).trim().toLowerCase();
+      if (durStr === 'permanent' || durStr === '0' || durStr === 'forever') {
+        isPermanent = true;
+      } else {
+        days = Math.max(1, parseInt(durStr, 10) || 30);
+      }
+    }
     const users = await readUsers();
     const u = users.find(x => x.id === req.params.id);
     if (!u) return res.status(404).json({ error: 'User not found' });
     u.verified = true;
-    if (duration === 'permanent') {
+    if (isPermanent) {
       u.blueFree = true;
       delete u.blueUntil;
     } else {
-      const days = Math.max(1, parseInt(duration, 10) || 30);
       u.blueFree = false;
       u.blueUntil = Date.now() + days * 24 * 60 * 60 * 1000;
     }
     await writeUsers(users);
-    const durLabel = duration === 'permanent' ? 'Permanent' : `${duration} Days`;
+    const durLabel = isPermanent ? 'Permanent' : `${days} Days`;
     notify(u.id, {
       type: 'bluetick',
       fromUserId: 'system',
       fromUsername: 'YouSeries Official',
       message: `🎁 Congratulations @${u.username}! You have been gifted an official Verified Blue Tick (✔) for ${durLabel}!`
     }).catch(() => {});
-    res.json({ success: true, verified: true, duration: durLabel });
+    res.json({ success: true, verified: true, blueFree: !!u.blueFree, verifiedUntil: u.blueUntil || null, duration: durLabel });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
