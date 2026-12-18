@@ -5079,6 +5079,10 @@ async function saveBio(){
 }
 
 async function logout(){
+  try {
+    const os = getMedianOneSignal();
+    if (os && os.externalUserId && os.externalUserId.remove) os.externalUserId.remove();
+  } catch (e) {}
   await fetch('/api/logout', { method: 'POST' });
   window.location.reload();
 }
@@ -5689,7 +5693,30 @@ function urlBase64ToUint8Array(base64String){
   return outputArray;
 }
 
+function getMedianOneSignal(){
+  return (window.median && window.median.onesignal) || (window.gonative && window.gonative.onesignal) || null;
+}
+function syncMedianOneSignal(user, showFeedback){
+  try {
+    const os = getMedianOneSignal();
+    if (!os || !user || !user.id) return false;
+    if (os.enableForegroundNotifications) os.enableForegroundNotifications(true);
+    if (os.register) os.register();
+    if (os.externalUserId && os.externalUserId.set) {
+      os.externalUserId.set({ externalId: String(user.id) });
+    }
+    localStorage.setItem('pushEnabled', '1');
+    if (showFeedback && typeof showToast === 'function') showToast('App push notifications enabled! 🔔');
+    return true;
+  } catch (e) { return false; }
+}
+
 async function enablePushNotifications(){
+  if (getMedianOneSignal()) {
+    syncMedianOneSignal(currentUser, true);
+    renderSettingsPrivacyMenu();
+    return;
+  }
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     showToast('This browser does not support push notifications');
     renderSettingsPrivacyMenu();
@@ -5718,6 +5745,10 @@ async function enablePushNotifications(){
 }
 
 async function disablePushNotifications(){
+  try {
+    const os = getMedianOneSignal();
+    if (os && os.externalUserId && os.externalUserId.remove) os.externalUserId.remove();
+  } catch (e) {}
   try {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
@@ -14355,7 +14386,7 @@ async function init(){
   // Load current user profile first so currentUser.id is available when films and shorts render likes
   try {
     await loadProfile();
-    if (currentUser) startHeartbeat();
+    if (currentUser) { startHeartbeat(); syncMedianOneSignal(currentUser, false); }
   } catch (e) {}
   if (!currentUser || currentUser.pendingDeletion) return;
   await Promise.allSettled([

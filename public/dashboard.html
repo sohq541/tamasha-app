@@ -512,6 +512,7 @@ function systemHealthCard(){
       <span>Vision Model: <span class="chip">${esc(s.visionModel || 'llama-4-scout')}</span></span>
       <span>Tavily Live Search: ${pill(s.tavilyConfigured, 'Connected ✔', 'Off')}</span>
       <span>Brevo Email: ${pill(s.brevoConfigured, 'Connected ✔', 'Missing BREVO_API_KEY')}${s.brevoConfigured && s.brevoSender ? ` <span class="chip">${esc(s.brevoSender)}</span>` : ''}</span>
+      <span>OneSignal App Push: ${pill(s.oneSignalConfigured, 'Connected ✔', 'Missing ONESIGNAL env')}</span>
       <span>Resend Email: ${pill(s.resendConfigured, 'Connected ✔', 'Off')}</span>
       <span>Cloudflare R2: ${pill(s.r2Configured, 'Connected ✔', 'Missing R2 env')}</span>
     </div>
