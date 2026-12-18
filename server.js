@@ -601,7 +601,6 @@ async function sendOneSignalPush({ externalUserIds, all, title, body, url, data 
   if (!appId || !apiKey || !body) return;
   try {
     const extraData = Object.assign({}, data || {});
-    if (url) extraData.targetUrl = url;
     const payload = {
       app_id: appId,
       target_channel: 'push',
