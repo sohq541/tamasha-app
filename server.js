@@ -595,7 +595,65 @@ async function notify(toUserId, { type, fromUserId, fromUsername, filmId, storyI
   sendPushToUser(toUserId, { title: 'YouSeries', body: message, filmId, storyId, conversationId, fromUserId, fromUsername }).catch(() => {});
 }
 
+async function sendOneSignalPush({ externalUserIds, all, title, body, url, data }) {
+  const appId = String(process.env.ONESIGNAL_APP_ID || '').trim();
+  const apiKey = String(process.env.ONESIGNAL_REST_API_KEY || '').trim();
+  if (!appId || !apiKey || !body) return;
+  try {
+    const payload = {
+      app_id: appId,
+      target_channel: 'push',
+      headings: { en: String(title || 'YouSeries (TAMASHA)').slice(0, 80) },
+      contents: { en: String(body).slice(0, 220) },
+      data: data || {}
+    };
+    if (url) payload.url = url;
+    if (all) {
+      payload.included_segments = ['Total Subscriptions'];
+    } else if (Array.isArray(externalUserIds) && externalUserIds.length) {
+      payload.include_aliases = { external_id: externalUserIds.map(String) };
+    } else {
+      return;
+    }
+    const authHeader = apiKey.startsWith('Basic ') || apiKey.startsWith('Key ')
+      ? apiKey
+      : (apiKey.startsWith('os_v2_') ? ('Key ' + apiKey) : ('Basic ' + apiKey));
+    const resp = await fetch('https://api.onesignal.com/notifications', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Authorization': authHeader
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!resp.ok) {
+      const txt = await resp.text().catch(() => '');
+      console.error('OneSignal push error:', resp.status, txt.slice(0, 180));
+    }
+  } catch (err) {
+    console.error('OneSignal push failed:', err.message);
+  }
+}
+
 async function sendPushToUser(userId, payload) {
+  // 1. Native Android/iOS Median App Push via OneSignal
+  const baseUrl = String(process.env.PUBLIC_URL || 'https://www.tamasha.qd.je').replace(/\/+$/, '');
+  const tapUrl = payload && payload.filmId
+    ? `${baseUrl}/?film=${encodeURIComponent(payload.filmId)}`
+    : baseUrl;
+  sendOneSignalPush({
+    externalUserIds: [String(userId)],
+    title: (payload && payload.title) || 'YouSeries (TAMASHA)',
+    body: (payload && payload.body) || 'You have a new notification',
+    url: tapUrl,
+    data: {
+      filmId: (payload && payload.filmId) || null,
+      storyId: (payload && payload.storyId) || null,
+      conversationId: (payload && payload.conversationId) || null
+    }
+  }).catch(() => {});
+
+  // 2. Browser Web Push (VAPID)
   const subs = await storeTryReadJSON('push-subscriptions.json') || [];
   const mine = subs.filter(s => s.userId === userId);
   if (!mine.length) return;
@@ -7505,6 +7563,7 @@ app.get('/api/admin/dashboard', requireAdmin, async (req, res) => {
         tavilyConfigured: !!TAVILY_API_KEY,
         brevoConfigured: !!String(process.env.BREVO_API_KEY || BREVO_API_KEY || '').trim(),
         brevoSender: String(process.env.BREVO_SENDER_EMAIL || BREVO_SENDER_EMAIL || '').trim() || 'noreply@tamasha.qd.je',
+        oneSignalConfigured: !!(String(process.env.ONESIGNAL_APP_ID || '').trim() && String(process.env.ONESIGNAL_REST_API_KEY || '').trim()),
         resendConfigured: !!RESEND_API_KEY,
         r2Configured: r2On()
       },
@@ -7742,6 +7801,12 @@ app.get('/api/notes', async (req, res) => {
 async function readAnnouncements() { return (await storeTryReadJSON('announcements.json')) || []; }
 async function writeAnnouncements(list) { await storeWriteJSON('announcements.json', Array.isArray(list) ? list : []); }
 async function pushToAll(payload) {
+  sendOneSignalPush({
+    all: true,
+    title: (payload && payload.title) || 'YouSeries (TAMASHA)',
+    body: (payload && payload.body) || '',
+    url: String(process.env.PUBLIC_URL || 'https://www.tamasha.qd.je').replace(/\/+$/, '')
+  }).catch(() => {});
   const subs = await storeTryReadJSON('push-subscriptions.json') || [];
   let changed = false;
   await Promise.allSettled(subs.map(async s => {
