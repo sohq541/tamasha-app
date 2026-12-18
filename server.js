@@ -600,14 +600,15 @@ async function sendOneSignalPush({ externalUserIds, all, title, body, url, data 
   const apiKey = String(process.env.ONESIGNAL_REST_API_KEY || '').trim();
   if (!appId || !apiKey || !body) return;
   try {
+    const extraData = Object.assign({}, data || {});
+    if (url) extraData.targetUrl = url;
     const payload = {
       app_id: appId,
       target_channel: 'push',
       headings: { en: String(title || 'YouSeries (TAMASHA)').slice(0, 80) },
       contents: { en: String(body).slice(0, 220) },
-      data: data || {}
+      data: extraData
     };
-    if (url) payload.url = url;
     if (all) {
       payload.included_segments = ['Total Subscriptions'];
     } else if (Array.isArray(externalUserIds) && externalUserIds.length) {
