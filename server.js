@@ -592,7 +592,7 @@ async function notify(toUserId, { type, fromUserId, fromUsername, filmId, storyI
     });
     await storeWriteJSON('notifications.json', notifications.slice(-500));
   } catch (e) { console.error('notify failed:', e.message); }
-  sendPushToUser(toUserId, { title: 'YouSeries', body: message, filmId, storyId, conversationId, fromUserId, fromUsername }).catch(() => {});
+  sendPushToUser(toUserId, { type, title: 'YouSeries', body: message, filmId, storyId, conversationId, fromUserId, fromUsername }).catch(() => {});
 }
 
 async function sendOneSignalPush({ externalUserIds, all, title, body, url, data }) {
@@ -601,6 +601,7 @@ async function sendOneSignalPush({ externalUserIds, all, title, body, url, data 
   if (!appId || !apiKey || !body) return;
   try {
     const extraData = Object.assign({}, data || {});
+    if (url) extraData.targetUrl = url;
     const payload = {
       app_id: appId,
       target_channel: 'push',
@@ -636,11 +637,25 @@ async function sendOneSignalPush({ externalUserIds, all, title, body, url, data 
 }
 
 async function sendPushToUser(userId, payload) {
-  // 1. Native Android/iOS Median App Push via OneSignal
-  const baseUrl = String(process.env.PUBLIC_URL || 'https://www.tamasha.qd.je').replace(/\/+$/, '');
-  const tapUrl = payload && payload.filmId
-    ? `${baseUrl}/?film=${encodeURIComponent(payload.filmId)}`
-    : baseUrl;
+  // 1. Native Android/iOS Median App Push via OneSignal (use APK's internal domain so Median opens in-app, never Chrome)
+  const appBase = String(process.env.APP_BASE_URL || 'https://tamasha-app-it2l.onrender.com').replace(/\/+$/, '');
+  const p = payload || {};
+  let tapUrl = `${appBase}/?notifs=1`;
+  if (p.conversationId || p.type === 'message' || p.type === 'message_reaction') {
+    const qs = [];
+    if (p.conversationId) qs.push('convo=' + encodeURIComponent(p.conversationId));
+    if (p.fromUserId && p.fromUserId !== 'system') qs.push('chat=' + encodeURIComponent(p.fromUserId));
+    if (p.fromUsername) qs.push('fromName=' + encodeURIComponent(p.fromUsername));
+    tapUrl = `${appBase}/?${qs.length ? qs.join('&') : 'notifs=1'}`;
+  } else if (p.filmId) {
+    tapUrl = `${appBase}/?film=${encodeURIComponent(p.filmId)}`;
+  } else if (p.storyId) {
+    tapUrl = `${appBase}/?story=${encodeURIComponent(p.storyId)}`;
+  } else if (p.type === 'follow_request') {
+    tapUrl = `${appBase}/?notifs=1`;
+  } else if (p.type === 'follow' && p.fromUserId && p.fromUserId !== 'system') {
+    tapUrl = `${appBase}/?profile=${encodeURIComponent(p.fromUserId)}${p.fromUsername ? '&fromName=' + encodeURIComponent(p.fromUsername) : ''}`;
+  }
   sendOneSignalPush({
     externalUserIds: [String(userId)],
     title: (payload && payload.title) || 'YouSeries (TAMASHA)',
@@ -7805,7 +7820,7 @@ async function pushToAll(payload) {
     all: true,
     title: (payload && payload.title) || 'YouSeries (TAMASHA)',
     body: (payload && payload.body) || '',
-    url: String(process.env.PUBLIC_URL || 'https://www.tamasha.qd.je').replace(/\/+$/, '')
+    url: String(process.env.APP_BASE_URL || 'https://tamasha-app-it2l.onrender.com').replace(/\/+$/, '') + '/?notifs=1'
   }).catch(() => {});
   const subs = await storeTryReadJSON('push-subscriptions.json') || [];
   let changed = false;
