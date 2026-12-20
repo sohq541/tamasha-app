@@ -6294,7 +6294,10 @@ async function loadFilms() {
     const shortId = params.get('short');
     const profileId = params.get('profile');
     const chatUserId = params.get('chat');
+    const convoId = params.get('convo');
+    const fromNameParam = params.get('fromName');
     const storyId = params.get('story');
+    const openNotifsParam = params.get('notifs');
 
     if (sharedId) {
       const sf = allFilms.find(x => x.id === sharedId);
@@ -6305,14 +6308,22 @@ async function loadFilms() {
     if (shortId) openShortAt(shortId);
     if (profileId) {
       const f = allFilms.find(x => x.ownerId === profileId);
-      goToProfileDirect(profileId, f ? f.ownerUsername : 'user');
+      goToProfileDirect(profileId, fromNameParam || (f ? f.ownerUsername : 'user'));
     }
-    if (chatUserId && currentUser) {
+    if (convoId && currentUser && typeof openConvoById === 'function') {
+      setTimeout(() => openConvoById(convoId), 120);
+    } else if (chatUserId && currentUser) {
       const f = allFilms.find(x => x.ownerId === chatUserId);
-      openChatConvo(chatUserId, f ? f.ownerUsername : null);
+      setTimeout(() => openChatConvo(chatUserId, fromNameParam || (f ? f.ownerUsername : null)), 120);
     }
     if (storyId) {
       openStoryViewer(null, storyId);
+    }
+    if (openNotifsParam && currentUser && typeof openNotifications === 'function') {
+      setTimeout(() => openNotifications(), 120);
+    }
+    if (sharedId || shortId || profileId || chatUserId || convoId || storyId || openNotifsParam) {
+      try { history.replaceState(null, '', '/'); } catch (e) {}
     }
   }
 }
