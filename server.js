@@ -9836,6 +9836,8 @@ app.post('/api/ads/create', upload.fields([{ name: 'media', maxCount: 1 }, { nam
     const rExt = path.extname(receiptFile.originalname || '') || '.jpg';
     const receiptKey = `ads/receipt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}${rExt}`;
     await r2Put(receiptKey, receiptFile.buffer || readFileAsBuffer(receiptFile.path), receiptFile.mimetype || 'image/jpeg');
+    try { if (mediaFile && mediaFile.path && fs.existsSync(mediaFile.path)) fs.unlinkSync(mediaFile.path); } catch (e) {}
+    try { if (receiptFile && receiptFile.path && fs.existsSync(receiptFile.path)) fs.unlinkSync(receiptFile.path); } catch (e) {}
 
     const ads = await readAdsList();
     const newAd = {
@@ -10139,11 +10141,12 @@ app.post('/api/admin/copyright/:id/decide', requireAdmin, async (req, res) => {
             : `©️ Copyright Strike ${owner.copyrightStrikes}/3: Your post "${c.filmTitle}" was removed following a verified copyright claim by ${c.claimantName}. 3 strikes result in account suspension.`;
           notify(owner.id, { type: 'system', fromUserId: 'system', fromUsername: 'Copyright Team', message: msg }).catch(() => {});
           if (owner.email && typeof sendBrevoEmail === 'function') {
-            sendBrevoEmail({
-              to: owner.email,
-              subject: `Copyright Strike (${owner.copyrightStrikes}/3) — YouSeries (TAMASHA)`,
-              html: `<p>Hi @${escEmailHtml(owner.username)},</p><p>${escEmailHtml(msg)}</p><p>If you believe this was a mistake, contact our Grievance Desk via Help Desk.</p>`
-            }).catch(() => {});
+            sendBrevoEmail(
+              owner.email,
+              `Copyright Strike (${owner.copyrightStrikes}/3) — YouSeries (TAMASHA)`,
+              `<p>Hi @${escEmailHtml(owner.username)},</p><p>${escEmailHtml(msg)}</p><p>If you believe this was a mistake, contact our Grievance Desk via Help Desk.</p>`,
+              `Hi @${owner.username}, ${msg}`
+            ).catch(() => {});
           }
         } else {
           notify(owner.id, { type: 'system', fromUserId: 'system', fromUsername: 'Copyright Team', message: `©️ Your post "${c.filmTitle}" was removed due to a copyright claim (no strike issued).` }).catch(() => {});
