@@ -182,6 +182,8 @@ html[data-theme="light"] .kebab-menu{
     <button class="tab" data-t="users" onclick="setTab('users')">Users</button>
     <button class="tab" data-t="helpdesk" id="hdTab" onclick="setTab('helpdesk')">Help Desk</button>
     <button class="tab" data-t="bluetick" onclick="setTab('bluetick')">✔ Blue tick</button>
+    <button class="tab" data-t="ads" id="adsTab" onclick="setTab('ads')">📢 Ads &amp; Boost</button>
+    <button class="tab" data-t="copyright" id="crTab" onclick="setTab('copyright')">©️ Copyright</button>
     <button class="tab" data-t="moderation" id="queueTab" onclick="setTab('moderation')">🛡️ Queue</button>
     <button class="tab" data-t="searches" onclick="setTab('searches')">🔎 Searches</button>
     <button class="tab" data-t="trending" onclick="setTab('trending')">Trending</button>
@@ -416,6 +418,8 @@ function render(){
   else if (tab === 'datahub') renderDataHub();
   else if (tab === 'songs') renderSongs();
   else if (tab === 'bluetick') renderBluetickAdmin();
+  else if (tab === 'ads') renderAdsAdmin();
+  else if (tab === 'copyright') renderCopyrightAdmin();
   else if (tab === 'content') renderContentManager();
   else if (tab === 'stories') renderAdminStories();
   else if (tab === 'commentsgroups') renderCommentsGroupsTab();
@@ -1163,6 +1167,269 @@ async function showUserDetail(id){
       ${d.helpTickets.map(h => `<div class="card"><div class="meta">${esc(h.problem)} · ${esc(h.status)}</div></div>`).join('') || '<div class="empty">No messages.</div>'}`;
   } catch (e) { v.innerHTML = '<div class="empty">❌ ' + esc(e.message) + '</div>'; }
 }
+
+
+let CR_ADMIN = null, crFilter = 'all';
+async function renderCopyrightAdmin(){
+  const v = document.getElementById('view');
+  v.innerHTML = '<div class="loading">Loading Copyright &amp; Strikes…</div>';
+  try {
+    const res = await fetch('/api/admin/copyright', { headers: { 'x-no-prompt': '1' } });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed');
+    CR_ADMIN = data;
+  } catch (e) { v.innerHTML = '<div class="empty">❌ ' + esc(e.message) + '</div>'; return; }
+
+  const an = CR_ADMIN.analytics || { pendingCount: 0, totalStrikes: 0, suspendedByStrikes: 0, duplicateBlocks: 0 };
+  const striked = CR_ADMIN.strikedUsers || [];
+  const allClaims = CR_ADMIN.claims || [];
+
+  v.innerHTML = `
+    <div class="grid" style="margin-bottom:14px;">
+      <div class="stat ${an.pendingCount ? 'warn' : ''}" onclick="crFilter='pending';drawCopyrightRows()" style="cursor:pointer;"><b>${an.pendingCount}</b><span>⏳ Pending Claims</span></div>
+      <div class="stat"><b>${an.totalStrikes}</b><span>⚠️ Active Strikes</span></div>
+      <div class="stat"><b>${an.suspendedByStrikes}</b><span>🚫 3-Strike Suspended</span></div>
+      <div class="stat"><b style="color:var(--ok);">${an.duplicateBlocks}</b><span>🛡️ Auto-Blocked Copies</span></div>
+    </div>
+
+    ${striked.length ? `
+      <h3 class="sec">⚠️ Users With Copyright Strikes (${striked.length})</h3>
+      ${striked.map(u => `
+        <div class="card">
+          <div class="row1">
+            <span class="name">@${esc(u.username)}</span>
+            <span class="pill ${u.copyrightStrikes >= 3 ? 'sus' : 'rep'}">${u.copyrightStrikes}/3 Strikes</span>
+            ${u.suspended ? '<span class="pill sus">SUSPENDED</span>' : ''}
+            <button class="btn btn-ok push" onclick="clearUserStrike('${escJs(u.id)}','${escJs(u.username)}')">🔄 Clear 1 Strike</button>
+          </div>
+          <div class="meta">${esc(u.email)}</div>
+        </div>`).join('')}
+    ` : ''}
+
+    <h3 class="sec">©️ Copyright Takedown Claims (${allClaims.length})</h3>
+    <div class="meta" style="margin-bottom:10px;">Public Takedown Form URL: <a href="/copyright" target="_blank" style="color:var(--marigold);">/copyright</a></div>
+    <div class="row1" style="margin-bottom:12px;gap:6px;flex-wrap:wrap;">
+      ${['all','pending','resolved','dismissed'].map(f => `<button class="btn ${crFilter === f ? 'btn-ok' : ''}" onclick="crFilter='${f}';renderCopyrightAdmin()">${f.toUpperCase()}</button>`).join('')}
+    </div>
+    <div id="crRowsWrap"></div>
+  `;
+  drawCopyrightRows();
+}
+
+function drawCopyrightRows(){
+  const box = document.getElementById('crRowsWrap');
+  if (!box || !CR_ADMIN) return;
+  const rows = (CR_ADMIN.claims || []).filter(c => crFilter === 'all' || c.status === crFilter);
+  if (!rows.length) { box.innerHTML = '<div class="empty">No copyright claims found.</div>'; return; }
+  box.innerHTML = rows.map(c => `
+    <div class="card">
+      <div class="row1">
+        <span class="name">${esc(c.filmTitle)}</span>
+        <span class="pill ${c.status === 'pending' ? 'rep' : (c.status === 'resolved' ? 'g' : 'sus')}">${esc(c.status).toUpperCase()}</span>
+        <span class="pill ${c.ownerStrikes >= 3 ? 'sus' : 'rep'}">Uploader: @${esc(c.ownerUsername)} (${c.ownerStrikes}/3)</span>
+        <span class="meta push" style="margin:0;">${ago(c.createdAt)}</span>
+      </div>
+      <div class="meta" style="margin-top:6px;">Claimant: <b>${esc(c.claimantName)}</b> (${esc(c.claimantEmail)})</div>
+      ${c.originalUrl ? `<div class="meta" style="margin-top:3px;">Original Work Proof: <a href="${esc(c.originalUrl)}" target="_blank" style="color:var(--marigold);">${esc(c.originalUrl)}</a></div>` : ''}
+      ${c.description ? `<div class="meta" style="margin-top:3px;color:var(--cream);">${esc(c.description)}</div>` : ''}
+      <div class="row1" style="margin-top:10px;gap:6px;flex-wrap:wrap;">
+        ${c.postStillExists ? `<a class="btn" href="/?${c.filmType === 'short' ? 'short=' : 'film='}${c.filmId}" target="_blank" style="text-decoration:none;">↗ Inspect Post</a>` : '<span class="meta">Post already removed</span>'}
+        ${c.status === 'pending' ? `
+          <button class="btn btn-danger" onclick="decideCopyrightClaim('${c.id}','remove_and_strike')">⚠️ Remove Post &amp; Issue Strike (+1)</button>
+          <button class="btn" onclick="decideCopyrightClaim('${c.id}','remove_only')">🗑️ Remove Only</button>
+          <button class="btn" onclick="decideCopyrightClaim('${c.id}','dismiss')">✖ Dismiss</button>
+        ` : ''}
+      </div>
+    </div>`).join('');
+}
+
+async function decideCopyrightClaim(id, action){
+  const msg = action === 'remove_and_strike' ? 'Remove this post and issue +1 Copyright Strike to the uploader (3 strikes = auto-suspend)?' : (action === 'remove_only' ? 'Remove this post without issuing a strike?' : 'Dismiss this copyright claim?');
+  if (!confirm(msg)) return;
+  try {
+    const res = await fetch('/api/admin/copyright/' + id + '/decide', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-no-prompt': '1' },
+      body: JSON.stringify({ action })
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Failed');
+    renderCopyrightAdmin();
+  } catch (e) { alert(e.message); }
+}
+
+async function clearUserStrike(userId, username){
+  if (!confirm('Clear 1 copyright strike from @' + username + '?')) return;
+  try {
+    const res = await fetch('/api/admin/copyright/users/' + userId + '/clear-strike', {
+      method: 'POST', headers: { 'x-no-prompt': '1' }
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Failed');
+    renderCopyrightAdmin();
+  } catch (e) { alert(e.message); }
+}
+
+let ADS_ADMIN = null, adsFilter = 'all';
+async function renderAdsAdmin(){
+  const v = document.getElementById('view');
+  v.innerHTML = '<div class="loading">Loading Ads &amp; Boost Studio…</div>';
+  try {
+    const res = await fetch('/api/admin/ads', { headers: { 'x-no-prompt': '1' } });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed');
+    ADS_ADMIN = data;
+  } catch (e) { v.innerHTML = '<div class="empty">❌ ' + esc(e.message) + '</div>'; return; }
+
+  const st = ADS_ADMIN.settings || {};
+  const an = ADS_ADMIN.analytics || { totalRevenue: 0, pendingCount: 0, activeCount: 0, totalImpressions: 0, totalClicks: 0 };
+  const allAds = ADS_ADMIN.ads || [];
+  const inpStyle = 'width:100%;padding:7px 8px;border-radius:8px;border:1px solid var(--gold-line);background:var(--field);color:var(--cream);font-size:13px;box-sizing:border-box;';
+
+  const renderPlanEditor = (prefix, list, unitKey, unitLabel) => list.map((p, i) => `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
+      <div>
+        <label class="meta" style="font-size:11px;">${unitLabel} #${i+1}</label>
+        <input id="${prefix}_u_${i}" type="number" min="1" value="${esc(p[unitKey])}" style="${inpStyle}">
+      </div>
+      <div>
+        <label class="meta" style="font-size:11px;">Price (₹)</label>
+        <input id="${prefix}_p_${i}" type="number" min="1" value="${esc(p.price)}" style="${inpStyle}">
+      </div>
+    </div>`).join('');
+
+  v.innerHTML = `
+    <div class="grid" style="margin-bottom:14px;">
+      <div class="stat"><b style="color:var(--ok);">₹${an.totalRevenue}</b><span>💰 Ads Revenue</span></div>
+      <div class="stat ${an.pendingCount ? 'warn' : ''}" onclick="adsFilter='pending';drawAdsAdminRows()" style="cursor:pointer;"><b>${an.pendingCount}</b><span>⏳ Pending Approval</span></div>
+      <div class="stat" onclick="adsFilter='active';drawAdsAdminRows()" style="cursor:pointer;"><b>${an.activeCount}</b><span>📢 Active Campaigns</span></div>
+      <div class="stat"><b>${an.totalImpressions} / ${an.totalClicks}</b><span>👁 Views / 👆 Clicks</span></div>
+    </div>
+
+    <div class="card">
+      <b>⚙️ Edit Boost &amp; Ad Pricing (Days, Views &amp; Amount ₹)</b>
+      <div class="meta">Changes save live immediately for all users in Settings &amp; Privacy → Ads &amp; Boost.</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:12px;">
+        <div style="padding:10px;border:1px solid var(--gold-line);border-radius:10px;">
+          <b style="font-size:13.5px;">🖼️ Photo Boost (Days)</b>
+          ${renderPlanEditor('pb', st.photoBoostPlans || [], 'days', 'Days')}
+        </div>
+        <div style="padding:10px;border:1px solid var(--gold-line);border-radius:10px;">
+          <b style="font-size:13.5px;">🎬 Video/Reel Boost (Days)</b>
+          ${renderPlanEditor('vb', st.videoBoostPlans || [], 'days', 'Days')}
+        </div>
+        <div style="padding:10px;border:1px solid var(--gold-line);border-radius:10px;">
+          <b style="font-size:13.5px;">📢 Custom Ad — Day Plans</b>
+          ${renderPlanEditor('ad', st.adDayPlans || [], 'days', 'Days')}
+        </div>
+        <div style="padding:10px;border:1px solid var(--gold-line);border-radius:10px;">
+          <b style="font-size:13.5px;">👁 Custom Ad — View Plans</b>
+          ${renderPlanEditor('av', st.adViewPlans || [], 'views', 'Target Views')}
+        </div>
+      </div>
+      <div class="row1" style="margin-top:12px;">
+        <button class="btn btn-ok" onclick="saveAdsPricing()">💾 Save All Pricing</button>
+      </div>
+    </div>
+
+    <h3 class="sec">📢 All Ad &amp; Boost Requests (${allAds.length})</h3>
+    <div class="row1" style="margin-bottom:12px;gap:6px;flex-wrap:wrap;">
+      ${['all','pending','active','paused','completed','rejected'].map(f => `<button class="btn ${adsFilter === f ? 'btn-ok' : ''}" onclick="adsFilter='${f}';renderAdsAdmin()">${f.toUpperCase()}</button>`).join('')}
+    </div>
+    <div id="adsAdminRows"></div>
+  `;
+  drawAdsAdminRows();
+}
+
+function drawAdsAdminRows(){
+  const box = document.getElementById('adsAdminRows');
+  if (!box || !ADS_ADMIN) return;
+  const rows = (ADS_ADMIN.ads || []).filter(a => adsFilter === 'all' || a.status === adsFilter);
+  if (!rows.length) { box.innerHTML = '<div class="empty">No matching ad or boost requests.</div>'; return; }
+  box.innerHTML = rows.map(a => {
+    const kindLbl = a.kind === 'boost_photo' ? '🖼️ Photo Boost' : (a.kind === 'boost_video' ? '🎬 Video Boost' : '📢 Custom Ad');
+    const stCls = a.status === 'active' ? 'g' : (a.status === 'pending' ? 'rep' : 'sus');
+    const ctr = a.impressions ? ((a.clicks / a.impressions) * 100).toFixed(1) : '0.0';
+    return `
+      <div class="card" id="adrow-${a.id}">
+        <div class="row1">
+          <span class="name">@${esc(a.username)}</span>
+          <span class="pill g">${kindLbl}</span>
+          <span class="pill ${stCls}">${esc(a.status).toUpperCase()}</span>
+          <span class="meta push" style="margin:0;">${ago(a.createdAt)}</span>
+        </div>
+        <div style="display:flex;gap:12px;margin-top:10px;flex-wrap:wrap;align-items:flex-start;">
+          ${a.mediaUrl ? (a.mediaType === 'video'
+            ? `<video src="${esc(a.mediaUrl)}" controls muted playsinline style="width:120px;height:90px;border-radius:8px;background:#000;object-fit:cover;"></video>`
+            : `<img src="${esc(a.mediaUrl)}" style="width:120px;height:90px;border-radius:8px;object-fit:cover;background:#000;" loading="lazy">`) : ''}
+          <div style="flex:1;min-width:180px;">
+            <div style="font-weight:700;font-size:14px;">${esc(a.title)}</div>
+            ${a.description ? `<div class="meta" style="margin-top:3px;">${esc(a.description)}</div>` : ''}
+            ${a.targetUrl ? `<div class="meta" style="margin-top:3px;">🔗 <a href="${esc(a.targetUrl)}" target="_blank" style="color:var(--marigold);">${esc(a.targetUrl)}</a> (${esc(a.ctaText || 'Visit')})</div>` : ''}
+            <div class="meta" style="margin-top:4px;">Plan: <b>${a.targetViews ? (a.targetViews + ' Views') : (a.days + ' Days')}</b> · Amount: <b>₹${esc(a.amount)}</b> · UTR: <b>${esc(a.utr)}</b></div>
+            <div class="nums" style="margin-top:6px;">
+              <span><b>${a.impressions || 0}</b> views</span>
+              <span><b>${a.clicks || 0}</b> clicks</span>
+              <span><b>${ctr}%</b> CTR</span>
+            </div>
+          </div>
+          ${a.receiptUrl ? `<div><span class="meta" style="display:block;font-size:11px;margin-bottom:3px;">UPI Receipt:</span><a href="${esc(a.receiptUrl)}" target="_blank"><img src="${esc(a.receiptUrl)}" style="width:76px;height:96px;border-radius:8px;object-fit:cover;border:1px solid var(--gold-line);" loading="lazy"></a></div>` : ''}
+        </div>
+        <div class="row1" style="margin-top:10px;gap:6px;flex-wrap:wrap;">
+          ${a.status === 'pending' ? `<button class="btn btn-ok" onclick="decideAdAdmin('${a.id}','approve')">✔ Approve &amp; Run Live</button><button class="btn btn-danger" onclick="decideAdAdmin('${a.id}','reject')">✖ Reject</button>` : ''}
+          ${a.status === 'active' ? `<button class="btn" onclick="decideAdAdmin('${a.id}','pause')">⏸ Pause</button>` : ''}
+          ${a.status === 'paused' ? `<button class="btn btn-ok" onclick="decideAdAdmin('${a.id}','resume')">▶ Resume</button>` : ''}
+          <button class="btn btn-danger" onclick="decideAdAdmin('${a.id}','delete')">🗑️ Delete</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+async function saveAdsPricing(){
+  const st = (ADS_ADMIN && ADS_ADMIN.settings) || {};
+  const readList = (prefix, count, key) => {
+    const out = [];
+    for (let i = 0; i < count; i++) {
+      const u = parseInt(document.getElementById(prefix + '_u_' + i)?.value, 10);
+      const p = parseInt(document.getElementById(prefix + '_p_' + i)?.value, 10);
+      if (u > 0 && p > 0) out.push({ [key]: u, price: p });
+    }
+    return out;
+  };
+  try {
+    const res = await fetch('/api/admin/ads/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-no-prompt': '1' },
+      body: JSON.stringify({
+        photoBoostPlans: readList('pb', (st.photoBoostPlans || []).length, 'days'),
+        videoBoostPlans: readList('vb', (st.videoBoostPlans || []).length, 'days'),
+        adDayPlans: readList('ad', (st.adDayPlans || []).length, 'days'),
+        adViewPlans: readList('av', (st.adViewPlans || []).length, 'views')
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed');
+    alert('Ads & Boost pricing saved live! ✔');
+    renderAdsAdmin();
+  } catch (e) { alert(e.message); }
+}
+
+async function decideAdAdmin(id, action){
+  let reason = '';
+  if (action === 'reject') reason = prompt('Reject reason (shown to user):', '') || '';
+  if (action === 'delete' && !confirm('Delete this ad campaign permanently?')) return;
+  try {
+    const res = await fetch('/api/admin/ads/' + id + '/decide', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-no-prompt': '1' },
+      body: JSON.stringify({ action, reason })
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Failed');
+    renderAdsAdmin();
+  } catch (e) { alert(e.message); }
+}
+
 let BT = null, btFilter = 'all', btSearch = '';
 async function renderBluetickAdmin(){
   const v = document.getElementById('view');

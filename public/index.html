@@ -2515,6 +2515,28 @@ html[data-theme="light"] .seo-footer p{color:#4b4668 !important;}
 
 html[data-theme="light"] #loginWall input{background:rgba(255,255,255,0.06) !important;color:#fff !important;border-color:rgba(255,255,255,0.12) !important;}
 html[data-theme="light"] #loginWall #wallOtpInput{background:transparent !important;border-color:transparent !important;}
+
+/* ===================== HIDE SCROLLBARS GLOBALLY + PREVENT BACKGROUND SCROLL LEAK ===================== */
+html, body, * {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+*::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
+html, body {
+  overscroll-behavior-y: none;
+}
+html.app-scroll-locked, body.app-scroll-locked {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+[id*="Overlay"], [id*="overlay"], [id*="Modal"], [id*="modal"], .sheet, .sheet-body, .overlay, .modal {
+  overscroll-behavior: contain !important;
+}
 </style>
 <script type="application/ld+json">
 {
@@ -4537,6 +4559,7 @@ const REPORT_REASONS = [
   ['violence', 'Violence or dangerous content'],
   ['hate_speech', 'Hate speech'],
   ['misinformation', 'False information'],
+  ['copyright', '©️ Copyright / Intellectual Property'],
   ['other', 'Something else']
 ];
 let reportTarget = null;
@@ -4549,10 +4572,72 @@ function openReportSheet(type, targetId){
   document.getElementById('reportOverlay').classList.add('open');
 }
 function closeReportSheet(){ document.getElementById('reportOverlay').classList.remove('open'); reportTarget = null; }
+function openCopyrightClaimModal(filmId){
+  const old = document.getElementById('copyrightClaimModal');
+  if (old) old.remove();
+  const wrap = document.createElement('div');
+  wrap.id = 'copyrightClaimModal';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:99992;background:rgba(0,0,0,0.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;';
+  wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+  const inp = 'width:100%;padding:10px;border-radius:10px;border:1px solid var(--gold-line);background:var(--field);color:var(--cream);font-size:13.5px;box-sizing:border-box;margin-bottom:8px;';
+  wrap.innerHTML = `
+    <div style="width:100%;max-width:400px;max-height:86vh;overflow-y:auto;background:var(--panel);border:1px solid var(--gold-line);border-radius:18px;padding:18px;color:var(--cream);box-shadow:0 18px 46px rgba(0,0,0,0.5);">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <div style="font-size:16.5px;font-weight:800;">©️ Report Copyright Violation</div>
+        <button type="button" onclick="document.getElementById('copyrightClaimModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">✕</button>
+      </div>
+      <div style="font-size:12.5px;color:var(--cream-dim);margin-bottom:12px;">Submit a copyright takedown claim for this post. False claims may lead to account restrictions.</div>
+      <input type="text" id="crClaimName" placeholder="Your Full Name / Brand" value="${escapeAttr((currentUser && currentUser.username) || '')}" style="${inp}">
+      <input type="email" id="crClaimEmail" placeholder="Your Contact Email" value="${escapeAttr((currentUser && currentUser.email) || '')}" style="${inp}">
+      <input type="text" id="crOrigUrl" placeholder="Original Work URL (YouTube, Instagram, etc.)" style="${inp}">
+      <textarea id="crDesc" rows="3" placeholder="Explain how this post infringes your copyright..." style="${inp}"></textarea>
+      <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--cream-dim);margin-bottom:12px;cursor:pointer;">
+        <input type="checkbox" id="crConfirm" style="margin-top:2px;">
+        <span>I confirm in good faith that I am the copyright owner or authorized to act on the owner's behalf.</span>
+      </label>
+      <div id="crErr" style="color:#fb7185;font-size:12.5px;margin-bottom:8px;display:none;"></div>
+      <button type="button" id="crSubmitBtn" class="profile-btn primary" style="width:100%;" onclick="submitCopyrightClaim('${escapeAttr(filmId)}')">Submit Copyright Claim</button>
+    </div>`;
+  document.body.appendChild(wrap);
+}
+
+async function submitCopyrightClaim(filmId){
+  const errEl = document.getElementById('crErr');
+  const btn = document.getElementById('crSubmitBtn');
+  if (errEl) errEl.style.display = 'none';
+  const payload = {
+    filmId,
+    claimantName: (document.getElementById('crClaimName')?.value || '').trim(),
+    claimantEmail: (document.getElementById('crClaimEmail')?.value || '').trim(),
+    originalUrl: (document.getElementById('crOrigUrl')?.value || '').trim(),
+    description: (document.getElementById('crDesc')?.value || '').trim(),
+    ownershipConfirmed: !!(document.getElementById('crConfirm')?.checked)
+  };
+  if (btn) { btn.disabled = true; btn.textContent = 'Submitting...'; }
+  try {
+    const res = await fetch('/api/copyright/claim', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Could not submit claim');
+    const m = document.getElementById('copyrightClaimModal');
+    if (m) m.remove();
+    if (typeof showToast === 'function') showToast('Copyright claim submitted for review ✔');
+  } catch (e) {
+    if (errEl) { errEl.textContent = e.message; errEl.style.display = 'block'; }
+    if (btn) { btn.disabled = false; btn.textContent = 'Submit Copyright Claim'; }
+  }
+}
+
 async function submitReport(reason){
   if (!reportTarget) return;
   const { type, targetId } = reportTarget;
   closeReportSheet();
+  if (reason === 'copyright' && type === 'post') {
+    openCopyrightClaimModal(targetId);
+    return;
+  }
   try {
     const res = await fetch('/api/reports', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -5664,6 +5749,7 @@ function renderSettingsPrivacyMenu(){
     ${menuRow('👤', 'Follow Requests' + (currentUser && currentUser.followRequestsCount ? ' (' + currentUser.followRequestsCount + ')' : ''), 'openFollowRequestsSheet()')}
     ${menuRow('🔔', 'Notifications', 'openNotifPrefs()')}
     ${menuRow('✔', 'Blue tick', 'openBlueTick()')}
+    ${menuRow('📢', 'Ads & Boost Post', 'openAdsStudioModal()')}
     ${menuRow('🆘', 'Help Desk', 'renderHelpDesk()')}
     <div onclick="openNomineeModal()" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:14px 4px;border-bottom:1px solid var(--gold-line);">
       <div>
@@ -5675,6 +5761,7 @@ function renderSettingsPrivacyMenu(){
     ${menuRow('📥', 'Download My Data', 'openMyDataExportModal()')}
     ${menuRow('📄', 'Privacy Policy', "window.open('/privacy-policy','_blank')")}
     ${menuRow('📋', 'Terms and Conditions', "window.open('/terms-of-service','_blank')")}
+    ${menuRow('©️', 'Copyright Takedown', "window.open('/copyright','_blank')")}
     ${menuRow('🗑️', 'Permanently Delete Account', 'confirmDeleteAccount()', true)}
   `;
 }
@@ -6502,7 +6589,8 @@ function renderHome(films) {
     grid.innerHTML = '<div class="empty">No posts yet. <a href="#" onclick="openUploadModal();return false;">Upload your first post</a></div>';
     return;
   }
-  grid.innerHTML = films.map(f => {
+  const _activeFeedAds = (window.ACTIVE_ADS || []).filter(a => a && a.mediaUrl);
+  grid.innerHTML = films.map((f, _fIdx) => {
     const isLiked = isFilmLikedByMe(f);
     const isPhoto = f.type === 'photo';
     const isShort = f.type === 'short';
@@ -6550,6 +6638,7 @@ function renderHome(films) {
           ${f.customLink ? `<div style="margin-top:8px;"><a href="${escapeAttr(f.customLink)}" target="_blank" rel="noopener noreferrer" class="post-cta-btn" onclick="event.stopPropagation()">🔗 ${escapeHtml(f.customLinkTitle || 'Visit Link')} ↗</a></div>` : ''}
         </div>
       </div>
+      ${(_activeFeedAds.length && (_fIdx + 1) % 4 === 0) ? renderSponsoredFeedCardHtml(_activeFeedAds[Math.floor(_fIdx / 4) % _activeFeedAds.length]) : ''}
     `;
   }).join('');
   setupHomeVideoObserver();
@@ -6749,7 +6838,8 @@ document.addEventListener('ended', function(e){
 function renderShorts(shorts){
   const container = document.getElementById('shortsContainer');
   if (shorts.length === 0) { container.innerHTML = '<div class="short-empty">No Shorts yet.<br><a href="#" onclick="openUploadModal();return false;" style="color:var(--marigold);">Upload your first Short</a></div>'; return; }
-  container.innerHTML = shorts.map(f => {
+  const _activeShortAds = (window.ACTIVE_ADS || []).filter(a => a && a.mediaUrl);
+  container.innerHTML = shorts.map((f, _sIdx) => {
     const isLiked = isFilmLikedByMe(f);
     const isSaved = !!(currentUser && f.savedBy && f.savedBy.includes(currentUser.id));
     const canFollow = !!(currentUser && f.ownerId && f.ownerId !== currentUser.id && !f.isFollowing);
@@ -6783,6 +6873,7 @@ function renderShorts(shorts){
         <div class="short-scrubber-track"><div class="short-scrubber-fill" id="short-prog-${f.id}"></div></div>
       </div>
     </div>
+    ${(_activeShortAds.length && (_sIdx + 1) % 4 === 0) ? renderSponsoredShortHtml(_activeShortAds[Math.floor(_sIdx / 4) % _activeShortAds.length]) : ''}
   `;
   }).join('');
   setupShortsSwipeToProfile();
@@ -7965,8 +8056,12 @@ function renderUpNext(cur){
   box.innerHTML = hdrHtml + filmsHtml + reelsHtml;
 }
 
-async function playFilm(id){
+async function playFilm(id, _skipPreRoll){
   stopSong();
+  if (!_skipPreRoll && typeof maybeRunFullVideoPreRoll === 'function') {
+    const startedAd = maybeRunFullVideoPreRoll(id);
+    if (startedAd) return;
+  }
   document.querySelectorAll('video').forEach(v => {
     if (v.id !== 'player') {
       try { v.pause(); } catch (e) {}
@@ -14401,6 +14496,7 @@ async function init(){
   } catch (e) {}
   if (!currentUser || currentUser.pendingDeletion) return;
   await Promise.allSettled([
+    loadActiveAds(),
     loadStories(),
     loadFilms()
   ]);
@@ -17738,15 +17834,443 @@ if (!window._igSubTickerStarted) {
       if (typeof closeModal === 'function') closeModal();
     }
   });
-  // Prevent background Home Feed from scrolling while Full Video overlay is open
-  if (ov && typeof MutationObserver !== 'undefined') {
-    const syncBodyScroll = () => {
-      const isOpen = ov.classList.contains('open') && !ov.classList.contains('p2p-mini-mode');
-      document.body.style.overflow = isOpen ? 'hidden' : '';
+  // Prevent background page from scrolling while ANY overlay, bottom sheet, or modal is open
+  if (typeof MutationObserver !== 'undefined') {
+    const hasBlockingOverlayOpen = () => {
+      if (ov && ov.classList.contains('open') && !ov.classList.contains('p2p-mini-mode')) return true;
+      const dynIds = ['loginWall', 'pendingDeletionWall', 'setDobModal', 'myDataModal', 'nomineeModal', 'appUnder18Modal', 'viewInsightsOverlay'];
+      for (const id of dynIds) {
+        if (document.getElementById(id)) return true;
+      }
+      const openEls = document.querySelectorAll('[id*="Overlay"].open, [id*="overlay"].open, [id*="Modal"].open, [id*="modal"].open, .overlay.open, .sheet-overlay.open, .modal-overlay.open');
+      for (const el of openEls) {
+        if (el === ov && ov.classList.contains('p2p-mini-mode')) continue;
+        return true;
+      }
+      return false;
     };
-    new MutationObserver(syncBodyScroll).observe(ov, { attributes: true, attributeFilter: ['class'] });
+    let rafLock = 0;
+    const syncBodyScroll = () => {
+      if (rafLock) return;
+      rafLock = requestAnimationFrame(() => {
+        rafLock = 0;
+        const locked = hasBlockingOverlayOpen();
+        document.documentElement.classList.toggle('app-scroll-locked', locked);
+        document.body.classList.toggle('app-scroll-locked', locked);
+      });
+    };
+    new MutationObserver(syncBodyScroll).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['class']
+    });
+    syncBodyScroll();
   }
 })();
+</script>
+
+<script>
+// ==================== YOUSERS ADS & BOOST ENGINE (FRONTEND) ====================
+window.ACTIVE_ADS = [];
+window._trackedAdImps = new Set();
+window._midRollDoneForFilm = null;
+
+async function loadActiveAds(){
+  try {
+    const res = await fetch('/api/ads/active');
+    const data = await res.json();
+    window.ACTIVE_ADS = Array.isArray(data.ads) ? data.ads : [];
+  } catch (e) { window.ACTIVE_ADS = []; }
+}
+
+function trackAdEvent(adId, ev){
+  if (!adId) return;
+  if (ev === 'impression') {
+    if (window._trackedAdImps.has(adId)) return;
+    window._trackedAdImps.add(adId);
+  }
+  fetch('/api/ads/' + encodeURIComponent(adId) + '/track', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ event: ev })
+  }).catch(() => {});
+}
+
+function handleSponsoredAdClick(adId, url, filmId){
+  trackAdEvent(adId, 'click');
+  if (url) { window.open(url, '_blank', 'noopener,noreferrer'); return; }
+  if (filmId && typeof playFilm === 'function') { playFilm(filmId); }
+}
+
+function renderSponsoredFeedCardHtml(ad){
+  if (!ad) return '';
+  setTimeout(() => trackAdEvent(ad.id, 'impression'), 400);
+  return `
+    <div class="card ${ad.mediaType === 'image' ? 'photo-card' : 'film-card'} sponsored-ad-card" style="border:1px solid rgba(124,92,255,0.28);">
+      <div class="card-header-row">
+        <div class="card-avatar" style="background:linear-gradient(135deg,#7C5CFF,#FF4B8B);color:#fff;">📢</div>
+        <div style="min-width:0;flex:1;">
+          <div class="card-username" style="display:flex;align-items:center;gap:6px;">
+            <span>@${escapeHtml(ad.username || 'Sponsored')}</span>
+            <span style="font-size:10.5px;padding:2px 7px;border-radius:999px;background:rgba(124,92,255,0.22);color:#c4b5fd;font-weight:700;">Sponsored</span>
+          </div>
+          <div style="font-size:11.5px;color:var(--cream-dim);">Promoted · Scroll to skip</div>
+        </div>
+      </div>
+      <div class="card-media-box" onclick="handleSponsoredAdClick('${escapeAttr(ad.id)}','${escapeAttr(ad.targetUrl || '')}','${escapeAttr(ad.filmId || '')}')" style="cursor:pointer;">
+        ${ad.mediaType === 'video'
+          ? `<video src="${escapeAttr(ad.mediaUrl)}" autoplay muted loop playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;display:block;"></video>`
+          : `<img src="${escapeAttr(ad.mediaUrl)}" alt="${escapeAttr(ad.title)}" loading="lazy" style="width:100%;max-height:72vh;object-fit:cover;display:block;">`}
+      </div>
+      <div class="card-caption-area" style="padding-top:10px;">
+        <div style="font-weight:700;font-size:14.5px;color:var(--cream);">${escapeHtml(ad.title)}</div>
+        ${ad.description ? `<div style="font-size:13px;color:var(--cream-dim);margin-top:3px;">${escapeHtml(ad.description)}</div>` : ''}
+        <button type="button" class="post-cta-btn" style="width:100%;justify-content:center;margin-top:10px;padding:10px 14px;font-size:13.5px;border:none;cursor:pointer;" onclick="handleSponsoredAdClick('${escapeAttr(ad.id)}','${escapeAttr(ad.targetUrl || '')}','${escapeAttr(ad.filmId || '')}')">${escapeHtml(ad.ctaText || 'Learn More')} ↗</button>
+      </div>
+    </div>`;
+}
+
+function renderSponsoredShortHtml(ad){
+  if (!ad) return '';
+  setTimeout(() => trackAdEvent(ad.id, 'impression'), 400);
+  return `
+    <div class="short-item sponsored-short-ad" data-ad-id="${escapeAttr(ad.id)}">
+      ${ad.mediaType === 'video'
+        ? `<video data-src="${escapeAttr(ad.mediaUrl)}" src="${escapeAttr(ad.mediaUrl)}" muted loop playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;"></video>`
+        : `<img src="${escapeAttr(ad.mediaUrl)}" alt="${escapeAttr(ad.title)}" style="width:100%;height:100%;object-fit:cover;display:block;">`}
+      <div class="short-info" style="bottom:32px;right:18px;">
+        <div style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:rgba(124,92,255,0.85);color:#fff;font-size:11.5px;font-weight:700;margin-bottom:6px;">📢 Sponsored · @${escapeHtml(ad.username || 'Ad')}</div>
+        <h3 style="margin:0 0 4px;">${escapeHtml(ad.title)}</h3>
+        ${ad.description ? `<p style="margin:0 0 8px;">${escapeHtml(ad.description)}</p>` : ''}
+        <button type="button" class="post-cta-btn" style="width:100%;justify-content:center;padding:10px 14px;font-size:13.5px;border:none;cursor:pointer;" onclick="event.stopPropagation();handleSponsoredAdClick('${escapeAttr(ad.id)}','${escapeAttr(ad.targetUrl || '')}','${escapeAttr(ad.filmId || '')}')">${escapeHtml(ad.ctaText || 'Visit Link')} ↗</button>
+      </div>
+    </div>`;
+}
+
+// ---- YouTube-Style Full Video Pre-Roll (1 skippable) & Mid-Roll (Ad 1 non-skip + Ad 2 skippable) ----
+function getActiveVideoAds(){
+  return (window.ACTIVE_ADS || []).filter(a => a && a.mediaType === 'video' && a.mediaUrl);
+}
+
+function runVideoAdSequence(queue, onDone){
+  if (!queue || !queue.length) { if (onDone) onDone(); return; }
+  const old = document.getElementById('ytVideoAdOverlay');
+  if (old) old.remove();
+  const wrap = document.createElement('div');
+  wrap.id = 'ytVideoAdOverlay';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:99995;background:#000;display:flex;flex-direction:column;justify-content:center;align-items:center;color:#fff;';
+  document.body.appendChild(wrap);
+
+  let idx = 0;
+  let timer = null;
+  function playNext(){
+    if (timer) { clearInterval(timer); timer = null; }
+    if (idx >= queue.length) {
+      wrap.remove();
+      if (onDone) onDone();
+      return;
+    }
+    const item = queue[idx];
+    const ad = item.ad;
+    const skippable = !!item.skippable;
+    const stepNum = idx + 1;
+    const total = queue.length;
+    idx++;
+    trackAdEvent(ad.id, 'impression');
+
+    wrap.innerHTML = `
+      <div style="position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;">
+        <video id="ytAdVidEl" src="${escapeAttr(ad.mediaUrl)}" autoplay playsinline style="width:100%;height:100%;object-fit:contain;background:#000;"></video>
+        <div style="position:absolute;top:16px;left:14px;display:flex;align-items:center;gap:8px;background:rgba(0,0,0,0.68);padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;">
+          <span style="color:#ffd166;">Ad ${stepNum} of ${total}</span>
+          <span>· ${escapeHtml(ad.title || 'Sponsored')}</span>
+        </div>
+        <button type="button" id="ytAdMuteBtn" style="position:absolute;top:16px;right:14px;background:rgba(0,0,0,0.68);border:1px solid rgba(255,255,255,0.25);color:#fff;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;">🔊</button>
+        <div style="position:absolute;bottom:28px;left:14px;right:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+          <button type="button" onclick="handleSponsoredAdClick('${escapeAttr(ad.id)}','${escapeAttr(ad.targetUrl || '')}','${escapeAttr(ad.filmId || '')}')" style="background:linear-gradient(135deg,#7C5CFF,#5B3FE0);border:none;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">${escapeHtml(ad.ctaText || 'Learn More')} ↗</button>
+          <button type="button" id="ytAdSkipBtn" disabled style="background:rgba(0,0,0,0.78);border:1px solid rgba(255,255,255,0.3);color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:700;cursor:not-allowed;">${skippable ? 'Skip in 5s' : 'Ad playing...'}</button>
+        </div>
+      </div>`;
+
+    const vid = document.getElementById('ytAdVidEl');
+    const skipBtn = document.getElementById('ytAdSkipBtn');
+    const muteBtn = document.getElementById('ytAdMuteBtn');
+    if (muteBtn && vid) {
+      muteBtn.onclick = () => { vid.muted = !vid.muted; muteBtn.textContent = vid.muted ? '🔇' : '🔊'; };
+    }
+    if (vid) {
+      vid.play().catch(() => { vid.muted = true; if (muteBtn) muteBtn.textContent = '🔇'; vid.play().catch(() => {}); });
+      vid.onended = () => playNext();
+      vid.onerror = () => playNext();
+    }
+    if (skippable && skipBtn) {
+      let left = 5;
+      timer = setInterval(() => {
+        left--;
+        if (left <= 0) {
+          clearInterval(timer); timer = null;
+          skipBtn.disabled = false;
+          skipBtn.style.cursor = 'pointer';
+          skipBtn.style.background = '#fff';
+          skipBtn.style.color = '#000';
+          skipBtn.textContent = 'Skip Ad ⏭';
+          skipBtn.onclick = () => { try { vid.pause(); } catch (e) {} playNext(); };
+        } else {
+          skipBtn.textContent = 'Skip in ' + left + 's';
+        }
+      }, 1000);
+    } else if (skipBtn) {
+      // Non-skippable ad: cap max wait at 15s so user is never stuck
+      let left = 15;
+      timer = setInterval(() => {
+        if (vid && vid.duration && isFinite(vid.duration)) {
+          const rem = Math.max(0, Math.ceil(vid.duration - vid.currentTime));
+          skipBtn.textContent = 'Ad ends in ' + rem + 's';
+        }
+        left--;
+        if (left <= 0) { clearInterval(timer); timer = null; playNext(); }
+      }, 1000);
+    }
+  }
+  playNext();
+}
+
+function maybeRunFullVideoPreRoll(filmId){
+  const vAds = getActiveVideoAds();
+  if (!vAds.length) return false;
+  const f = (allFilms || []).find(x => x.id === filmId);
+  if (f && f.type !== 'film') return false;
+  window._midRollDoneForFilm = null;
+  const ad1 = vAds[Math.floor(Math.random() * vAds.length)];
+  runVideoAdSequence([{ ad: ad1, skippable: true }], () => {
+    playFilm(filmId, true);
+  });
+  return true;
+}
+
+// Attach Mid-Roll listener (2 ads: #1 Non-Skippable + #2 Skippable after 5s) on main #player
+(function bindMidRollAdPlayer(){
+  const p = document.getElementById('player');
+  if (!p || p._midRollBound) return;
+  p._midRollBound = true;
+  p.addEventListener('timeupdate', () => {
+    if (!currentFilm || currentFilm.type !== 'film') return;
+    if (window._midRollDoneForFilm === currentFilm.id) return;
+    if (!p.duration || !isFinite(p.duration) || p.duration < 25) return;
+    if (p.currentTime >= p.duration * 0.4) {
+      const vAds = getActiveVideoAds();
+      if (!vAds.length) return;
+      window._midRollDoneForFilm = currentFilm.id;
+      const resumeAt = p.currentTime;
+      try { p.pause(); } catch (e) {}
+      const ad1 = vAds[0];
+      const ad2 = vAds.length > 1 ? vAds[1] : vAds[0];
+      runVideoAdSequence([
+        { ad: ad1, skippable: false },
+        { ad: ad2, skippable: true }
+      ], () => {
+        try { p.currentTime = resumeAt; p.play().catch(() => {}); } catch (e) {}
+      });
+    }
+  });
+})();
+
+// ---- User Ads & Boost Studio Modal (Settings & Privacy -> Ads & Boost Post) ----
+let _adsStudioData = null;
+let _adsStudioTab = 'boost';
+
+async function openAdsStudioModal(){
+  if (!currentUser) { window.location.href = '/login'; return; }
+  const old = document.getElementById('adsStudioModal');
+  if (old) old.remove();
+  const wrap = document.createElement('div');
+  wrap.id = 'adsStudioModal';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,0.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:14px;';
+  wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+  wrap.innerHTML = `
+    <div style="width:100%;max-width:440px;max-height:88vh;overflow-y:auto;background:var(--panel);border:1px solid var(--gold-line);border-radius:20px;padding:18px;color:var(--cream);box-shadow:0 20px 50px rgba(0,0,0,0.55);">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <div style="font-size:17px;font-weight:800;">📢 Ads &amp; Boost Studio</div>
+        <button type="button" onclick="document.getElementById('adsStudioModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">✕</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:14px;">
+        <button type="button" id="asTabBoost" class="profile-btn primary" style="font-size:12.5px;padding:8px 6px;" onclick="switchAdsStudioTab('boost')">🚀 Boost Post</button>
+        <button type="button" id="asTabAd" class="profile-btn" style="font-size:12.5px;padding:8px 6px;" onclick="switchAdsStudioTab('ad')">📢 Create Ad</button>
+        <button type="button" id="asTabMine" class="profile-btn" style="font-size:12.5px;padding:8px 6px;" onclick="switchAdsStudioTab('mine')">📊 My Ads</button>
+      </div>
+      <div id="adsStudioBody" style="font-size:13px;color:var(--cream-dim);">Loading...</div>
+    </div>`;
+  document.body.appendChild(wrap);
+  try {
+    const [sRes, mRes, uRes] = await Promise.all([
+      fetch('/api/ads/settings'),
+      fetch('/api/ads/mine'),
+      fetch('/api/me/uploads')
+    ]);
+    _adsStudioData = {
+      cfg: await sRes.json(),
+      mine: (await mRes.json()).ads || [],
+      uploads: await uRes.json().catch(() => [])
+    };
+    switchAdsStudioTab(_adsStudioTab);
+  } catch (e) {
+    const b = document.getElementById('adsStudioBody');
+    if (b) b.innerHTML = '<div style="color:#fb7185;">Could not load Ads Studio.</div>';
+  }
+}
+
+function switchAdsStudioTab(t){
+  _adsStudioTab = t;
+  ['boost','ad','mine'].forEach(k => {
+    const btn = document.getElementById(k === 'boost' ? 'asTabBoost' : (k === 'ad' ? 'asTabAd' : 'asTabMine'));
+    if (btn) btn.className = 'profile-btn' + (k === t ? ' primary' : '');
+  });
+  const body = document.getElementById('adsStudioBody');
+  if (!body || !_adsStudioData) return;
+  const st = (_adsStudioData.cfg && _adsStudioData.cfg.settings) || {};
+  const upi = (_adsStudioData.cfg && _adsStudioData.cfg.upi) || '';
+  const qrUrl = (_adsStudioData.cfg && _adsStudioData.cfg.qrUrl) || '';
+  const inp = 'width:100%;padding:10px;border-radius:10px;border:1px solid var(--gold-line);background:var(--field);color:var(--cream);font-size:13.5px;box-sizing:border-box;margin-bottom:8px;';
+
+  const upiBox = `
+    <div style="padding:10px;border-radius:12px;border:1px solid var(--gold-line);background:rgba(124,92,255,0.08);margin:10px 0;text-align:center;">
+      <div style="font-size:12.5px;font-weight:700;color:var(--cream);">Pay via UPI &amp; Upload Receipt</div>
+      ${upi ? `<div style="font-size:13px;color:#c4b5fd;margin-top:3px;">UPI ID: <b>${escapeHtml(upi)}</b></div>` : ''}
+      ${qrUrl ? `<img src="${escapeAttr(qrUrl)}" style="max-width:160px;border-radius:10px;margin-top:8px;border:1px solid var(--gold-line);">` : ''}
+    </div>
+    <input type="text" id="asUtr" placeholder="Enter 12-digit UPI UTR / Transaction ID" style="${inp}">
+    <label style="display:block;font-size:12px;margin-bottom:4px;color:var(--cream-dim);">Payment Receipt Screenshot (Required)</label>
+    <input type="file" id="asReceipt" accept="image/*" style="${inp}">`;
+
+  if (t === 'boost') {
+    const uploads = Array.isArray(_adsStudioData.uploads) ? _adsStudioData.uploads : [];
+    if (!uploads.length) {
+      body.innerHTML = '<div style="text-align:center;padding:20px 0;">You have not uploaded any photo or video yet. Upload a post first to boost it!</div>';
+      return;
+    }
+    body.innerHTML = `
+      <label style="display:block;font-size:12px;margin-bottom:4px;color:var(--cream);">1. Select Your Post to Boost</label>
+      <select id="asBoostPost" onchange="updateBoostPlanSelect()" style="${inp}">
+        ${uploads.map(f => `<option value="${escapeAttr(f.id)}" data-type="${f.type === 'photo' ? 'photo' : 'video'}">${f.type === 'photo' ? '🖼️' : '🎬'} ${escapeHtml((f.title || 'Untitled').slice(0, 48))}</option>`).join('')}
+      </select>
+      <label style="display:block;font-size:12px;margin-bottom:4px;color:var(--cream);">2. Choose Boost Plan</label>
+      <select id="asBoostPlan" style="${inp}"></select>
+      ${upiBox}
+      <div id="asErr" style="color:#fb7185;font-size:12.5px;margin-bottom:8px;display:none;"></div>
+      <button type="button" id="asSubmitBtn" class="profile-btn primary" style="width:100%;" onclick="submitAdsStudioForm('boost')">🚀 Submit Boost Request</button>`;
+    updateBoostPlanSelect();
+  } else if (t === 'ad') {
+    body.innerHTML = `
+      <label style="display:block;font-size:12px;margin-bottom:4px;color:var(--cream);">1. Upload Ad Poster (Photo) or Video</label>
+      <input type="file" id="asAdMedia" accept="image/*,video/*" style="${inp}">
+      <input type="text" id="asAdTitle" placeholder="Ad Title (e.g. Summer Sale 50% OFF)" style="${inp}">
+      <textarea id="asAdDesc" rows="2" placeholder="Ad Description..." style="${inp}"></textarea>
+      <input type="text" id="asAdLink" placeholder="Target Link (https://...)" style="${inp}">
+      <input type="text" id="asAdCta" placeholder="Button Text (e.g. Shop Now / Visit Link)" value="Visit Link" style="${inp}">
+      <label style="display:block;font-size:12px;margin-bottom:4px;color:var(--cream);">2. Pricing Mode</label>
+      <select id="asAdMode" onchange="updateCustomAdPlans()" style="${inp}">
+        <option value="days">Day-wise Plans</option>
+        <option value="views">View-wise Plans</option>
+      </select>
+      <select id="asAdPlan" style="${inp}"></select>
+      ${upiBox}
+      <div id="asErr" style="color:#fb7185;font-size:12.5px;margin-bottom:8px;display:none;"></div>
+      <button type="button" id="asSubmitBtn" class="profile-btn primary" style="width:100%;" onclick="submitAdsStudioForm('ad')">📢 Submit Ad for Approval</button>`;
+    updateCustomAdPlans();
+  } else {
+    const mine = _adsStudioData.mine || [];
+    if (!mine.length) {
+      body.innerHTML = '<div style="text-align:center;padding:20px 0;">No ad or boost campaigns submitted yet.</div>';
+      return;
+    }
+    body.innerHTML = mine.map(a => `
+      <div style="padding:12px;border-radius:12px;border:1px solid var(--gold-line);background:var(--field);margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <b style="color:var(--cream);font-size:13.5px;">${escapeHtml(a.title)}</b>
+          <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:${a.status==='active'?'rgba(46,204,113,0.2)':(a.status==='pending'?'rgba(255,191,105,0.2)':'rgba(251,113,133,0.2)')};color:${a.status==='active'?'#34d399':(a.status==='pending'?'#fbbf24':'#fb7185')};">${escapeHtml(a.status).toUpperCase()}</span>
+        </div>
+        <div style="font-size:12px;margin-top:4px;">Plan: <b>${a.targetViews ? (a.targetViews + ' Views') : (a.days + ' Days')}</b> · ₹${escapeHtml(a.amount)} · UTR: ${escapeHtml(a.utr)}</div>
+        <div style="font-size:12px;margin-top:4px;color:var(--cream);">👁 <b>${a.impressions || 0}</b> views · 👆 <b>${a.clicks || 0}</b> clicks</div>
+        ${a.reason ? `<div style="font-size:12px;color:#fb7185;margin-top:4px;">Reason: ${escapeHtml(a.reason)}</div>` : ''}
+      </div>`).join('');
+  }
+}
+
+function updateBoostPlanSelect(){
+  const postSel = document.getElementById('asBoostPost');
+  const planSel = document.getElementById('asBoostPlan');
+  if (!postSel || !planSel || !_adsStudioData) return;
+  const opt = postSel.options[postSel.selectedIndex];
+  const isPhoto = opt && opt.dataset.type === 'photo';
+  const st = (_adsStudioData.cfg && _adsStudioData.cfg.settings) || {};
+  const plans = isPhoto ? (st.photoBoostPlans || []) : (st.videoBoostPlans || []);
+  planSel.innerHTML = plans.map(p => `<option value="${p.days}">${p.days} Day${p.days>1?'s':''} — ₹${p.price}</option>`).join('');
+}
+
+function updateCustomAdPlans(){
+  const mode = document.getElementById('asAdMode')?.value || 'days';
+  const planSel = document.getElementById('asAdPlan');
+  if (!planSel || !_adsStudioData) return;
+  const st = (_adsStudioData.cfg && _adsStudioData.cfg.settings) || {};
+  if (mode === 'views') {
+    planSel.innerHTML = (st.adViewPlans || []).map(p => `<option value="${p.views}">${Number(p.views).toLocaleString()} Views — ₹${p.price}</option>`).join('');
+  } else {
+    planSel.innerHTML = (st.adDayPlans || []).map(p => `<option value="${p.days}">${p.days} Days — ₹${p.price}</option>`).join('');
+  }
+}
+
+async function submitAdsStudioForm(mode){
+  const errEl = document.getElementById('asErr');
+  const btn = document.getElementById('asSubmitBtn');
+  if (errEl) errEl.style.display = 'none';
+  const utr = (document.getElementById('asUtr')?.value || '').trim();
+  const receipt = document.getElementById('asReceipt')?.files?.[0];
+  if (!utr || !receipt) {
+    if (errEl) { errEl.textContent = 'Please enter UPI UTR and upload payment screenshot.'; errEl.style.display = 'block'; }
+    return;
+  }
+  const fd = new FormData();
+  fd.append('utr', utr);
+  fd.append('receipt', receipt);
+  if (mode === 'boost') {
+    const postSel = document.getElementById('asBoostPost');
+    const opt = postSel.options[postSel.selectedIndex];
+    const isPhoto = opt && opt.dataset.type === 'photo';
+    fd.append('kind', isPhoto ? 'boost_photo' : 'boost_video');
+    fd.append('filmId', postSel.value);
+    fd.append('planType', 'days');
+    fd.append('days', document.getElementById('asBoostPlan').value);
+  } else {
+    const media = document.getElementById('asAdMedia')?.files?.[0];
+    if (!media) {
+      if (errEl) { errEl.textContent = 'Please select an ad poster or video.'; errEl.style.display = 'block'; }
+      return;
+    }
+    const pMode = document.getElementById('asAdMode').value;
+    fd.append('kind', 'custom_ad');
+    fd.append('media', media);
+    fd.append('title', (document.getElementById('asAdTitle').value || '').trim());
+    fd.append('description', (document.getElementById('asAdDesc').value || '').trim());
+    fd.append('targetUrl', (document.getElementById('asAdLink').value || '').trim());
+    fd.append('ctaText', (document.getElementById('asAdCta').value || 'Visit Link').trim());
+    fd.append('planType', pMode);
+    if (pMode === 'views') fd.append('targetViews', document.getElementById('asAdPlan').value);
+    else fd.append('days', document.getElementById('asAdPlan').value);
+  }
+  if (btn) { btn.disabled = true; btn.textContent = 'Submitting...'; }
+  try {
+    const res = await fetch('/api/ads/create', { method: 'POST', body: fd });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Submission failed');
+    if (typeof showToast === 'function') showToast('Submitted! Waiting for admin approval ✔');
+    _adsStudioData.mine.unshift(d.ad);
+    switchAdsStudioTab('mine');
+  } catch (e) {
+    if (errEl) { errEl.textContent = e.message; errEl.style.display = 'block'; }
+    if (btn) { btn.disabled = false; btn.textContent = mode === 'boost' ? '🚀 Submit Boost Request' : '📢 Submit Ad for Approval'; }
+  }
+}
 </script>
 </body>
 </html>
