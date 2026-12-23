@@ -765,6 +765,7 @@ const CLEAN_HTML_ROUTES = {
   '/forgot-password': 'forgot-password.html',
   '/privacy-policy': 'privacy-policy.html',
   '/terms-of-service': 'terms-of-service.html',
+  '/copyright': 'copyright.html',
   '/dashboard': 'dashboard.html'
 };
 
@@ -3095,13 +3096,20 @@ app.post('/api/films', (req, res, next) => {
     if (type === 'photo') {
       if (!req.files || !req.files.photo) return res.status(400).json({ error: 'A photo file is required' });
       const photoFile = req.files.photo[0];
-      const photoKey = `posters/${id}${path.extname(photoFile.originalname)}`;
-      await storePutBuffer(readFileAsBuffer(photoFile.path), photoKey, photoFile.mimetype);
-
+      const photoBuf = readFileAsBuffer(photoFile.path);
+      const photoHash = crypto.createHash('sha256').update(photoBuf).digest('hex');
       const films = await readFilms();
+      const uploaderId = req.currentUser ? req.currentUser.id : 'admin';
+      if (!isAdminBasicAuth(req) && films.some(f => f.mediaHash && f.mediaHash === photoHash && f.ownerId !== uploaderId)) {
+        await recordDuplicateBlock().catch(() => {});
+        return res.status(409).json({ error: 'Duplicate content detected: This exact photo was already uploaded by another creator on YouSeries. Please upload original content.' });
+      }
+      const photoKey = `posters/${id}${path.extname(photoFile.originalname)}`;
+      await storePutBuffer(photoBuf, photoKey, photoFile.mimetype);
+
       const newFilm = {
         id, title, year: year || '', language: language || '', genre: genre || '',
-        description: description || '', videoFile: null, posterFile: photoKey, type: 'photo',
+        description: description || '', videoFile: null, posterFile: photoKey, type: 'photo', mediaHash: photoHash,
         isSensitive: toBool(isSensitive),
         hashtags: extractHashtags(title + ' ' + (description || '')),
         storageProvider: 'gdrive',
@@ -3121,8 +3129,16 @@ app.post('/api/films', (req, res, next) => {
     if (!req.files || !req.files.video) return res.status(400).json({ error: 'A video file is required' });
 
     const videoFile = req.files.video[0];
+    const videoBuf = fs.readFileSync(videoFile.path);
+    const videoHash = crypto.createHash('sha256').update(videoBuf).digest('hex');
+    const films = await readFilms();
+    const vUploaderId = req.currentUser ? req.currentUser.id : 'admin';
+    if (!isAdminBasicAuth(req) && films.some(f => f.mediaHash && f.mediaHash === videoHash && f.ownerId !== vUploaderId)) {
+      await recordDuplicateBlock().catch(() => {});
+      return res.status(409).json({ error: 'Duplicate content detected: This exact video was already uploaded by another creator on YouSeries. Please upload original content.' });
+    }
     const videoKey = `videos/${id}${path.extname(videoFile.originalname)}`;
-    await storePutBuffer(fs.readFileSync(videoFile.path), videoKey, videoFile.mimetype);
+    await storePutBuffer(videoBuf, videoKey, videoFile.mimetype);
 
     let posterKey = null;
     if (req.files.poster) {
@@ -3131,10 +3147,9 @@ app.post('/api/films', (req, res, next) => {
       await storePutBuffer(readFileAsBuffer(posterFile.path), posterKey, posterFile.mimetype);
     }
 
-    const films = await readFilms();
     const newFilm = {
       id, title, year: year || '', language: language || '', genre: genre || '',
-      description: description || '', videoFile: videoKey, posterFile: posterKey,
+      description: description || '', videoFile: videoKey, posterFile: posterKey, mediaHash: videoHash,
       type: type === 'short' ? 'short' : 'film',
       isSensitive: toBool(isSensitive),
       hashtags: extractHashtags(title + ' ' + (description || '')),
@@ -9624,6 +9639,538 @@ async function alertAdminText(message) {
     }
   } catch (e) { console.error('admin alert failed:', e.message); }
 }
+
+
+// ==================== ADS & BOOST POST ENGINE ====================
+const DEFAULT_ADS_SETTINGS = {
+  photoBoostPlans: [
+    { days: 1, price: 10 },
+    { days: 2, price: 23 },
+    { days: 7, price: 54 }
+  ],
+  videoBoostPlans: [
+    { days: 1, price: 25 },
+    { days: 2, price: 58 },
+    { days: 7, price: 111 }
+  ],
+  adDayPlans: [
+    { days: 2, price: 58 },
+    { days: 4, price: 110 },
+    { days: 6, price: 155 },
+    { days: 8, price: 195 },
+    { days: 10, price: 240 },
+    { days: 30, price: 599 }
+  ],
+  adViewPlans: [
+    { views: 500, price: 58 },
+    { views: 1000, price: 110 },
+    { views: 10000, price: 240 }
+  ]
+};
+
+async function readAdsSettings() {
+  const saved = await storeTryReadJSON('ads-settings.json').catch(() => null);
+  return {
+    photoBoostPlans: (saved && Array.isArray(saved.photoBoostPlans) && saved.photoBoostPlans.length) ? saved.photoBoostPlans : DEFAULT_ADS_SETTINGS.photoBoostPlans,
+    videoBoostPlans: (saved && Array.isArray(saved.videoBoostPlans) && saved.videoBoostPlans.length) ? saved.videoBoostPlans : DEFAULT_ADS_SETTINGS.videoBoostPlans,
+    adDayPlans: (saved && Array.isArray(saved.adDayPlans) && saved.adDayPlans.length) ? saved.adDayPlans : DEFAULT_ADS_SETTINGS.adDayPlans,
+    adViewPlans: (saved && Array.isArray(saved.adViewPlans) && saved.adViewPlans.length) ? saved.adViewPlans : DEFAULT_ADS_SETTINGS.adViewPlans
+  };
+}
+async function writeAdsSettings(st) { await storeWriteJSON('ads-settings.json', st); }
+async function readAdsList() { return (await storeTryReadJSON('ads.json').catch(() => null)) || []; }
+async function writeAdsList(list) { await storeWriteJSON('ads.json', Array.isArray(list) ? list : []); }
+
+app.get('/api/ads/settings', async (req, res) => {
+  try {
+    const [settings, bt] = await Promise.all([readAdsSettings(), readBlueSettings()]);
+    res.json({
+      settings,
+      upi: bt.upi || '',
+      qrUrl: bt.qrUrl || null
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.get('/api/ads/active', async (req, res) => {
+  try {
+    const [ads, films] = await Promise.all([readAdsList(), readFilms().catch(() => [])]);
+    const now = Date.now();
+    let dirty = false;
+    const filmMap = new Map(films.map(f => [f.id, f]));
+    const directUrl = makeDirectUrlCache();
+    const active = [];
+    for (const ad of ads) {
+      if (ad.status !== 'active') continue;
+      if ((ad.expiresAt && now >= Number(ad.expiresAt)) || (ad.targetViews > 0 && (ad.impressions || 0) >= Number(ad.targetViews))) {
+        ad.status = 'completed';
+        ad.completedAt = new Date().toISOString();
+        dirty = true;
+        continue;
+      }
+      let mediaUrl = ad.mediaKey ? await directUrl(ad.mediaKey, ad.storageProvider || 'r2') : null;
+      let mediaType = ad.mediaType || 'image';
+      let title = ad.title || '';
+      let description = ad.description || '';
+      if ((ad.kind === 'boost_photo' || ad.kind === 'boost_video') && ad.filmId) {
+        const f = filmMap.get(ad.filmId);
+        if (f) {
+          title = title || f.title || '';
+          description = description || f.description || '';
+          if (f.type === 'photo') {
+            mediaType = 'image';
+            const slide0 = Array.isArray(f.slides) && f.slides[0] ? f.slides[0] : null;
+            const k = f.posterFile || (slide0 && slide0.key);
+            if (k) mediaUrl = await directUrl(k, f.storageProvider);
+          } else {
+            mediaType = 'video';
+            if (f.videoFile) mediaUrl = await directUrl(f.videoFile, f.storageProvider);
+          }
+        }
+      }
+      if (!mediaUrl) continue;
+      active.push({
+        id: ad.id,
+        kind: ad.kind,
+        username: ad.username || 'Sponsored',
+        title,
+        description,
+        ctaText: ad.ctaText || (ad.filmId ? 'View Post' : 'Learn More'),
+        targetUrl: ad.targetUrl || '',
+        filmId: ad.filmId || null,
+        mediaUrl,
+        mediaType,
+        impressions: ad.impressions || 0,
+        clicks: ad.clicks || 0
+      });
+    }
+    if (dirty) await writeAdsList(ads);
+    res.json({ ads: active });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.get('/api/ads/mine', async (req, res) => {
+  try {
+    const u = getUserFromReq(req);
+    if (!u) return res.status(401).json({ error: 'Login required' });
+    const ads = await readAdsList();
+    const mine = ads.filter(a => a.userId === u.id).slice().reverse();
+    res.json({ ads: mine });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/ads/create', upload.fields([{ name: 'media', maxCount: 1 }, { name: 'receipt', maxCount: 1 }]), async (req, res) => {
+  try {
+    const currentUser = getUserFromReq(req);
+    if (!currentUser) return res.status(401).json({ error: 'Login required' });
+    const body = req.body || {};
+    const kind = String(body.kind || 'custom_ad').trim();
+    if (!['boost_photo', 'boost_video', 'custom_ad'].includes(kind)) {
+      return res.status(400).json({ error: 'Invalid ad type.' });
+    }
+    const utr = String(body.utr || '').replace(/[^0-9A-Za-z]/g, '').trim();
+    if (utr.length < 8 || utr.length > 24) {
+      return res.status(400).json({ error: 'Please enter a valid 12-digit UPI UTR / Transaction ID.' });
+    }
+    const settings = await readAdsSettings();
+    const planType = String(body.planType || 'days').trim();
+    let days = 0, targetViews = 0, amount = 0;
+
+    if (kind === 'boost_photo') {
+      const d = parseInt(body.days, 10);
+      const plan = settings.photoBoostPlans.find(p => Number(p.days) === d);
+      if (!plan) return res.status(400).json({ error: 'Invalid photo boost plan selected.' });
+      days = Number(plan.days);
+      amount = Number(plan.price);
+    } else if (kind === 'boost_video') {
+      const d = parseInt(body.days, 10);
+      const plan = settings.videoBoostPlans.find(p => Number(p.days) === d);
+      if (!plan) return res.status(400).json({ error: 'Invalid video boost plan selected.' });
+      days = Number(plan.days);
+      amount = Number(plan.price);
+    } else {
+      if (planType === 'views') {
+        const v = parseInt(body.targetViews, 10);
+        const plan = settings.adViewPlans.find(p => Number(p.views) === v);
+        if (!plan) return res.status(400).json({ error: 'Invalid ad view plan selected.' });
+        targetViews = Number(plan.views);
+        amount = Number(plan.price);
+      } else {
+        const d = parseInt(body.days, 10);
+        const plan = settings.adDayPlans.find(p => Number(p.days) === d);
+        if (!plan) return res.status(400).json({ error: 'Invalid ad day plan selected.' });
+        days = Number(plan.days);
+        amount = Number(plan.price);
+      }
+    }
+
+    const mediaFile = req.files && req.files.media && req.files.media[0];
+    const receiptFile = req.files && req.files.receipt && req.files.receipt[0];
+    if (!receiptFile) return res.status(400).json({ error: 'Please upload your UPI payment receipt screenshot.' });
+
+    let filmId = null, mediaKey = null, mediaType = 'image';
+    let title = String(body.title || '').trim().slice(0, 120);
+    let description = String(body.description || '').trim().slice(0, 400);
+    let targetUrl = String(body.targetUrl || '').trim().slice(0, 300);
+    if (targetUrl && !/^https?:\/\//i.test(targetUrl)) targetUrl = 'https://' + targetUrl;
+    const ctaText = String(body.ctaText || 'Visit Link').trim().slice(0, 30);
+
+    if (kind === 'boost_photo' || kind === 'boost_video') {
+      filmId = String(body.filmId || '').trim();
+      const films = await readFilms();
+      const targetFilm = films.find(f => f.id === filmId && f.ownerId === currentUser.id);
+      if (!targetFilm) return res.status(404).json({ error: 'Selected post not found in your uploads.' });
+      title = title || targetFilm.title || 'Boosted Post';
+      description = description || targetFilm.description || '';
+      mediaType = targetFilm.type === 'photo' ? 'image' : 'video';
+    } else {
+      if (!mediaFile) return res.status(400).json({ error: 'Please upload an ad poster (image) or video.' });
+      const isVid = /^video\//i.test(mediaFile.mimetype || '');
+      mediaType = isVid ? 'video' : 'image';
+      const ext = path.extname(mediaFile.originalname || '') || (isVid ? '.mp4' : '.jpg');
+      mediaKey = `ads/media-${Date.now()}-${Math.random().toString(36).slice(2, 7)}${ext}`;
+      await r2Put(mediaKey, mediaFile.buffer || readFileAsBuffer(mediaFile.path), mediaFile.mimetype || (isVid ? 'video/mp4' : 'image/jpeg'));
+      if (!title) title = 'Sponsored Ad';
+    }
+
+    const rExt = path.extname(receiptFile.originalname || '') || '.jpg';
+    const receiptKey = `ads/receipt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}${rExt}`;
+    await r2Put(receiptKey, receiptFile.buffer || readFileAsBuffer(receiptFile.path), receiptFile.mimetype || 'image/jpeg');
+
+    const ads = await readAdsList();
+    const newAd = {
+      id: 'ad_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      userId: currentUser.id,
+      username: currentUser.username,
+      kind,
+      filmId,
+      mediaKey,
+      mediaType,
+      storageProvider: 'r2',
+      title,
+      description,
+      ctaText,
+      targetUrl,
+      planType,
+      days,
+      targetViews,
+      amount,
+      utr,
+      receiptKey,
+      status: 'pending',
+      impressions: 0,
+      clicks: 0,
+      createdAt: new Date().toISOString()
+    };
+    ads.push(newAd);
+    await writeAdsList(ads);
+    res.json({ success: true, ad: newAd });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/ads/:id/track', async (req, res) => {
+  try {
+    const ev = String((req.body && req.body.event) || 'impression');
+    const ads = await readAdsList();
+    const ad = ads.find(a => a.id === req.params.id);
+    if (!ad) return res.json({ ok: false });
+    if (ev === 'click') ad.clicks = (ad.clicks || 0) + 1;
+    else {
+      ad.impressions = (ad.impressions || 0) + 1;
+      if (ad.targetViews > 0 && ad.impressions >= Number(ad.targetViews)) {
+        ad.status = 'completed';
+        ad.completedAt = new Date().toISOString();
+      }
+    }
+    await writeAdsList(ads);
+    res.json({ ok: true });
+  } catch (err) { res.json({ ok: false }); }
+});
+
+app.get('/api/admin/ads', requireAdmin, async (req, res) => {
+  try {
+    const [ads, settings, films] = await Promise.all([readAdsList(), readAdsSettings(), readFilms().catch(() => [])]);
+    const now = Date.now();
+    let dirty = false;
+    const filmMap = new Map(films.map(f => [f.id, f]));
+    const directUrl = makeDirectUrlCache();
+    const enriched = [];
+    for (const ad of ads) {
+      if (ad.status === 'active' && ((ad.expiresAt && now >= Number(ad.expiresAt)) || (ad.targetViews > 0 && (ad.impressions || 0) >= Number(ad.targetViews)))) {
+        ad.status = 'completed';
+        ad.completedAt = new Date().toISOString();
+        dirty = true;
+      }
+      let mediaUrl = ad.mediaKey ? await directUrl(ad.mediaKey, ad.storageProvider || 'r2') : null;
+      if (!mediaUrl && ad.filmId) {
+        const f = filmMap.get(ad.filmId);
+        if (f) {
+          const slide0 = Array.isArray(f.slides) && f.slides[0] ? f.slides[0] : null;
+          const k = f.posterFile || (slide0 && slide0.key) || f.videoFile;
+          if (k) mediaUrl = await directUrl(k, f.storageProvider);
+        }
+      }
+      const receiptUrl = ad.receiptKey ? r2PublicUrl(ad.receiptKey) : null;
+      enriched.push({ ...ad, mediaUrl, receiptUrl });
+    }
+    if (dirty) await writeAdsList(ads);
+    const totalRevenue = ads.filter(a => ['active', 'completed', 'paused'].includes(a.status)).reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
+    const pendingCount = ads.filter(a => a.status === 'pending').length;
+    const activeCount = ads.filter(a => a.status === 'active').length;
+    const totalImpressions = ads.reduce((sum, a) => sum + (Number(a.impressions) || 0), 0);
+    const totalClicks = ads.reduce((sum, a) => sum + (Number(a.clicks) || 0), 0);
+    res.json({
+      ads: enriched.slice().reverse(),
+      settings,
+      analytics: { totalRevenue, pendingCount, activeCount, totalImpressions, totalClicks }
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/admin/ads/settings', requireAdmin, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const cleanDayArr = (arr, fallback) => {
+      if (!Array.isArray(arr) || !arr.length) return fallback;
+      return arr.map(x => ({ days: Math.max(1, parseInt(x.days, 10) || 1), price: Math.max(1, parseInt(x.price, 10) || 1) }));
+    };
+    const cleanViewArr = (arr, fallback) => {
+      if (!Array.isArray(arr) || !arr.length) return fallback;
+      return arr.map(x => ({ views: Math.max(50, parseInt(x.views, 10) || 500), price: Math.max(1, parseInt(x.price, 10) || 1) }));
+    };
+    const cur = await readAdsSettings();
+    const updated = {
+      photoBoostPlans: cleanDayArr(b.photoBoostPlans, cur.photoBoostPlans),
+      videoBoostPlans: cleanDayArr(b.videoBoostPlans, cur.videoBoostPlans),
+      adDayPlans: cleanDayArr(b.adDayPlans, cur.adDayPlans),
+      adViewPlans: cleanViewArr(b.adViewPlans, cur.adViewPlans)
+    };
+    await writeAdsSettings(updated);
+    res.json({ success: true, settings: updated });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/admin/ads/:id/decide', requireAdmin, async (req, res) => {
+  try {
+    const action = String((req.body && req.body.action) || '').trim();
+    const reason = String((req.body && req.body.reason) || '').trim().slice(0, 200);
+    const ads = await readAdsList();
+    const idx = ads.findIndex(a => a.id === req.params.id);
+    if (idx === -1) return res.status(404).json({ error: 'Ad campaign not found' });
+    const ad = ads[idx];
+
+    if (action === 'delete') {
+      ads.splice(idx, 1);
+      await writeAdsList(ads);
+      return res.json({ success: true });
+    }
+    if (action === 'approve') {
+      ad.status = 'active';
+      ad.approvedAt = new Date().toISOString();
+      if (ad.days > 0) ad.expiresAt = Date.now() + Number(ad.days) * 86400000;
+      if (ad.filmId) {
+        const films = await readFilms();
+        const f = films.find(x => x.id === ad.filmId);
+        if (f) { f.adminBoosted = true; await writeFilms(films); feedVer++; }
+      }
+      notify(ad.userId, { type: 'system', fromUserId: 'system', fromUsername: 'Ads Studio', message: `📢 Your ${ad.kind === 'custom_ad' ? 'Ad' : 'Post Boost'} ("${ad.title}") is approved and now live!` }).catch(() => {});
+    } else if (action === 'reject') {
+      ad.status = 'rejected';
+      ad.reason = reason || null;
+      notify(ad.userId, { type: 'system', fromUserId: 'system', fromUsername: 'Ads Studio', message: `❌ Your Ad/Boost request was rejected${reason ? ': ' + reason : ''}.` }).catch(() => {});
+    } else if (action === 'pause') {
+      ad.status = 'paused';
+    } else if (action === 'resume') {
+      ad.status = 'active';
+    } else {
+      return res.status(400).json({ error: 'Unknown action' });
+    }
+    await writeAdsList(ads);
+    res.json({ success: true, ad });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+
+// ==================== COPYRIGHT CLAIMS, 3-STRIKE SYSTEM & DUPLICATE STATS ====================
+async function readCopyrightClaims() { return (await storeTryReadJSON('copyright-claims.json').catch(() => null)) || []; }
+async function writeCopyrightClaims(list) { await storeWriteJSON('copyright-claims.json', Array.isArray(list) ? list : []); }
+async function readCopyrightStats() { return (await storeTryReadJSON('copyright-stats.json').catch(() => null)) || { duplicateBlocks: 0 }; }
+async function recordDuplicateBlock() {
+  const st = await readCopyrightStats();
+  st.duplicateBlocks = (Number(st.duplicateBlocks) || 0) + 1;
+  await storeWriteJSON('copyright-stats.json', st);
+}
+
+function extractFilmIdFromInput(raw) {
+  const txt = String(raw || '').trim();
+  if (!txt) return '';
+  const m = /[?&](?:film|short)=([a-zA-Z0-9_-]+)/.exec(txt);
+  if (m) return m[1];
+  return txt.replace(/^.*\//, '').split(/[?#]/)[0].trim();
+}
+
+app.post('/api/copyright/claim', async (req, res) => {
+  try {
+    const b = req.body || {};
+    const me = getUserFromReq(req);
+    const filmId = extractFilmIdFromInput(b.filmId || b.postUrlOrId);
+    const claimantName = String(b.claimantName || (me && me.username) || '').trim().slice(0, 100);
+    const claimantEmail = String(b.claimantEmail || '').trim().toLowerCase().slice(0, 140);
+    const originalUrl = String(b.originalUrl || '').trim().slice(0, 350);
+    const description = String(b.description || '').trim().slice(0, 600);
+    if (!filmId) return res.status(400).json({ error: 'Please provide the reported post URL or Post ID.' });
+    if (!claimantName) return res.status(400).json({ error: 'Your full name or organization name is required.' });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(claimantEmail)) return res.status(400).json({ error: 'Please enter a valid contact email address.' });
+    if (!b.ownershipConfirmed) return res.status(400).json({ error: 'You must confirm that you are the copyright owner or authorized representative.' });
+
+    const films = await readFilms();
+    const target = films.find(f => f.id === filmId);
+    if (!target) return res.status(404).json({ error: 'Reported post not found on YouSeries.' });
+
+    const claims = await readCopyrightClaims();
+    const newClaim = {
+      id: 'cr_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      filmId: target.id,
+      filmTitle: target.title || 'Untitled',
+      filmType: target.type || 'film',
+      ownerId: target.ownerId,
+      ownerUsername: target.ownerUsername || 'user',
+      claimantUserId: me ? me.id : null,
+      claimantName,
+      claimantEmail,
+      originalUrl,
+      description,
+      status: 'pending',
+      createdAt: new Date().toISOString()
+    };
+    claims.push(newClaim);
+    await writeCopyrightClaims(claims);
+    res.json({ success: true, claimId: newClaim.id });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.get('/api/admin/copyright', requireAdmin, async (req, res) => {
+  try {
+    const [claims, users, films, stats] = await Promise.all([
+      readCopyrightClaims(),
+      readUsers(),
+      readFilms().catch(() => []),
+      readCopyrightStats()
+    ]);
+    const userMap = new Map(users.map(u => [u.id, u]));
+    const filmMap = new Map(films.map(f => [f.id, f]));
+    const enriched = claims.map(c => {
+      const u = userMap.get(c.ownerId);
+      const f = filmMap.get(c.filmId);
+      return {
+        ...c,
+        postStillExists: !!f,
+        ownerStrikes: (u && Number(u.copyrightStrikes)) || 0,
+        ownerSuspended: !!(u && u.suspended)
+      };
+    });
+    const strikedUsers = users
+      .filter(u => Number(u.copyrightStrikes) > 0)
+      .map(u => ({
+        id: u.id,
+        username: u.username,
+        email: u.email || '',
+        copyrightStrikes: Number(u.copyrightStrikes) || 0,
+        suspended: !!u.suspended
+      }));
+    const pendingCount = claims.filter(c => c.status === 'pending').length;
+    const totalStrikes = users.reduce((sum, u) => sum + (Number(u.copyrightStrikes) || 0), 0);
+    const suspendedByStrikes = users.filter(u => Number(u.copyrightStrikes) >= 3 && u.suspended).length;
+    res.json({
+      claims: enriched.slice().reverse(),
+      strikedUsers,
+      analytics: {
+        pendingCount,
+        totalStrikes,
+        suspendedByStrikes,
+        duplicateBlocks: Number(stats.duplicateBlocks) || 0
+      }
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/admin/copyright/:id/decide', requireAdmin, async (req, res) => {
+  try {
+    const action = String((req.body && req.body.action) || '').trim();
+    const note = String((req.body && req.body.note) || '').trim().slice(0, 200);
+    const claims = await readCopyrightClaims();
+    const c = claims.find(x => x.id === req.params.id);
+    if (!c) return res.status(404).json({ error: 'Copyright claim not found' });
+
+    if (action === 'dismiss') {
+      c.status = 'dismissed';
+      c.decidedAt = new Date().toISOString();
+      c.adminNote = note || null;
+      await writeCopyrightClaims(claims);
+      return res.json({ success: true });
+    }
+
+    if (action === 'remove_and_strike' || action === 'remove_only') {
+      const films = await readFilms();
+      const fIdx = films.findIndex(f => f.id === c.filmId);
+      if (fIdx !== -1) {
+        films.splice(fIdx, 1);
+        await writeFilms(films);
+        feedVer++;
+      }
+      c.status = 'resolved';
+      c.resolution = action;
+      c.decidedAt = new Date().toISOString();
+      c.adminNote = note || null;
+
+      const users = await readUsers();
+      const owner = users.find(u => u.id === c.ownerId);
+      if (owner) {
+        if (action === 'remove_and_strike') {
+          owner.copyrightStrikes = (Number(owner.copyrightStrikes) || 0) + 1;
+          const autoSusp = owner.copyrightStrikes >= 3;
+          if (autoSusp) {
+            owner.suspended = true;
+            suspendedIds.add(owner.id);
+          }
+          await writeUsers(users);
+          const msg = autoSusp
+            ? `©️ Copyright Strike 3/3: "${c.filmTitle}" was removed and your account has been suspended due to repeated copyright violations.`
+            : `©️ Copyright Strike ${owner.copyrightStrikes}/3: Your post "${c.filmTitle}" was removed following a verified copyright claim by ${c.claimantName}. 3 strikes result in account suspension.`;
+          notify(owner.id, { type: 'system', fromUserId: 'system', fromUsername: 'Copyright Team', message: msg }).catch(() => {});
+          if (owner.email && typeof sendBrevoEmail === 'function') {
+            sendBrevoEmail({
+              to: owner.email,
+              subject: `Copyright Strike (${owner.copyrightStrikes}/3) — YouSeries (TAMASHA)`,
+              html: `<p>Hi @${escEmailHtml(owner.username)},</p><p>${escEmailHtml(msg)}</p><p>If you believe this was a mistake, contact our Grievance Desk via Help Desk.</p>`
+            }).catch(() => {});
+          }
+        } else {
+          notify(owner.id, { type: 'system', fromUserId: 'system', fromUsername: 'Copyright Team', message: `©️ Your post "${c.filmTitle}" was removed due to a copyright claim (no strike issued).` }).catch(() => {});
+        }
+      }
+      await writeCopyrightClaims(claims);
+      return res.json({ success: true });
+    }
+    res.status(400).json({ error: 'Unknown action' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/admin/copyright/users/:userId/clear-strike', requireAdmin, async (req, res) => {
+  try {
+    const users = await readUsers();
+    const u = users.find(x => x.id === req.params.userId);
+    if (!u) return res.status(404).json({ error: 'User not found' });
+    u.copyrightStrikes = Math.max(0, (Number(u.copyrightStrikes) || 0) - 1);
+    if (u.copyrightStrikes < 3 && u.suspended) {
+      u.suspended = false;
+      suspendedIds.delete(u.id);
+    }
+    await writeUsers(users);
+    notify(u.id, { type: 'system', fromUserId: 'system', fromUsername: 'Copyright Team', message: `✅ 1 Copyright Strike was cleared from your account. Current strikes: ${u.copyrightStrikes}/3.` }).catch(() => {});
+    res.json({ success: true, copyrightStrikes: u.copyrightStrikes });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
 
 app.listen(PORT, () => { console.log(`YouSeries server running on port ${PORT}`); });
 setTimeout(refreshSuspendedIds, 3000);
