@@ -18108,10 +18108,11 @@ async function openAdsStudioModal(){
       fetch('/api/ads/mine'),
       fetch('/api/me/uploads')
     ]);
+    const _uJson = await uRes.json().catch(() => ({}));
     _adsStudioData = {
       cfg: await sRes.json(),
       mine: (await mRes.json()).ads || [],
-      uploads: await uRes.json().catch(() => [])
+      uploads: Array.isArray(_uJson) ? _uJson : (Array.isArray(_uJson.uploads) ? _uJson.uploads : [])
     };
     switchAdsStudioTab(_adsStudioTab);
   } catch (e) {
