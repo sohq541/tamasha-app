@@ -3003,6 +3003,7 @@ app.get('/api/films/:id', async (req, res) => {
     const isFilmOwner = isFilmOwnerOrCollab(f, currentUser && currentUser.id);
     const users = await readUsers();
     const me = currentUser ? users.find(u => u.id === currentUser.id) : null;
+    const viewer = getUserFromReq(req);
     const owner = users.find(u => u.id === f.ownerId);
     if (owner && owner.deletionExecuteAt && !isFilmOwner) return res.status(404).json({ error: 'Film not found' });
     if (owner && owner.isPrivate && !isFilmOwner) {
@@ -10292,7 +10293,7 @@ ${videoUrl && !isPrivate ? `<meta property="og:video" content="${escMetaAttr(vid
   .wrap{width:100%;max-width:520px;padding:14px 14px 90px;}
   .stage{position:relative;width:100%;border-radius:18px;overflow:hidden;background:#000;border:1px solid rgba(255,255,255,0.12);}
   .stage video,.stage img{width:100%;max-height:72vh;object-fit:contain;display:block;background:#000;}
-  .wm{position:absolute;bottom:14px;right:14px;background:rgba(0,0,0,0.58);backdrop-filter:blur(6px);padding:5px 11px;border-radius:999px;font-size:12px;font-weight:800;color:#fff;border:1px solid rgba(255,255,255,0.2);pointer-events:none;letter-spacing:0.3px;}
+  .wm{position:absolute;top:12px;right:12px;background:rgba(0,0,0,0.58);backdrop-filter:blur(6px);padding:5px 11px;border-radius:999px;font-size:12px;font-weight:800;color:#fff;border:1px solid rgba(255,255,255,0.2);pointer-events:none;letter-spacing:0.3px;}
   .wm span{color:#c4b5fd;}
   .meta-box{margin-top:14px;background:#131024;border:1px solid rgba(255,255,255,0.1);border-radius:16px;padding:14px;}
   .user{font-size:15px;font-weight:800;color:#fff;display:flex;align-items:center;gap:6px;}
@@ -10323,7 +10324,7 @@ ${videoUrl && !isPrivate ? `<meta property="og:video" content="${escMetaAttr(vid
       <div class="stage">
         ${f.type === 'photo'
           ? `<img src="${escMetaAttr(posterUrl || '')}" alt="${safeTitle}">`
-          : `<video src="${escMetaAttr(videoUrl || '')}" poster="${escMetaAttr(posterUrl || '')}" controls autoplay playsinline loop></video>`}
+          : `<video src="${escMetaAttr(videoUrl || '')}" poster="${escMetaAttr(posterUrl || '')}" controls controlsList="nodownload" disablePictureInPicture oncontextmenu="return false;" autoplay playsinline loop></video>`}
         <div class="wm">▶ <span>YouSeries</span> · @${safeUser}</div>
       </div>
       <div class="meta-box">
@@ -10337,7 +10338,7 @@ ${videoUrl && !isPrivate ? `<meta property="og:video" content="${escMetaAttr(vid
         </div>
         <div class="actions">
           <a class="btn btn-p" href="${escMetaAttr(openInWebUrl)}">▶ Watch in YouSeries</a>
-          ${f.type !== 'photo' ? `<a class="btn btn-s" href="/api/films/${encodeURIComponent(f.id)}/download">⬇️ Download Video</a>` : `<a class="btn btn-s" href="/signup">✨ Join Free</a>`}
+          ${f.type !== 'photo' ? (viewer ? `<a class="btn btn-s" href="/api/films/${encodeURIComponent(f.id)}/download">⬇️ Download Video</a>` : `<a class="btn btn-s" href="/login">🔒 Log in to Download</a>`) : `<a class="btn btn-s" href="/signup">✨ Join Free</a>`}
         </div>
       </div>
     `}
@@ -10357,6 +10358,8 @@ ${videoUrl && !isPrivate ? `<meta property="og:video" content="${escMetaAttr(vid
 // Watermarked Video Download Endpoint (burns "YouSeries · @username" corner watermark via FFmpeg with safe fallback)
 app.get('/api/films/:id/download', async (req, res) => {
   try {
+    const currentUser = getUserFromReq(req);
+    if (!currentUser) return res.redirect('/login');
     const films = await readFilms();
     const f = films.find(x => x.id === req.params.id);
     if (!f || !f.videoFile) return res.status(404).json({ error: 'Video not found' });
