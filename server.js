@@ -3003,7 +3003,6 @@ app.get('/api/films/:id', async (req, res) => {
     const isFilmOwner = isFilmOwnerOrCollab(f, currentUser && currentUser.id);
     const users = await readUsers();
     const me = currentUser ? users.find(u => u.id === currentUser.id) : null;
-    const viewer = getUserFromReq(req);
     const owner = users.find(u => u.id === f.ownerId);
     if (owner && owner.deletionExecuteAt && !isFilmOwner) return res.status(404).json({ error: 'Film not found' });
     if (owner && owner.isPrivate && !isFilmOwner) {
@@ -10251,6 +10250,7 @@ async function recordUserInterest(userId, film, weight) {
 // Public Viral Share Preview Page (/v/:id) — Plays WITHOUT Login + OpenGraph WhatsApp Card + Watermark + Open in App CTA
 app.get('/v/:id', async (req, res) => {
   try {
+    const viewer = getUserFromReq(req);
     const [films, users] = await Promise.all([readFilms(), readUsers()]);
     const f = films.find(x => x.id === req.params.id);
     if (!f) return res.status(404).send('<h1>Post not found</h1><p><a href="/">Go to YouSeries (TAMASHA)</a></p>');
