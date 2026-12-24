@@ -2797,6 +2797,43 @@ app.get('/api/films', async (req, res) => {
           isFollowing: !!(me && me.following && me.following.includes(f.ownerId))
         };
       }));
+    // Smart "For You" Recommendation Algorithm: rank by watched/liked genre, language, hashtags, creator & freshness
+    const ip = (me && me.interestProfile) ? me.interestProfile : null;
+    if (me) {
+      const nowRank = Date.now();
+      out.forEach(item => {
+        let score = 0;
+        if (item.adminBoosted) score += 50;
+        const gKey = String(item.genre || '').trim().toLowerCase();
+        const lKey = String(item.language || '').trim().toLowerCase();
+        if (ip) {
+          if (gKey && ip.genres && ip.genres[gKey]) score += Math.min(35, Number(ip.genres[gKey]) * 3.5);
+          if (lKey && ip.languages && ip.languages[lKey]) score += Math.min(30, Number(ip.languages[lKey]) * 3.0);
+          if (Array.isArray(item.hashtags) && ip.hashtags) {
+            let hScore = 0;
+            for (const ht of item.hashtags) {
+              const hk = String(ht || '').replace(/^#/, '').toLowerCase();
+              if (hk && ip.hashtags[hk]) hScore += Number(ip.hashtags[hk]) * 2.5;
+            }
+            score += Math.min(28, hScore);
+          }
+          if (item.ownerId && ip.creators && ip.creators[item.ownerId]) {
+            score += Math.min(20, Number(ip.creators[item.ownerId]) * 2.0);
+          }
+        }
+        if (item.isFollowing) score += 8;
+        const eng = (Number(item.likes) || 0) * 3 + (Array.isArray(item.comments) ? item.comments.length : 0) * 4 + (Number(item.views) || 0) * 0.2;
+        score += Math.log10(1 + eng) * 4;
+        const ageHrs = item.uploadedAt ? (nowRank - new Date(item.uploadedAt).getTime()) / 3600000 : 9999;
+        if (ageHrs <= 24) score += 18;
+        else if (ageHrs <= 72) score += 10;
+        else if (ageHrs <= 168) score += 4;
+        const alreadyViewed = Array.isArray(item.viewedBy) && item.viewedBy.includes(me.id);
+        if (!alreadyViewed) score += 10;
+        item.forYouScore = Math.round(score * 10) / 10;
+      });
+      out.sort((a, b) => (b.forYouScore || 0) - (a.forYouScore || 0));
+    }
     feedCache.set(ckey, { at: Date.now(), out });
     if (feedCache.size > 300) feedCache.delete(feedCache.keys().next().value);
     res.json(out);
@@ -3548,6 +3585,7 @@ app.post('/api/films/:id/like', async (req, res) => {
         f.views = (f.views || 0) + 1;
       }
       liked = true;
+      recordUserInterest(currentUser.id, f, 4).catch(() => {});
     } else {
       f.likedBy.splice(idx, 1);
       delete f.likedAt[currentUser.id];
@@ -3609,6 +3647,11 @@ app.post('/api/films/:id/watch-time', async (req, res) => {
         f.watchSamples = (Number(f.watchSamples) || 0) + 1;
       }
       await writeFilms(films);
+      const wtUser = getUserFromReq(req);
+      if (wtUser && seconds >= 5) {
+        const completed = (dur > 0 && seconds >= dur * 0.65) || seconds >= 20;
+        recordUserInterest(wtUser.id, f, completed ? 6 : 2).catch(() => {});
+      }
     } else if (dur > 0) {
       await writeFilms(films);
     }
@@ -10173,6 +10216,243 @@ app.post('/api/admin/copyright/users/:userId/clear-strike', requireAdmin, async 
     notify(u.id, { type: 'system', fromUserId: 'system', fromUsername: 'Copyright Team', message: `✅ 1 Copyright Strike was cleared from your account. Current strikes: ${u.copyrightStrikes}/3.` }).catch(() => {});
     res.json({ success: true, copyrightStrikes: u.copyrightStrikes });
   } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+
+// ==================== SMART "FOR YOU" INTEREST LEARNER & VIRAL SHARE LOOP ====================
+async function recordUserInterest(userId, film, weight) {
+  if (!userId || !film || !weight) return;
+  const users = await readUsers();
+  const u = users.find(x => x.id === userId);
+  if (!u) return;
+  if (!u.interestProfile) u.interestProfile = { genres: {}, languages: {}, hashtags: {}, creators: {} };
+  const ip = u.interestProfile;
+  const bump = (bucket, key, w) => {
+    const k = String(key || '').replace(/^#/, '').trim().toLowerCase().slice(0, 40);
+    if (!k) return;
+    bucket[k] = Math.min(100, (Number(bucket[k]) || 0) + w);
+    const keys = Object.keys(bucket);
+    if (keys.length > 25) {
+      keys.sort((a, b) => (bucket[b] || 0) - (bucket[a] || 0));
+      for (let i = 25; i < keys.length; i++) delete bucket[keys[i]];
+    }
+  };
+  if (film.genre) bump(ip.genres, film.genre, weight);
+  if (film.language) bump(ip.languages, film.language, weight);
+  if (Array.isArray(film.hashtags)) {
+    film.hashtags.slice(0, 5).forEach(ht => bump(ip.hashtags, ht, weight));
+  }
+  if (film.ownerId && film.ownerId !== userId) bump(ip.creators, film.ownerId, weight * 0.6);
+  await writeUsers(users);
+  feedCache.delete(userId + '|' + feedVer);
+}
+
+// Public Viral Share Preview Page (/v/:id) — Plays WITHOUT Login + OpenGraph WhatsApp Card + Watermark + Open in App CTA
+app.get('/v/:id', async (req, res) => {
+  try {
+    const [films, users] = await Promise.all([readFilms(), readUsers()]);
+    const f = films.find(x => x.id === req.params.id);
+    if (!f) return res.status(404).send('<h1>Post not found</h1><p><a href="/">Go to YouSeries (TAMASHA)</a></p>');
+    const owner = users.find(u => u.id === f.ownerId);
+    const isPrivate = !!(owner && owner.isPrivate);
+    const directUrl = makeDirectUrlCache();
+    const videoUrl = f.videoFile ? await directUrl(f.videoFile, f.storageProvider) : null;
+    const posterUrl = f.posterFile ? await directUrl(f.posterFile, f.storageProvider) : null;
+    const baseUrl = String(process.env.PUBLIC_URL || 'https://www.tamasha.qd.je').replace(/\/+$/, '');
+    const shareUrl = `${baseUrl}/v/${encodeURIComponent(f.id)}`;
+    const appApkUrl = 'https://github.com/sohq541/tamasha-app/releases/download/v2.06/YouSeries.Tamasha.apk';
+    const openInWebUrl = `${baseUrl}/?${f.type === 'short' ? 'short=' : 'film='}${encodeURIComponent(f.id)}`;
+    const safeTitle = escMetaAttr(f.title || 'Watch on YouSeries (TAMASHA)');
+    const safeUser = escMetaAttr((owner && owner.username) || f.ownerUsername || 'creator');
+    const safeDesc = escMetaAttr((f.description || `Watch @${safeUser}'s ${f.type === 'photo' ? 'photo' : 'video'} on YouSeries (TAMASHA)`).slice(0, 180));
+    const ogImg = posterUrl || `${baseUrl}/icon-512.png`;
+
+    res.set('Cache-Control', 'no-cache');
+    res.send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${safeTitle} — @${safeUser} | YouSeries (TAMASHA)</title>
+<meta name="description" content="${safeDesc}">
+<meta property="og:site_name" content="YouSeries (TAMASHA)">
+<meta property="og:title" content="${safeTitle} — @${safeUser}">
+<meta property="og:description" content="${safeDesc}">
+<meta property="og:image" content="${escMetaAttr(ogImg)}">
+<meta property="og:url" content="${escMetaAttr(shareUrl)}">
+<meta property="og:type" content="${f.type === 'photo' ? 'article' : 'video.other'}">
+${videoUrl && !isPrivate ? `<meta property="og:video" content="${escMetaAttr(videoUrl)}"><meta property="og:video:type" content="video/mp4">` : ''}
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:#070612;color:#f5f3ff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;}
+  .topbar{width:100%;max-width:520px;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,0.08);}
+  .brand{font-size:20px;font-weight:800;background:linear-gradient(90deg,#c4b5fd,#FF4B8B);-webkit-background-clip:text;color:transparent;text-decoration:none;}
+  .open-btn{background:linear-gradient(135deg,#7C5CFF,#FF4B8B);color:#fff;text-decoration:none;padding:8px 14px;border-radius:999px;font-size:12.5px;font-weight:700;}
+  .wrap{width:100%;max-width:520px;padding:14px 14px 90px;}
+  .stage{position:relative;width:100%;border-radius:18px;overflow:hidden;background:#000;border:1px solid rgba(255,255,255,0.12);}
+  .stage video,.stage img{width:100%;max-height:72vh;object-fit:contain;display:block;background:#000;}
+  .wm{position:absolute;bottom:14px;right:14px;background:rgba(0,0,0,0.58);backdrop-filter:blur(6px);padding:5px 11px;border-radius:999px;font-size:12px;font-weight:800;color:#fff;border:1px solid rgba(255,255,255,0.2);pointer-events:none;letter-spacing:0.3px;}
+  .wm span{color:#c4b5fd;}
+  .meta-box{margin-top:14px;background:#131024;border:1px solid rgba(255,255,255,0.1);border-radius:16px;padding:14px;}
+  .user{font-size:15px;font-weight:800;color:#fff;display:flex;align-items:center;gap:6px;}
+  .title{font-size:15.5px;font-weight:700;margin-top:6px;color:#f5f3ff;}
+  .desc{font-size:13.5px;color:#b8b2d0;margin-top:5px;line-height:1.45;}
+  .stats{display:flex;gap:14px;margin-top:10px;font-size:13px;color:#c4b5fd;font-weight:600;}
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;}
+  .btn{display:flex;align-items:center;justify-content:center;gap:6px;padding:12px 14px;border-radius:12px;font-size:13.5px;font-weight:700;text-decoration:none;text-align:center;}
+  .btn-p{background:linear-gradient(135deg,#7C5CFF,#5B3FE0);color:#fff;}
+  .btn-s{background:rgba(255,255,255,0.08);color:#fff;border:1px solid rgba(255,255,255,0.14);}
+  .sticky{position:fixed;bottom:0;left:0;right:0;background:rgba(13,11,24,0.94);backdrop-filter:blur(12px);border-top:1px solid rgba(255,255,255,0.12);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;}
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <a class="brand" href="/">▶ YouSeries</a>
+    <a class="open-btn" href="${escMetaAttr(appApkUrl)}">📲 Get App</a>
+  </div>
+  <div class="wrap">
+    ${isPrivate ? `
+      <div class="meta-box" style="text-align:center;padding:36px 18px;">
+        <div style="font-size:40px;margin-bottom:10px;">🔒</div>
+        <div class="title">This account (@${safeUser}) is Private</div>
+        <div class="desc">Log in to YouSeries (TAMASHA) to follow @${safeUser} and watch their videos.</div>
+        <div style="margin-top:16px;"><a class="btn btn-p" href="/login">Log in / Sign Up</a></div>
+      </div>
+    ` : `
+      <div class="stage">
+        ${f.type === 'photo'
+          ? `<img src="${escMetaAttr(posterUrl || '')}" alt="${safeTitle}">`
+          : `<video src="${escMetaAttr(videoUrl || '')}" poster="${escMetaAttr(posterUrl || '')}" controls autoplay playsinline loop></video>`}
+        <div class="wm">▶ <span>YouSeries</span> · @${safeUser}</div>
+      </div>
+      <div class="meta-box">
+        <div class="user">@${safeUser} ${(owner && owner.verified) ? '<span style="color:#3897f0;">✔</span>' : ''}</div>
+        <div class="title">${safeTitle}</div>
+        ${f.description ? `<div class="desc">${safeDesc}</div>` : ''}
+        <div class="stats">
+          <span>❤️ ${f.likes || 0} Likes</span>
+          <span>💬 ${(f.comments || []).length} Comments</span>
+          <span>👁 ${Math.max(f.views || 0, (f.viewedBy || []).length)} Views</span>
+        </div>
+        <div class="actions">
+          <a class="btn btn-p" href="${escMetaAttr(openInWebUrl)}">▶ Watch in YouSeries</a>
+          ${f.type !== 'photo' ? `<a class="btn btn-s" href="/api/films/${encodeURIComponent(f.id)}/download">⬇️ Download Video</a>` : `<a class="btn btn-s" href="/signup">✨ Join Free</a>`}
+        </div>
+      </div>
+    `}
+  </div>
+  <div class="sticky">
+    <div>
+      <div style="font-size:13.5px;font-weight:800;">Watch more Reels &amp; Videos</div>
+      <div style="font-size:11.5px;color:#a69ec4;">Open in YouSeries (TAMASHA) App</div>
+    </div>
+    <a class="open-btn" href="${escMetaAttr(appApkUrl)}">📲 Open in App</a>
+  </div>
+</body>
+</html>`);
+  } catch (err) { res.status(500).send('Preview unavailable'); }
+});
+
+// Watermarked Video Download Endpoint (burns "YouSeries · @username" corner watermark via FFmpeg with safe fallback)
+app.get('/api/films/:id/download', async (req, res) => {
+  try {
+    const films = await readFilms();
+    const f = films.find(x => x.id === req.params.id);
+    if (!f || !f.videoFile) return res.status(404).json({ error: 'Video not found' });
+    const directUrl = makeDirectUrlCache();
+    const videoUrl = await directUrl(f.videoFile, f.storageProvider);
+    if (!videoUrl) return res.status(404).json({ error: 'Video file unavailable' });
+
+    const safeUser = String(f.ownerUsername || 'YouSeries').replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 24) || 'YouSeries';
+    const dlName = `YouSeries-${safeUser}-${f.id}.mp4`;
+
+    const resp = await fetch(videoUrl);
+    if (!resp.ok) return res.redirect(videoUrl);
+    const arrBuf = await resp.arrayBuffer();
+    const buf = Buffer.from(arrBuf);
+
+    // For very large files (>22MB), stream directly to keep Render RAM fast & safe
+    if (buf.length > 22 * 1024 * 1024) {
+      res.setHeader('Content-Disposition', `attachment; filename="${dlName}"`);
+      res.setHeader('Content-Type', 'video/mp4');
+      return res.send(buf);
+    }
+
+    const tmpDir = os.tmpdir();
+    const uniq = Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+    const inPath = path.join(tmpDir, `wm-in-${uniq}.mp4`);
+    const outPath = path.join(tmpDir, `wm-out-${uniq}.mp4`);
+    fs.writeFileSync(inPath, buf);
+
+    const wmText = `YouSeries  @${safeUser}`.replace(/[:'\\]/g, '');
+    await new Promise((resolve) => {
+      let done = false;
+      const finish = (ok) => {
+        if (done) return;
+        done = true;
+        if (ok && fs.existsSync(outPath) && fs.statSync(outPath).size > 1024) {
+          res.setHeader('Content-Disposition', `attachment; filename="${dlName}"`);
+          res.setHeader('Content-Type', 'video/mp4');
+          const st = fs.createReadStream(outPath);
+          st.on('close', () => {
+            try { fs.unlinkSync(inPath); } catch (e) {}
+            try { fs.unlinkSync(outPath); } catch (e) {}
+          });
+          st.pipe(res);
+        } else {
+          try { fs.unlinkSync(inPath); } catch (e) {}
+          try { fs.unlinkSync(outPath); } catch (e) {}
+          res.setHeader('Content-Disposition', `attachment; filename="${dlName}"`);
+          res.setHeader('Content-Type', 'video/mp4');
+          res.send(buf);
+        }
+        resolve();
+      };
+      const killer = setTimeout(() => finish(false), 28000);
+      const logoPath = path.join(__dirname, 'public', 'icon-192.png');
+      const fontCandidates = [
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+        '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'
+      ];
+      const fontFile = fontCandidates.find(fp => fs.existsSync(fp)) || null;
+      const cmd = ffmpeg(inPath);
+      if (fs.existsSync(logoPath)) {
+        cmd.input(logoPath);
+        const filterStr = fontFile
+          ? `[1:v]scale=48:48,format=rgba,colorchannelmixer=aa=0.88[wm];[0:v][wm]overlay=W-w-16:H-h-16,drawtext=fontfile='${fontFile}':text='${wmText}':fontcolor=white@0.9:fontsize=18:box=1:boxcolor=black@0.5:boxborderw=6:x=W-tw-72:y=H-th-24`
+          : `[1:v]scale=56:56,format=rgba,colorchannelmixer=aa=0.88[wm];[0:v][wm]overlay=W-w-16:H-h-16`;
+        cmd.outputOptions([
+          '-filter_complex', filterStr,
+          '-c:v', 'libx264',
+          '-preset', 'ultrafast',
+          '-crf', '26',
+          '-c:a', 'copy',
+          '-movflags', '+faststart'
+        ]);
+      } else if (fontFile) {
+        cmd.outputOptions([
+          '-vf', `drawtext=fontfile='${fontFile}':text='${wmText}':fontcolor=white@0.88:fontsize=22:box=1:boxcolor=black@0.5:boxborderw=8:x=w-tw-16:y=h-th-16`,
+          '-c:v', 'libx264',
+          '-preset', 'ultrafast',
+          '-crf', '26',
+          '-c:a', 'copy',
+          '-movflags', '+faststart'
+        ]);
+      } else {
+        clearTimeout(killer);
+        finish(false);
+        return;
+      }
+      cmd
+        .on('end', () => { clearTimeout(killer); finish(true); })
+        .on('error', (err) => { console.error('Watermark ffmpeg error:', err && err.message); clearTimeout(killer); finish(false); })
+        .save(outPath);
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Download failed' });
+  }
 });
 
 app.listen(PORT, () => { console.log(`YouSeries server running on port ${PORT}`); });
