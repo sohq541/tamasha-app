@@ -2537,6 +2537,38 @@ html.app-scroll-locked, body.app-scroll-locked {
 [id*="Overlay"], [id*="overlay"], [id*="Modal"], [id*="modal"], .sheet, .sheet-body, .overlay, .modal {
   overscroll-behavior: contain !important;
 }
+.mu-card-open{position:relative;z-index:80 !important;}
+.mu-kebab-wrap{position:relative;display:inline-flex;align-items:center;flex-shrink:0;margin-left:auto;}
+.mu-kebab-btn{
+  width:32px;height:32px;border-radius:9px;
+  border:1px solid var(--gold-line);
+  background:var(--field);color:var(--cream);
+  display:inline-flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:18px;line-height:1;padding:0;
+}
+.mu-kebab-btn:active{transform:scale(0.93);}
+.mu-kebab-menu{
+  display:none;position:absolute;top:calc(100% + 6px);right:0;
+  min-width:190px;background:var(--panel);
+  border:1px solid var(--gold-line);border-radius:12px;padding:6px;
+  box-shadow:0 12px 32px rgba(0,0,0,0.38);z-index:200;
+  flex-direction:column;gap:2px;
+}
+html[data-theme="light"] .mu-kebab-menu{
+  background:#ffffff;
+  box-shadow:0 10px 28px rgba(0,0,0,0.16);
+}
+.mu-kebab-wrap.open .mu-kebab-menu{display:flex;}
+.mu-kebab-item{
+  width:100%;text-align:left;border:none;background:transparent;
+  color:var(--cream);font-size:13px;font-weight:600;
+  padding:9px 10px;border-radius:8px;cursor:pointer;
+  display:flex;align-items:center;gap:8px;font-family:inherit;
+}
+.mu-kebab-item:hover{background:var(--field);}
+.mu-kebab-item.danger{color:#e84855;}
+.mu-kebab-item.accent{color:var(--marigold);}
+.mu-kebab-sep{height:1px;background:var(--gold-line);margin:4px 2px;}
 </style>
 <script type="application/ld+json">
 {
@@ -16000,6 +16032,32 @@ function getFilteredMyUploads(){
   return list;
 }
 
+function closeAllMuKebabs(){
+  document.querySelectorAll('.mu-kebab-wrap.open').forEach(w => w.classList.remove('open'));
+  document.querySelectorAll('.mu-item-card.mu-card-open').forEach(c => c.classList.remove('mu-card-open'));
+}
+function toggleMuKebab(btn, ev){
+  if (ev) ev.stopPropagation();
+  const wrap = btn && btn.closest('.mu-kebab-wrap');
+  if (!wrap) return;
+  const wasOpen = wrap.classList.contains('open');
+  closeAllMuKebabs();
+  if (!wasOpen) {
+    wrap.classList.add('open');
+    const card = wrap.closest('.mu-item-card');
+    if (card) card.classList.add('mu-card-open');
+  }
+}
+if (!window._muKebabDocBound) {
+  window._muKebabDocBound = true;
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.mu-kebab-wrap')) closeAllMuKebabs();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAllMuKebabs();
+  });
+}
+
 function renderMyUploadsList(){
   const listEl = document.getElementById('myUploadsListContainer');
   if (!listEl) return;
@@ -16013,7 +16071,7 @@ function renderMyUploadsList(){
       return;
     }
     listEl.innerHTML = myStoriesData.map(s => `
-      <div style="display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--gold-line);border-radius:14px;padding:12px;margin-bottom:10px;">
+      <div class="mu-item-card" style="display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--gold-line);border-radius:14px;padding:12px;margin-bottom:10px;">
         ${myUploadsBulkMode ? `<input type="checkbox" ${myUploadsSelected.has(s.id) ? 'checked' : ''} onchange="toggleSelectMyUploadItem('${escapeAttr(s.id)}', this.checked)" style="width:18px;height:18px;flex-shrink:0;">` : ''}
         <div style="width:62px;height:92px;border-radius:10px;overflow:hidden;background:#000;flex-shrink:0;cursor:pointer;" onclick="closeMyUploadsManager();openStoryViewer('${escapeAttr(currentUser.id)}','${escapeAttr(s.id)}')">
           ${s.mediaType === 'video'
@@ -16021,13 +16079,19 @@ function renderMyUploadsList(){
             : `<img src="${escapeAttr(s.mediaUrl)}" style="width:100%;height:100%;object-fit:cover;" loading="lazy">`}
         </div>
         <div style="flex:1;min-width:0;">
-          <div style="font-weight:700;font-size:14px;color:var(--cream);">${s.mediaType === 'video' ? '🎬 Video Story' : '📷 Photo Story'}</div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <div style="font-weight:700;font-size:14px;color:var(--cream);flex:1;min-width:0;">${s.mediaType === 'video' ? '🎬 Video Story' : '📷 Photo Story'}</div>
+            <div class="mu-kebab-wrap">
+              <button type="button" class="mu-kebab-btn" aria-label="Story actions" onclick="toggleMuKebab(this, event)">⋮</button>
+              <div class="mu-kebab-menu" onclick="closeAllMuKebabs()">
+                <button type="button" class="mu-kebab-item" onclick="closeMyUploadsManager();openStoryViewer('${escapeAttr(currentUser.id)}','${escapeAttr(s.id)}')">▶ Open Story</button>
+                <div class="mu-kebab-sep"></div>
+                <button type="button" class="mu-kebab-item danger" onclick="deleteStoryFromMyUploads('${escapeAttr(s.id)}')">🗑️ Delete</button>
+              </div>
+            </div>
+          </div>
           ${s.textOverlay ? `<div style="font-size:12.5px;color:var(--cream-dim);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">"${escapeHtml(s.textOverlay)}"</div>` : ''}
           <div style="font-size:11.5px;color:var(--cream-dim);margin-top:4px;">Posted ${storyTimeAgo(s.createdAt)} · 👁️ ${s.viewCount || 0} views</div>
-          <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
-            <button type="button" class="profile-btn" style="padding:5px 10px;font-size:12px;flex:0 0 auto;" onclick="closeMyUploadsManager();openStoryViewer('${escapeAttr(currentUser.id)}','${escapeAttr(s.id)}')">▶ Open Story</button>
-            <button type="button" class="profile-btn" style="padding:5px 10px;font-size:12px;flex:0 0 auto;color:#e88a8a;border-color:rgba(230,57,80,0.45);" onclick="deleteStoryFromMyUploads('${escapeAttr(s.id)}')">🗑️ Delete</button>
-          </div>
         </div>
       </div>
     `).join('');
@@ -16055,19 +16119,35 @@ function renderMyUploadsList(){
           : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:22px;">🎬</div>`);
 
     return `
-      <div style="background:var(--panel);border:1px solid ${isPinned ? 'var(--marigold)' : 'var(--gold-line)'};border-radius:14px;padding:12px;margin-bottom:10px;">
+      <div class="mu-item-card" style="background:var(--panel);border:1px solid ${isPinned ? 'var(--marigold)' : 'var(--gold-line)'};border-radius:14px;padding:12px;margin-bottom:10px;">
         <div style="display:flex;gap:12px;align-items:flex-start;">
           ${myUploadsBulkMode ? `<input type="checkbox" ${myUploadsSelected.has(f.id) ? 'checked' : ''} onchange="toggleSelectMyUploadItem('${escapeAttr(f.id)}', this.checked)" style="width:18px;height:18px;margin-top:24px;flex-shrink:0;">` : ''}
           <div style="width:74px;height:74px;border-radius:10px;overflow:hidden;background:#000;flex-shrink:0;cursor:pointer;position:relative;" onclick="openPostFromMyUploads('${escapeAttr(f.id)}','${escapeAttr(f.type)}')">
             ${thumbHtml}
           </div>
           <div style="flex:1;min-width:0;">
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <span style="font-weight:700;font-size:14.5px;color:var(--cream);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;">${escapeHtml(f.title || 'Untitled')}</span>
-              <span style="font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(124,92,255,0.16);color:var(--marigold);font-weight:700;">${typeLabel}</span>
-              ${isPinned ? `<span style="font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(90,209,154,0.18);color:#5ad19a;font-weight:700;">📌 Pinned</span>` : ''}
-              ${isScheduled ? `<span style="font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(255,190,60,0.2);color:#ffcf5c;font-weight:700;">⏰ Scheduled (${new Date(f.publishAt).toLocaleString()})</span>` : ''}
-              ${f.pendingReview ? `<span style="font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(255,190,60,0.2);color:#ffcf5c;font-weight:700;">⏳ Under Review</span>` : ''}
+            <div style="display:flex;align-items:flex-start;gap:6px;">
+              <div style="flex:1;min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span style="font-weight:700;font-size:14.5px;color:var(--cream);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;">${escapeHtml(f.title || 'Untitled')}</span>
+                <span style="font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(124,92,255,0.16);color:var(--marigold);font-weight:700;">${typeLabel}</span>
+                ${isPinned ? `<span style="font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(90,209,154,0.18);color:#5ad19a;font-weight:700;">📌 Pinned</span>` : ''}
+                ${isScheduled ? `<span style="font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(255,190,60,0.2);color:#ffcf5c;font-weight:700;">⏰ Scheduled (${new Date(f.publishAt).toLocaleString()})</span>` : ''}
+                ${f.pendingReview ? `<span style="font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(255,190,60,0.2);color:#ffcf5c;font-weight:700;">⏳ Under Review</span>` : ''}
+              </div>
+              <div class="mu-kebab-wrap">
+                <button type="button" class="mu-kebab-btn" aria-label="Post actions" onclick="toggleMuKebab(this, event)">⋮</button>
+                <div class="mu-kebab-menu" onclick="closeAllMuKebabs()">
+                  <button type="button" class="mu-kebab-item" onclick="openPostFromMyUploads('${escapeAttr(f.id)}','${escapeAttr(f.type)}')">↗ View</button>
+                  <button type="button" class="mu-kebab-item" onclick="editPostFromMyUploads('${escapeAttr(f.id)}')">✏️ Edit</button>
+                  <button type="button" class="mu-kebab-item" onclick="pinPostFromMyUploads('${escapeAttr(f.id)}')">${isPinned ? '📌 Unpin' : '📌 Pin'}</button>
+                  <button type="button" class="mu-kebab-item" onclick="openInsights('${escapeAttr(f.id)}')">📊 Insights</button>
+                  <button type="button" class="mu-kebab-item" onclick="openCollabSheet('${escapeAttr(f.id)}')">🤝 Collab</button>
+                  ${isScheduled ? `<button type="button" class="mu-kebab-item accent" onclick="publishScheduledNow('${escapeAttr(f.id)}')">🚀 Publish Now</button>` : ''}
+                  <button type="button" class="mu-kebab-item" onclick="copyLinkFromMyUploads('${escapeAttr(f.id)}','${escapeAttr(f.type)}')">🔗 Copy Link</button>
+                  <div class="mu-kebab-sep"></div>
+                  <button type="button" class="mu-kebab-item danger" onclick="deletePostFromMyUploads('${escapeAttr(f.id)}')">🗑️ Delete</button>
+                </div>
+              </div>
             </div>
             ${f.description ? `<div style="font-size:12px;color:var(--cream-dim);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(f.description)}</div>` : ''}
             <div style="display:flex;gap:12px;font-size:12px;color:var(--cream-dim);margin-top:6px;flex-wrap:wrap;">
@@ -16077,16 +16157,6 @@ function renderMyUploadsList(){
               <span>· ${storyTimeAgo(f.uploadedAt)}</span>
             </div>
           </div>
-        </div>
-        <div style="display:flex;gap:6px;margin-top:10px;padding-top:9px;border-top:1px solid var(--gold-line);flex-wrap:wrap;">
-          <button type="button" class="profile-btn" style="padding:6px 10px;font-size:12px;flex:0 0 auto;" onclick="openPostFromMyUploads('${escapeAttr(f.id)}','${escapeAttr(f.type)}')">↗ View</button>
-          <button type="button" class="profile-btn" style="padding:6px 10px;font-size:12px;flex:0 0 auto;" onclick="editPostFromMyUploads('${escapeAttr(f.id)}')">✏️ Edit</button>
-          <button type="button" class="profile-btn" style="padding:6px 10px;font-size:12px;flex:0 0 auto;" onclick="pinPostFromMyUploads('${escapeAttr(f.id)}')">${isPinned ? '📌 Unpin' : '📌 Pin'}</button>
-          <button type="button" class="profile-btn" style="padding:6px 10px;font-size:12px;flex:0 0 auto;" onclick="openInsights('${escapeAttr(f.id)}')">📊 Insights</button>
-          <button type="button" class="profile-btn" style="padding:6px 10px;font-size:12px;flex:0 0 auto;" onclick="openCollabSheet('${escapeAttr(f.id)}')">🤝 Collab</button>
-          ${isScheduled ? `<button type="button" class="profile-btn primary" style="padding:6px 10px;font-size:12px;flex:0 0 auto;" onclick="publishScheduledNow('${escapeAttr(f.id)}')">🚀 Publish Now</button>` : ''}
-          <button type="button" class="profile-btn" style="padding:6px 10px;font-size:12px;flex:0 0 auto;" onclick="copyLinkFromMyUploads('${escapeAttr(f.id)}','${escapeAttr(f.type)}')">🔗 Link</button>
-          <button type="button" class="profile-btn" style="padding:6px 10px;font-size:12px;flex:0 0 auto;color:#e88a8a;border-color:rgba(230,57,80,0.45);margin-left:auto;" onclick="deletePostFromMyUploads('${escapeAttr(f.id)}')">🗑️ Delete</button>
         </div>
       </div>
     `;
@@ -17949,14 +18019,16 @@ function renderSponsoredShortHtml(ad){
   if (!ad) return '';
   setTimeout(() => trackAdEvent(ad.id, 'impression'), 400);
   return `
-    <div class="short-item sponsored-short-ad" data-ad-id="${escapeAttr(ad.id)}">
-      ${ad.mediaType === 'video'
-        ? `<video data-src="${escapeAttr(ad.mediaUrl)}" src="${escapeAttr(ad.mediaUrl)}" muted loop playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;"></video>`
-        : `<img src="${escapeAttr(ad.mediaUrl)}" alt="${escapeAttr(ad.title)}" style="width:100%;height:100%;object-fit:cover;display:block;">`}
-      <div class="short-info" style="bottom:32px;right:18px;">
-        <div style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:rgba(124,92,255,0.85);color:#fff;font-size:11.5px;font-weight:700;margin-bottom:6px;">📢 Sponsored · @${escapeHtml(ad.username || 'Ad')}</div>
-        <h3 style="margin:0 0 4px;">${escapeHtml(ad.title)}</h3>
-        ${ad.description ? `<p style="margin:0 0 8px;">${escapeHtml(ad.description)}</p>` : ''}
+    <div class="short-item sponsored-short-ad" data-ad-id="${escapeAttr(ad.id)}" style="background:#080712;display:flex;flex-direction:column;justify-content:space-between;">
+      <div style="flex:1;min-height:0;width:100%;padding:60px 14px 10px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+        ${ad.mediaType === 'video'
+          ? `<video data-src="${escapeAttr(ad.mediaUrl)}" src="${escapeAttr(ad.mediaUrl)}" muted loop playsinline preload="metadata" style="max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:14px;background:#000;"></video>`
+          : `<img src="${escapeAttr(ad.mediaUrl)}" alt="${escapeAttr(ad.title)}" style="max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:14px;display:block;box-shadow:0 10px 30px rgba(0,0,0,0.55);">`}
+      </div>
+      <div style="width:100%;padding:12px 16px 26px;box-sizing:border-box;background:linear-gradient(to top, rgba(8,7,18,0.98) 78%, rgba(8,7,18,0.2) 100%);z-index:4;">
+        <div style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:rgba(124,92,255,0.88);color:#fff;font-size:11.5px;font-weight:700;margin-bottom:6px;">📢 Sponsored · @${escapeHtml(ad.username || 'Ad')}</div>
+        <div style="font-size:15px;font-weight:800;color:#fff;margin:0 0 3px;">${escapeHtml(ad.title)}</div>
+        ${ad.description ? `<div style="font-size:12.5px;color:rgba(255,255,255,0.82);margin:0 0 10px;line-height:1.35;">${escapeHtml(ad.description)}</div>` : ''}
         <button type="button" class="post-cta-btn" style="width:100%;justify-content:center;padding:10px 14px;font-size:13.5px;border:none;cursor:pointer;" onclick="event.stopPropagation();handleSponsoredAdClick('${escapeAttr(ad.id)}','${escapeAttr(ad.targetUrl || '')}','${escapeAttr(ad.filmId || '')}')">${escapeHtml(ad.ctaText || 'Visit Link')} ↗</button>
       </div>
     </div>`;
