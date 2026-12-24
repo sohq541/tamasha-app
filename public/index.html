@@ -4497,7 +4497,7 @@ function openPostSafetyMenu(filmId){
   const film = allFilms.find(f => f.id === filmId);
   const isOwner = !!(film && currentUser && film.ownerId === currentUser.id);
   const isCollab = !!(film && currentUser && film.collaboratorId === currentUser.id && film.collabStatus === 'accepted');
-  let items = `<div class="menu-item" onclick="closePostSafetyMenu();sharePostToStoryDirect('${filmId}')">📖 Add to Story</div><div class="menu-item" style="color:#ffd166;font-weight:700;" onclick="closePostSafetyMenu();openSuperThanksModal('${filmId}')">💎 Super Thanks</div><div class="menu-item" onclick="closePostSafetyMenu();askAiAboutPost('${filmId}')">🤖 Ask AI about this post</div>`;
+  let items = `<div class="menu-item" onclick="closePostSafetyMenu();sharePostToStoryDirect('${filmId}')">📖 Add to Story</div>${(film && film.type !== 'photo') ? `<div class="menu-item" onclick="closePostSafetyMenu();downloadVideoWithWatermark('${filmId}')">⬇️ Download Video</div>` : ''}<div class="menu-item" style="color:#ffd166;font-weight:700;" onclick="closePostSafetyMenu();openSuperThanksModal('${filmId}')">💎 Super Thanks</div><div class="menu-item" onclick="closePostSafetyMenu();askAiAboutPost('${filmId}')">🤖 Ask AI about this post</div>`;
   if (isOwner) {
     items += `<div class="menu-item" onclick="closePostSafetyMenu();openEditFromFeed('${filmId}')">✏️ Edit</div><div class="menu-item" onclick="closePostSafetyMenu();togglePinProfile('${filmId}')">📌 Pin / Unpin on profile</div><div class="menu-item" onclick="closePostSafetyMenu();openCollabSheet('${filmId}')">🤝 Collab</div><div class="menu-item" onclick="closePostSafetyMenu();openInsights('${filmId}')">📊 View Insights</div><div class="menu-item" style="color:#e88a8a;" onclick="closePostSafetyMenu();deleteFeedPost('${filmId}')">🗑️ Delete</div>`;
   } else if (isCollab) {
@@ -6848,6 +6848,7 @@ function renderShorts(shorts){
       <video data-src="${f.videoUrl}" preload="none" playsinline data-id="${f.id}" style="${(f.mediaFilter && typeof STORY_FILTER_CSS !== 'undefined' && STORY_FILTER_CSS[f.mediaFilter]) ? 'filter:' + STORY_FILTER_CSS[f.mediaFilter] + ';' : ''}"></video>${(f.overlayText && f.overlayText.text) ? `<div class="post-media-overlay-txt pos-${escapeAttr(f.overlayText.pos || 'bottom')} ${f.overlayText.style && f.overlayText.style !== 'classic' ? 'style-' + escapeAttr(f.overlayText.style) : ''}" style="color:${escapeAttr(f.overlayText.color || '#ffffff')};">${escapeHtml(f.overlayText.text)}</div>` : ''}
       <div class="short-center-icon" style="display:none;">▶</div>
       <div class="short-speed-badge">⏩ 2x</div>
+      <div style="position:absolute;top:16px;left:14px;z-index:5;pointer-events:none;background:rgba(0,0,0,0.38);backdrop-filter:blur(4px);padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;color:rgba(255,255,255,0.88);letter-spacing:0.3px;">▶ YouSeries</div>
       <div class="short-timer" style="display:none;"></div>
       <button class="short-mute-btn" onclick="toggleShortMute(event, this)">🔊</button>
       <div class="short-info">
@@ -7713,14 +7714,29 @@ async function deleteCurrentShort(){
   }
 }
 
+function downloadVideoWithWatermark(filmId){
+  const film = (allFilms || []).find(f => f.id === filmId);
+  if (!film || film.type === 'photo') {
+    if (film && film.posterUrl) window.open(film.posterUrl, '_blank');
+    return;
+  }
+  showToast('Downloading video with YouSeries watermark...');
+  const dlUrl = location.origin + '/api/films/' + encodeURIComponent(film.id) + '/download';
+  try {
+    if (window.median && window.median.share && typeof window.median.share.downloadFile === 'function') {
+      window.median.share.downloadFile({ url: dlUrl });
+      return;
+    }
+  } catch (e) {}
+  window.location.href = dlUrl;
+}
 function downloadCurrentShort(){
-  const film = allFilms.find(f => f.id === currentShortId);
-  if (film) { const a = document.createElement('a'); a.href = film.videoUrl; a.download = film.title + '.mp4'; document.body.appendChild(a); a.click(); a.remove(); }
+  if (currentShortId) downloadVideoWithWatermark(currentShortId);
   closeMenu();
 }
 function copyCurrentShortLink(){
-  const url = location.origin + '/?short=' + currentShortId;
-  navigator.clipboard.writeText(url).then(() => showToast('Link copied!')).catch(() => {});
+  const url = 'https://www.tamasha.qd.je/v/' + encodeURIComponent(currentShortId);
+  navigator.clipboard.writeText(url).then(() => showToast('Shareable preview link copied!')).catch(() => {});
   closeMenu();
 }
 
@@ -14319,10 +14335,8 @@ function sendToCopyLink(){
   closeSendTo();
   if (!id) return;
   fetch('/api/films/' + id + '/share', { method: 'POST' }).catch(() => {});
-  const film = allFilms.find(f => f.id === id);
-  const isShort = film && film.type === 'short';
-  const url = location.origin + (isShort ? '/?short=' + id : '/?film=' + id);
-  navigator.clipboard.writeText(url).then(() => showToast('Link copied!')).catch(() => {});
+  const url = 'https://www.tamasha.qd.je/v/' + encodeURIComponent(id);
+  navigator.clipboard.writeText(url).then(() => showToast('Viral preview link copied!')).catch(() => {});
 }
 
 function sendToExternalShare(){
@@ -14331,10 +14345,10 @@ function sendToExternalShare(){
   if (!id) return;
   fetch('/api/films/' + id + '/share', { method: 'POST' }).catch(() => {});
   const film = allFilms.find(f => f.id === id);
-  const isShort = film && film.type === 'short';
-  const url = location.origin + (isShort ? '/?short=' + id : '/?film=' + id);
-  if (navigator.share) navigator.share({ title: film ? film.title : 'YouSeries', url }).catch(() => {});
-  else navigator.clipboard.writeText(url).then(() => showToast('Link copied!')).catch(() => {});
+  const url = 'https://www.tamasha.qd.je/v/' + encodeURIComponent(id);
+  const shareText = film ? (`Watch "${film.title}" by @${film.ownerUsername || 'creator'} on YouSeries (TAMASHA)`) : 'Watch on YouSeries (TAMASHA)';
+  if (navigator.share) navigator.share({ title: film ? film.title : 'YouSeries', text: shareText, url }).catch(() => {});
+  else navigator.clipboard.writeText(url).then(() => showToast('Viral preview link copied!')).catch(() => {});
 }
 
 // ---- Following / Followers list ----
