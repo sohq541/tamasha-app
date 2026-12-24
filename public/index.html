@@ -2530,8 +2530,7 @@ html, body, * {
 html, body {
   overscroll-behavior-y: none;
 }
-html.app-scroll-locked, body.app-scroll-locked {
-  overflow: hidden !important;
+body.app-scroll-locked {
   overscroll-behavior: none !important;
 }
 [id*="Overlay"], [id*="overlay"], [id*="Modal"], [id*="modal"], .sheet, .sheet-body, .overlay, .modal {
@@ -17934,13 +17933,32 @@ if (!window._igSubTickerStarted) {
       return false;
     };
     let rafLock = 0;
+    let isScrollLocked = false;
+    let savedScrollY = 0;
     const syncBodyScroll = () => {
       if (rafLock) return;
       rafLock = requestAnimationFrame(() => {
         rafLock = 0;
-        const locked = hasBlockingOverlayOpen();
-        document.documentElement.classList.toggle('app-scroll-locked', locked);
-        document.body.classList.toggle('app-scroll-locked', locked);
+        const shouldLock = hasBlockingOverlayOpen();
+        if (shouldLock && !isScrollLocked) {
+          savedScrollY = window.scrollY || window.pageYOffset || 0;
+          isScrollLocked = true;
+          document.body.classList.add('app-scroll-locked');
+          document.body.style.position = 'fixed';
+          document.body.style.top = (-savedScrollY) + 'px';
+          document.body.style.left = '0';
+          document.body.style.right = '0';
+          document.body.style.width = '100%';
+        } else if (!shouldLock && isScrollLocked) {
+          isScrollLocked = false;
+          document.body.classList.remove('app-scroll-locked');
+          document.body.style.position = '';
+          document.body.style.top = '';
+          document.body.style.left = '';
+          document.body.style.right = '';
+          document.body.style.width = '';
+          window.scrollTo(0, savedScrollY);
+        }
       });
     };
     new MutationObserver(syncBodyScroll).observe(document.body, {
