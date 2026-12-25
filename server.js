@@ -10593,41 +10593,56 @@ app.get('/api/films/:id/download', async (req, res) => {
         resolve();
       };
 
-      const killer = setTimeout(() => finish(false), 45000);
-      const cmd = ffmpeg(inPath).input(txtSmallPath).input(txtBigPath);
+      const { execFile } = require('child_process');
+      const ffmpegBin = require('ffmpeg-static');
+      let wmErr = '';
+      const finishWithHdr = (ok) => {
+        if (done) return;
+        res.setHeader('X-Watermark-Status', ok ? 'applied' : ('fallback:' + (wmErr || 'timeout').slice(0, 80)));
+        finish(ok);
+      };
+      const args = ['-y', '-i', inPath, '-i', txtSmallPath, '-i', txtBigPath];
       let filterComplex = '';
       if (logoPath) {
-        cmd.input(logoPath);
+        args.push('-i', logoPath);
         filterComplex =
+          `[0:v]scale='min(720,iw)':-2[base];` +
           `[3:v]split=2[lgA][lgB];` +
           `[lgA]scale=48:48,format=rgba,colorchannelmixer=aa=0.92[lgSm];` +
           `[lgB]scale=104:104,format=rgba,colorchannelmixer=aa=0.98[lgBg];` +
-          `[0:v][lgSm]overlay=W-w-18:H*0.24:enable='lt(t,${outroStart})'[v1];` +
-          `[v1][1:v]overlay=W-w-14:H*0.24+54:enable='lt(t,${outroStart})'[v2];` +
-          `[v2]drawbox=x=0:y=0:w=iw:h=ih:color=black@0.72:t=fill:enable='gte(t,${outroStart})'[v3];` +
-          `[v3][lgBg]overlay=(W-w)/2:(H-h)/2-36:enable='gte(t,${outroStart})'[v4];` +
-          `[v4][2:v]overlay=(W-w)/2:(H/2)+34:enable='gte(t,${outroStart})'[vout]`;
+          `[base][lgSm]overlay=W-w-18:H*0.24:enable=lt(t\,${outroStart})[v1];` +
+          `[v1][1:v]overlay=W-w-14:H*0.24+54:enable=lt(t\,${outroStart})[v2];` +
+          `[v2]drawbox=x=0:y=0:w=iw:h=ih:color=black@0.72:t=fill:enable=gte(t\,${outroStart})[v3];` +
+          `[v3][lgBg]overlay=(W-w)/2:(H-h)/2-36:enable=gte(t\,${outroStart})[v4];` +
+          `[v4][2:v]overlay=(W-w)/2:(H/2)+34:enable=gte(t\,${outroStart}),format=yuv420p[vout]`;
       } else {
         filterComplex =
-          `[0:v][1:v]overlay=W-w-14:H*0.26:enable='lt(t,${outroStart})'[v1];` +
-          `[v1]drawbox=x=0:y=0:w=iw:h=ih:color=black@0.72:t=fill:enable='gte(t,${outroStart})'[v2];` +
-          `[v2][2:v]overlay=(W-w)/2:(H-h)/2:enable='gte(t,${outroStart})'[vout]`;
+          `[0:v]scale='min(720,iw)':-2[base];` +
+          `[base][1:v]overlay=W-w-14:H*0.26:enable=lt(t\,${outroStart})[v1];` +
+          `[v1]drawbox=x=0:y=0:w=iw:h=ih:color=black@0.72:t=fill:enable=gte(t\,${outroStart})[v2];` +
+          `[v2][2:v]overlay=(W-w)/2:(H-h)/2:enable=gte(t\,${outroStart}),format=yuv420p[vout]`;
       }
-
-      cmd.outputOptions([
+      args.push(
         '-filter_complex', filterComplex,
         '-map', '[vout]',
         '-map', '0:a?',
         '-c:v', 'libx264',
         '-preset', 'ultrafast',
         '-crf', '28',
-        '-threads', '2',
+        '-threads', '1',
         '-c:a', 'copy',
-        '-movflags', '+faststart'
-      ])
-        .on('end', () => { clearTimeout(killer); finish(true); })
-        .on('error', (err) => { console.error('Instagram watermark ffmpeg error:', err && err.message); clearTimeout(killer); finish(false); })
-        .save(outPath);
+        '-movflags', '+faststart',
+        outPath
+      );
+      const child = execFile(ffmpegBin, args, { timeout: 55000, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
+        if (err) {
+          wmErr = (err.killed ? 'timeout' : (err.message || 'ffmpeg_err')).replace(/[\r\n]+/g, ' ');
+          console.error('Instagram watermark ffmpeg error:', wmErr, String(stderr || '').slice(-300));
+          finishWithHdr(false);
+        } else {
+          finishWithHdr(true);
+        }
+      });
     });
   } catch (err) {
     res.status(500).json({ error: 'Download failed' });
