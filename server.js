@@ -9714,6 +9714,13 @@ const DEFAULT_ADS_SETTINGS = {
 async function readAdsSettings() {
   const saved = await storeTryReadJSON('ads-settings.json').catch(() => null);
   return {
+    minPhotoDaily: Math.max(1, Number((saved && saved.minPhotoDaily) || 10)),
+    minVideoDaily: Math.max(1, Number((saved && saved.minVideoDaily) || 25)),
+    minAdDaily: Math.max(1, Number((saved && saved.minAdDaily) || 29)),
+    maxDailyBudget: Math.max(100, Number((saved && saved.maxDailyBudget) || 5000)),
+    maxDays: Math.max(7, Number((saved && saved.maxDays) || 30)),
+    viewsPerRupeeMin: Math.max(1, Number((saved && saved.viewsPerRupeeMin) || 10)),
+    viewsPerRupeeMax: Math.max(2, Number((saved && saved.viewsPerRupeeMax) || 18)),
     photoBoostPlans: (saved && Array.isArray(saved.photoBoostPlans) && saved.photoBoostPlans.length) ? saved.photoBoostPlans : DEFAULT_ADS_SETTINGS.photoBoostPlans,
     videoBoostPlans: (saved && Array.isArray(saved.videoBoostPlans) && saved.videoBoostPlans.length) ? saved.videoBoostPlans : DEFAULT_ADS_SETTINGS.videoBoostPlans,
     adDayPlans: (saved && Array.isArray(saved.adDayPlans) && saved.adDayPlans.length) ? saved.adDayPlans : DEFAULT_ADS_SETTINGS.adDayPlans,
@@ -9816,35 +9823,28 @@ app.post('/api/ads/create', upload.fields([{ name: 'media', maxCount: 1 }, { nam
       return res.status(400).json({ error: 'Please enter a valid 12-digit UPI UTR / Transaction ID.' });
     }
     const settings = await readAdsSettings();
-    const planType = String(body.planType || 'days').trim();
-    let days = 0, targetViews = 0, amount = 0;
+    const planType = String(body.planType || 'slider').trim();
+    const goal = String(body.goal || 'profile').trim().slice(0, 30);
+    let days = Math.max(1, Math.min(settings.maxDays, parseInt(body.days, 10) || 1));
+    let dailyBudget = parseInt(body.dailyBudget, 10) || 0;
+    let targetViews = 0, amount = 0;
 
-    if (kind === 'boost_photo') {
-      const d = parseInt(body.days, 10);
-      const plan = settings.photoBoostPlans.find(p => Number(p.days) === d);
-      if (!plan) return res.status(400).json({ error: 'Invalid photo boost plan selected.' });
-      days = Number(plan.days);
-      amount = Number(plan.price);
-    } else if (kind === 'boost_video') {
-      const d = parseInt(body.days, 10);
-      const plan = settings.videoBoostPlans.find(p => Number(p.days) === d);
-      if (!plan) return res.status(400).json({ error: 'Invalid video boost plan selected.' });
-      days = Number(plan.days);
-      amount = Number(plan.price);
-    } else {
-      if (planType === 'views') {
-        const v = parseInt(body.targetViews, 10);
-        const plan = settings.adViewPlans.find(p => Number(p.views) === v);
-        if (!plan) return res.status(400).json({ error: 'Invalid ad view plan selected.' });
-        targetViews = Number(plan.views);
-        amount = Number(plan.price);
-      } else {
-        const d = parseInt(body.days, 10);
-        const plan = settings.adDayPlans.find(p => Number(p.days) === d);
-        if (!plan) return res.status(400).json({ error: 'Invalid ad day plan selected.' });
-        days = Number(plan.days);
-        amount = Number(plan.price);
+    if (planType === 'slider' || dailyBudget > 0) {
+      const minD = kind === 'boost_photo' ? settings.minPhotoDaily : (kind === 'boost_video' ? settings.minVideoDaily : settings.minAdDaily);
+      if (dailyBudget < minD || dailyBudget > settings.maxDailyBudget) {
+        return res.status(400).json({ error: `Daily budget must be between ₹${minD} and ₹${settings.maxDailyBudget}.` });
       }
+      amount = dailyBudget * days;
+      targetViews = Math.round(amount * settings.viewsPerRupeeMax);
+    } else if (kind === 'boost_photo') {
+      const plan = settings.photoBoostPlans.find(p => Number(p.days) === days) || settings.photoBoostPlans[0];
+      days = Number(plan.days); amount = Number(plan.price);
+    } else if (kind === 'boost_video') {
+      const plan = settings.videoBoostPlans.find(p => Number(p.days) === days) || settings.videoBoostPlans[0];
+      days = Number(plan.days); amount = Number(plan.price);
+    } else {
+      const plan = settings.adDayPlans.find(p => Number(p.days) === days) || settings.adDayPlans[0];
+      days = Number(plan.days); amount = Number(plan.price);
     }
 
     const mediaFile = req.files && req.files.media && req.files.media[0];
@@ -9896,7 +9896,9 @@ app.post('/api/ads/create', upload.fields([{ name: 'media', maxCount: 1 }, { nam
       description,
       ctaText,
       targetUrl,
+      goal,
       planType,
+      dailyBudget,
       days,
       targetViews,
       amount,
@@ -9975,21 +9977,18 @@ app.get('/api/admin/ads', requireAdmin, async (req, res) => {
 app.post('/api/admin/ads/settings', requireAdmin, async (req, res) => {
   try {
     const b = req.body || {};
-    const cleanDayArr = (arr, fallback) => {
-      if (!Array.isArray(arr) || !arr.length) return fallback;
-      return arr.map(x => ({ days: Math.max(1, parseInt(x.days, 10) || 1), price: Math.max(1, parseInt(x.price, 10) || 1) }));
-    };
-    const cleanViewArr = (arr, fallback) => {
-      if (!Array.isArray(arr) || !arr.length) return fallback;
-      return arr.map(x => ({ views: Math.max(50, parseInt(x.views, 10) || 500), price: Math.max(1, parseInt(x.price, 10) || 1) }));
-    };
     const cur = await readAdsSettings();
     const updated = {
-      photoBoostPlans: cleanDayArr(b.photoBoostPlans, cur.photoBoostPlans),
-      videoBoostPlans: cleanDayArr(b.videoBoostPlans, cur.videoBoostPlans),
-      adDayPlans: cleanDayArr(b.adDayPlans, cur.adDayPlans),
-      adViewPlans: cleanViewArr(b.adViewPlans, cur.adViewPlans)
+      ...cur,
+      minPhotoDaily: Math.max(1, parseInt(b.minPhotoDaily, 10) || cur.minPhotoDaily),
+      minVideoDaily: Math.max(1, parseInt(b.minVideoDaily, 10) || cur.minVideoDaily),
+      minAdDaily: Math.max(1, parseInt(b.minAdDaily, 10) || cur.minAdDaily),
+      maxDailyBudget: Math.max(100, parseInt(b.maxDailyBudget, 10) || cur.maxDailyBudget),
+      maxDays: Math.max(7, Math.min(90, parseInt(b.maxDays, 10) || cur.maxDays)),
+      viewsPerRupeeMin: Math.max(1, parseInt(b.viewsPerRupeeMin, 10) || cur.viewsPerRupeeMin),
+      viewsPerRupeeMax: Math.max(2, parseInt(b.viewsPerRupeeMax, 10) || cur.viewsPerRupeeMax)
     };
+    if (updated.viewsPerRupeeMax < updated.viewsPerRupeeMin) updated.viewsPerRupeeMax = updated.viewsPerRupeeMin + 5;
     await writeAdsSettings(updated);
     res.json({ success: true, settings: updated });
   } catch (err) { res.status(500).json({ error: err.message }); }
