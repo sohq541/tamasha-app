@@ -4740,6 +4740,7 @@ function openYourDashboard(){
     ${row('Likes (30d)', st.likes30d, 'On posts uploaded in the last 30 days')}
     ${row('Posts uploaded (30d)', st.shared30d, 'Total all-time posts: ' + st.totalPosts)}
     <div style="font-weight:700;margin:24px 0 4px;">Creator Tools</div>
+    ${tool('📢 Ad Tools & Boost Post', "document.getElementById('yourDashOverlay').remove();openAdsStudioModal('boost')")}
     ${tool('✏️ Edit profile', "document.getElementById('yourDashOverlay').remove();toggleSettings()")}
     ${tool('✔ Blue tick status', "document.getElementById('yourDashOverlay').remove();openBlueTick()")}
     ${tool('🔗 Share profile link', "copyProfileLink('" + currentUser.id + "')")}
@@ -16151,6 +16152,7 @@ function renderMyUploadsList(){
                   <button type="button" class="mu-kebab-item" onclick="openPostFromMyUploads('${escapeAttr(f.id)}','${escapeAttr(f.type)}')">↗ View</button>
                   <button type="button" class="mu-kebab-item" onclick="editPostFromMyUploads('${escapeAttr(f.id)}')">✏️ Edit</button>
                   <button type="button" class="mu-kebab-item" onclick="pinPostFromMyUploads('${escapeAttr(f.id)}')">${isPinned ? '📌 Unpin' : '📌 Pin'}</button>
+                  <button type="button" class="mu-kebab-item accent" onclick="closeMyUploadsManager();openAdsStudioModal('boost','${escapeAttr(f.id)}')">🚀 Boost Post</button>
                   <button type="button" class="mu-kebab-item" onclick="openInsights('${escapeAttr(f.id)}')">📊 Insights</button>
                   <button type="button" class="mu-kebab-item" onclick="openCollabSheet('${escapeAttr(f.id)}')">🤝 Collab</button>
                   ${isScheduled ? `<button type="button" class="mu-kebab-item accent" onclick="publishScheduledNow('${escapeAttr(f.id)}')">🚀 Publish Now</button>` : ''}
@@ -17933,7 +17935,7 @@ if (!window._igSubTickerStarted) {
   if (typeof MutationObserver !== 'undefined') {
     const hasBlockingOverlayOpen = () => {
       if (ov && ov.classList.contains('open') && !ov.classList.contains('p2p-mini-mode')) return true;
-      const dynIds = ['loginWall', 'pendingDeletionWall', 'setDobModal', 'myDataModal', 'nomineeModal', 'appUnder18Modal', 'viewInsightsOverlay'];
+      const dynIds = ['loginWall', 'pendingDeletionWall', 'setDobModal', 'myDataModal', 'nomineeModal', 'appUnder18Modal', 'viewInsightsOverlay', 'yourDashOverlay', 'adsStudioModal', 'copyrightClaimModal'];
       for (const id of dynIds) {
         if (document.getElementById(id)) return true;
       }
@@ -18196,7 +18198,9 @@ function maybeRunFullVideoPreRoll(filmId){
 let _adsStudioData = null;
 let _adsStudioTab = 'boost';
 
-async function openAdsStudioModal(){
+async function openAdsStudioModal(initialTab, preselectFilmId){
+  if (initialTab) _adsStudioTab = initialTab;
+  window._adsPreselectFilmId = preselectFilmId || null;
   if (!currentUser) { window.location.href = '/login'; return; }
   const old = document.getElementById('adsStudioModal');
   if (old) old.remove();
@@ -18237,6 +18241,77 @@ async function openAdsStudioModal(){
   }
 }
 
+function buildInstagramBudgetSliderHtml(minDaily, maxDaily, maxDays){
+  return `
+    <div style="padding:12px;border-radius:14px;border:1px solid var(--gold-line);background:var(--field);margin:10px 0;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <span style="font-size:13.5px;font-weight:700;color:var(--cream);">Daily budget</span>
+        <div style="display:flex;align-items:center;gap:4px;background:var(--panel);border:1px solid var(--gold-line);border-radius:10px;padding:4px 10px;">
+          <span style="font-weight:800;color:var(--cream);">₹</span>
+          <input type="number" id="asDailyInput" min="${minDaily}" max="${maxDaily}" value="${minDaily}" oninput="syncAdBudgetFromInput()" style="width:74px;background:transparent;border:none;color:var(--cream);font-size:15px;font-weight:800;outline:none;">
+        </div>
+      </div>
+      <input type="range" id="asDailySlider" min="${minDaily}" max="${maxDaily}" step="1" value="${minDaily}" oninput="syncAdBudgetFromSlider()" style="width:100%;accent-color:#3b82f6;margin-bottom:14px;">
+
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <span style="font-size:13.5px;font-weight:700;color:var(--cream);">Duration (Days)</span>
+        <div style="display:flex;align-items:center;gap:4px;background:var(--panel);border:1px solid var(--gold-line);border-radius:10px;padding:4px 10px;">
+          <input type="number" id="asDaysInput" min="1" max="${maxDays}" value="3" oninput="syncAdDaysFromInput()" style="width:52px;background:transparent;border:none;color:var(--cream);font-size:15px;font-weight:800;outline:none;text-align:center;">
+          <span style="font-size:12px;color:var(--cream-dim);">days</span>
+        </div>
+      </div>
+      <input type="range" id="asDaysSlider" min="1" max="${maxDays}" step="1" value="3" oninput="syncAdDaysFromSlider()" style="width:100%;accent-color:#3b82f6;margin-bottom:12px;">
+
+      <div style="padding-top:10px;border-top:1px solid var(--gold-line);display:flex;flex-direction:column;gap:4px;">
+        <div style="display:flex;justify-content:space-between;font-size:13.5px;">
+          <span style="color:var(--cream-dim);">Ad budget</span>
+          <b id="asTotalBudgetLbl" style="color:var(--cream);">₹${minDaily * 3} over 3 days</b>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;">
+          <span style="color:var(--cream-dim);">Estimated impressions</span>
+          <b id="asEstViewsLbl" style="color:#60a5fa;">0 – 0</b>
+        </div>
+      </div>
+    </div>`;
+}
+
+function updateInstagramBudgetPreview(){
+  const st = (_adsStudioData && _adsStudioData.cfg && _adsStudioData.cfg.settings) || {};
+  const daily = Math.max(1, parseInt(document.getElementById('asDailyInput')?.value, 10) || 10);
+  const days = Math.max(1, parseInt(document.getElementById('asDaysInput')?.value, 10) || 1);
+  const total = daily * days;
+  const vMin = Math.round(total * (st.viewsPerRupeeMin || 10));
+  const vMax = Math.round(total * (st.viewsPerRupeeMax || 18));
+  const bEl = document.getElementById('asTotalBudgetLbl');
+  const vEl = document.getElementById('asEstViewsLbl');
+  if (bEl) bEl.textContent = '₹' + total.toLocaleString('en-IN') + ' over ' + days + (days > 1 ? ' days' : ' day');
+  if (vEl) vEl.textContent = vMin.toLocaleString('en-IN') + ' – ' + vMax.toLocaleString('en-IN');
+}
+function syncAdBudgetFromSlider(){
+  const sl = document.getElementById('asDailySlider');
+  const ip = document.getElementById('asDailyInput');
+  if (sl && ip) ip.value = sl.value;
+  updateInstagramBudgetPreview();
+}
+function syncAdBudgetFromInput(){
+  const sl = document.getElementById('asDailySlider');
+  const ip = document.getElementById('asDailyInput');
+  if (sl && ip) sl.value = ip.value;
+  updateInstagramBudgetPreview();
+}
+function syncAdDaysFromSlider(){
+  const sl = document.getElementById('asDaysSlider');
+  const ip = document.getElementById('asDaysInput');
+  if (sl && ip) ip.value = sl.value;
+  updateInstagramBudgetPreview();
+}
+function syncAdDaysFromInput(){
+  const sl = document.getElementById('asDaysSlider');
+  const ip = document.getElementById('asDaysInput');
+  if (sl && ip) sl.value = ip.value;
+  updateInstagramBudgetPreview();
+}
+
 function switchAdsStudioTab(t){
   _adsStudioTab = t;
   ['boost','ad','mine'].forEach(k => {
@@ -18254,7 +18329,7 @@ function switchAdsStudioTab(t){
     <div style="padding:10px;border-radius:12px;border:1px solid var(--gold-line);background:rgba(124,92,255,0.08);margin:10px 0;text-align:center;">
       <div style="font-size:12.5px;font-weight:700;color:var(--cream);">Pay via UPI &amp; Upload Receipt</div>
       ${upi ? `<div style="font-size:13px;color:#c4b5fd;margin-top:3px;">UPI ID: <b>${escapeHtml(upi)}</b></div>` : ''}
-      ${qrUrl ? `<img src="${escapeAttr(qrUrl)}" style="max-width:160px;border-radius:10px;margin-top:8px;border:1px solid var(--gold-line);">` : ''}
+      ${qrUrl ? `<img src="${escapeAttr(qrUrl)}" style="max-width:155px;border-radius:10px;margin-top:8px;border:1px solid var(--gold-line);">` : ''}
     </div>
     <input type="text" id="asUtr" placeholder="Enter 12-digit UPI UTR / Transaction ID" style="${inp}">
     <label style="display:block;font-size:12px;margin-bottom:4px;color:var(--cream-dim);">Payment Receipt Screenshot (Required)</label>
@@ -18266,17 +18341,26 @@ function switchAdsStudioTab(t){
       body.innerHTML = '<div style="text-align:center;padding:20px 0;">You have not uploaded any photo or video yet. Upload a post first to boost it!</div>';
       return;
     }
+    const preId = window._adsPreselectFilmId || null;
+    const picked = (preId && uploads.find(u => u.id === preId)) || uploads[0];
+    const firstIsPhoto = picked.type === 'photo';
+    const minD = firstIsPhoto ? (st.minPhotoDaily || 10) : (st.minVideoDaily || 25);
     body.innerHTML = `
-      <label style="display:block;font-size:12px;margin-bottom:4px;color:var(--cream);">1. Select Your Post to Boost</label>
-      <select id="asBoostPost" onchange="updateBoostPlanSelect()" style="${inp}">
-        ${uploads.map(f => `<option value="${escapeAttr(f.id)}" data-type="${f.type === 'photo' ? 'photo' : 'video'}">${f.type === 'photo' ? '🖼️' : '🎬'} ${escapeHtml((f.title || 'Untitled').slice(0, 48))}</option>`).join('')}
+      <label style="display:block;font-size:12px;margin-bottom:4px;color:var(--cream);">1. Select Post to Boost</label>
+      <select id="asBoostPost" onchange="onBoostPostChange()" style="${inp}">
+        ${uploads.map(f => `<option value="${escapeAttr(f.id)}" data-type="${f.type === 'photo' ? 'photo' : 'video'}" ${f.id === picked.id ? 'selected' : ''}>${f.type === 'photo' ? '🖼️' : '🎬'} ${escapeHtml((f.title || 'Untitled').slice(0, 48))}</option>`).join('')}
       </select>
-      <label style="display:block;font-size:12px;margin-bottom:4px;color:var(--cream);">2. Choose Boost Plan</label>
-      <select id="asBoostPlan" style="${inp}"></select>
+      <label style="display:block;font-size:12px;margin-bottom:4px;color:var(--cream);">2. Goal</label>
+      <select id="asGoal" style="${inp}">
+        <option value="profile">Visit your profile (Best for followers)</option>
+        <option value="views">More video views &amp; engagement</option>
+        <option value="website">Visit your website / link</option>
+      </select>
+      ${buildInstagramBudgetSliderHtml(minD, st.maxDailyBudget || 5000, st.maxDays || 30)}
       ${upiBox}
       <div id="asErr" style="color:#fb7185;font-size:12.5px;margin-bottom:8px;display:none;"></div>
-      <button type="button" id="asSubmitBtn" class="profile-btn primary" style="width:100%;" onclick="submitAdsStudioForm('boost')">🚀 Submit Boost Request</button>`;
-    updateBoostPlanSelect();
+      <button type="button" id="asSubmitBtn" class="profile-btn primary" style="width:100%;" onclick="submitAdsStudioForm('boost')">🚀 Boost Post</button>`;
+    updateInstagramBudgetPreview();
   } else if (t === 'ad') {
     body.innerHTML = `
       <label style="display:block;font-size:12px;margin-bottom:4px;color:var(--cream);">1. Upload Ad Poster (Photo) or Video</label>
@@ -18284,17 +18368,12 @@ function switchAdsStudioTab(t){
       <input type="text" id="asAdTitle" placeholder="Ad Title (e.g. Summer Sale 50% OFF)" style="${inp}">
       <textarea id="asAdDesc" rows="2" placeholder="Ad Description..." style="${inp}"></textarea>
       <input type="text" id="asAdLink" placeholder="Target Link (https://...)" style="${inp}">
-      <input type="text" id="asAdCta" placeholder="Button Text (e.g. Shop Now / Visit Link)" value="Visit Link" style="${inp}">
-      <label style="display:block;font-size:12px;margin-bottom:4px;color:var(--cream);">2. Pricing Mode</label>
-      <select id="asAdMode" onchange="updateCustomAdPlans()" style="${inp}">
-        <option value="days">Day-wise Plans</option>
-        <option value="views">View-wise Plans</option>
-      </select>
-      <select id="asAdPlan" style="${inp}"></select>
+      <input type="text" id="asAdCta" placeholder="Action Button (e.g. Shop Now / Learn More)" value="Learn More" style="${inp}">
+      ${buildInstagramBudgetSliderHtml(st.minAdDaily || 29, st.maxDailyBudget || 5000, st.maxDays || 30)}
       ${upiBox}
       <div id="asErr" style="color:#fb7185;font-size:12.5px;margin-bottom:8px;display:none;"></div>
-      <button type="button" id="asSubmitBtn" class="profile-btn primary" style="width:100%;" onclick="submitAdsStudioForm('ad')">📢 Submit Ad for Approval</button>`;
-    updateCustomAdPlans();
+      <button type="button" id="asSubmitBtn" class="profile-btn primary" style="width:100%;" onclick="submitAdsStudioForm('ad')">📢 Launch Ad Campaign</button>`;
+    updateInstagramBudgetPreview();
   } else {
     const mine = _adsStudioData.mine || [];
     if (!mine.length) {
@@ -18307,34 +18386,24 @@ function switchAdsStudioTab(t){
           <b style="color:var(--cream);font-size:13.5px;">${escapeHtml(a.title)}</b>
           <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:${a.status==='active'?'rgba(46,204,113,0.2)':(a.status==='pending'?'rgba(255,191,105,0.2)':'rgba(251,113,133,0.2)')};color:${a.status==='active'?'#34d399':(a.status==='pending'?'#fbbf24':'#fb7185')};">${escapeHtml(a.status).toUpperCase()}</span>
         </div>
-        <div style="font-size:12px;margin-top:4px;">Plan: <b>${a.targetViews ? (a.targetViews + ' Views') : (a.days + ' Days')}</b> · ₹${escapeHtml(a.amount)} · UTR: ${escapeHtml(a.utr)}</div>
+        <div style="font-size:12px;margin-top:4px;">${a.dailyBudget ? ('₹' + a.dailyBudget + '/day × ' + a.days + 'd = ') : ''}<b>₹${escapeHtml(a.amount)}</b> · UTR: ${escapeHtml(a.utr)}</div>
         <div style="font-size:12px;margin-top:4px;color:var(--cream);">👁 <b>${a.impressions || 0}</b> views · 👆 <b>${a.clicks || 0}</b> clicks</div>
         ${a.reason ? `<div style="font-size:12px;color:#fb7185;margin-top:4px;">Reason: ${escapeHtml(a.reason)}</div>` : ''}
       </div>`).join('');
   }
 }
 
-function updateBoostPlanSelect(){
-  const postSel = document.getElementById('asBoostPost');
-  const planSel = document.getElementById('asBoostPlan');
-  if (!postSel || !planSel || !_adsStudioData) return;
-  const opt = postSel.options[postSel.selectedIndex];
-  const isPhoto = opt && opt.dataset.type === 'photo';
+function onBoostPostChange(){
+  const sel = document.getElementById('asBoostPost');
+  const sl = document.getElementById('asDailySlider');
+  const ip = document.getElementById('asDailyInput');
+  if (!sel || !sl || !ip || !_adsStudioData) return;
   const st = (_adsStudioData.cfg && _adsStudioData.cfg.settings) || {};
-  const plans = isPhoto ? (st.photoBoostPlans || []) : (st.videoBoostPlans || []);
-  planSel.innerHTML = plans.map(p => `<option value="${p.days}">${p.days} Day${p.days>1?'s':''} — ₹${p.price}</option>`).join('');
-}
-
-function updateCustomAdPlans(){
-  const mode = document.getElementById('asAdMode')?.value || 'days';
-  const planSel = document.getElementById('asAdPlan');
-  if (!planSel || !_adsStudioData) return;
-  const st = (_adsStudioData.cfg && _adsStudioData.cfg.settings) || {};
-  if (mode === 'views') {
-    planSel.innerHTML = (st.adViewPlans || []).map(p => `<option value="${p.views}">${Number(p.views).toLocaleString()} Views — ₹${p.price}</option>`).join('');
-  } else {
-    planSel.innerHTML = (st.adDayPlans || []).map(p => `<option value="${p.days}">${p.days} Days — ₹${p.price}</option>`).join('');
-  }
+  const isPhoto = sel.options[sel.selectedIndex]?.dataset?.type === 'photo';
+  const minD = isPhoto ? (st.minPhotoDaily || 10) : (st.minVideoDaily || 25);
+  sl.min = minD; ip.min = minD;
+  if (parseInt(ip.value, 10) < minD) { ip.value = minD; sl.value = minD; }
+  updateInstagramBudgetPreview();
 }
 
 async function submitAdsStudioForm(mode){
@@ -18343,6 +18412,8 @@ async function submitAdsStudioForm(mode){
   if (errEl) errEl.style.display = 'none';
   const utr = (document.getElementById('asUtr')?.value || '').trim();
   const receipt = document.getElementById('asReceipt')?.files?.[0];
+  const dailyBudget = parseInt(document.getElementById('asDailyInput')?.value, 10) || 0;
+  const days = parseInt(document.getElementById('asDaysInput')?.value, 10) || 1;
   if (!utr || !receipt) {
     if (errEl) { errEl.textContent = 'Please enter UPI UTR and upload payment screenshot.'; errEl.style.display = 'block'; }
     return;
@@ -18350,30 +18421,27 @@ async function submitAdsStudioForm(mode){
   const fd = new FormData();
   fd.append('utr', utr);
   fd.append('receipt', receipt);
+  fd.append('planType', 'slider');
+  fd.append('dailyBudget', String(dailyBudget));
+  fd.append('days', String(days));
   if (mode === 'boost') {
     const postSel = document.getElementById('asBoostPost');
-    const opt = postSel.options[postSel.selectedIndex];
-    const isPhoto = opt && opt.dataset.type === 'photo';
+    const isPhoto = postSel.options[postSel.selectedIndex]?.dataset?.type === 'photo';
     fd.append('kind', isPhoto ? 'boost_photo' : 'boost_video');
     fd.append('filmId', postSel.value);
-    fd.append('planType', 'days');
-    fd.append('days', document.getElementById('asBoostPlan').value);
+    fd.append('goal', document.getElementById('asGoal')?.value || 'profile');
   } else {
     const media = document.getElementById('asAdMedia')?.files?.[0];
     if (!media) {
       if (errEl) { errEl.textContent = 'Please select an ad poster or video.'; errEl.style.display = 'block'; }
       return;
     }
-    const pMode = document.getElementById('asAdMode').value;
     fd.append('kind', 'custom_ad');
     fd.append('media', media);
     fd.append('title', (document.getElementById('asAdTitle').value || '').trim());
     fd.append('description', (document.getElementById('asAdDesc').value || '').trim());
     fd.append('targetUrl', (document.getElementById('asAdLink').value || '').trim());
-    fd.append('ctaText', (document.getElementById('asAdCta').value || 'Visit Link').trim());
-    fd.append('planType', pMode);
-    if (pMode === 'views') fd.append('targetViews', document.getElementById('asAdPlan').value);
-    else fd.append('days', document.getElementById('asAdPlan').value);
+    fd.append('ctaText', (document.getElementById('asAdCta').value || 'Learn More').trim());
   }
   if (btn) { btn.disabled = true; btn.textContent = 'Submitting...'; }
   try {
@@ -18385,7 +18453,7 @@ async function submitAdsStudioForm(mode){
     switchAdsStudioTab('mine');
   } catch (e) {
     if (errEl) { errEl.textContent = e.message; errEl.style.display = 'block'; }
-    if (btn) { btn.disabled = false; btn.textContent = mode === 'boost' ? '🚀 Submit Boost Request' : '📢 Submit Ad for Approval'; }
+    if (btn) { btn.disabled = false; btn.textContent = mode === 'boost' ? '🚀 Boost Post' : '📢 Launch Ad Campaign'; }
   }
 }
 </script>

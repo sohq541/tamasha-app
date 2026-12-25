@@ -1270,7 +1270,7 @@ async function clearUserStrike(userId, username){
   } catch (e) { alert(e.message); }
 }
 
-let ADS_ADMIN = null, adsFilter = 'all';
+let ADS_ADMIN = null, adsFilter = 'all', adsPricingOpen = false;
 async function renderAdsAdmin(){
   const v = document.getElementById('view');
   v.innerHTML = '<div class="loading">Loading Ads &amp; Boost Studio…</div>';
@@ -1284,57 +1284,64 @@ async function renderAdsAdmin(){
   const st = ADS_ADMIN.settings || {};
   const an = ADS_ADMIN.analytics || { totalRevenue: 0, pendingCount: 0, activeCount: 0, totalImpressions: 0, totalClicks: 0 };
   const allAds = ADS_ADMIN.ads || [];
-  const inpStyle = 'width:100%;padding:7px 8px;border-radius:8px;border:1px solid var(--gold-line);background:var(--field);color:var(--cream);font-size:13px;box-sizing:border-box;';
-
-  const renderPlanEditor = (prefix, list, unitKey, unitLabel) => list.map((p, i) => `
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
-      <div>
-        <label class="meta" style="font-size:11px;">${unitLabel} #${i+1}</label>
-        <input id="${prefix}_u_${i}" type="number" min="1" value="${esc(p[unitKey])}" style="${inpStyle}">
-      </div>
-      <div>
-        <label class="meta" style="font-size:11px;">Price (₹)</label>
-        <input id="${prefix}_p_${i}" type="number" min="1" value="${esc(p.price)}" style="${inpStyle}">
-      </div>
-    </div>`).join('');
+  const inpStyle = 'width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--gold-line);background:var(--field);color:var(--cream);font-size:13.5px;box-sizing:border-box;';
 
   v.innerHTML = `
     <div class="grid" style="margin-bottom:14px;">
-      <div class="stat"><b style="color:var(--ok);">₹${an.totalRevenue}</b><span>💰 Ads Revenue</span></div>
+      <div class="stat"><b style="color:#ffffff;">₹${an.totalRevenue}</b><span>💰 Ads Revenue</span></div>
       <div class="stat ${an.pendingCount ? 'warn' : ''}" onclick="adsFilter='pending';drawAdsAdminRows()" style="cursor:pointer;"><b>${an.pendingCount}</b><span>⏳ Pending Approval</span></div>
       <div class="stat" onclick="adsFilter='active';drawAdsAdminRows()" style="cursor:pointer;"><b>${an.activeCount}</b><span>📢 Active Campaigns</span></div>
       <div class="stat"><b>${an.totalImpressions} / ${an.totalClicks}</b><span>👁 Views / 👆 Clicks</span></div>
     </div>
 
-    <div class="card">
-      <b>⚙️ Edit Boost &amp; Ad Pricing (Days, Views &amp; Amount ₹)</b>
-      <div class="meta">Changes save live immediately for all users in Settings &amp; Privacy → Ads &amp; Boost.</div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:12px;">
-        <div style="padding:10px;border:1px solid var(--gold-line);border-radius:10px;">
-          <b style="font-size:13.5px;">🖼️ Photo Boost (Days)</b>
-          ${renderPlanEditor('pb', st.photoBoostPlans || [], 'days', 'Days')}
+    <div class="card" style="padding:12px 14px;margin-bottom:14px;">
+      <div class="row1" style="cursor:pointer;" onclick="adsPricingOpen=!adsPricingOpen;renderAdsAdmin()">
+        <div>
+          <b style="font-size:14.5px;">⚙️ Slider Budget &amp; Views Rate Settings</b>
+          <div class="meta" style="margin-top:2px;">Photo ₹${st.minPhotoDaily || 10}/d · Video ₹${st.minVideoDaily || 25}/d · Ad ₹${st.minAdDaily || 29}/d · ${st.viewsPerRupeeMin || 10}–${st.viewsPerRupeeMax || 18} views/₹1</div>
         </div>
-        <div style="padding:10px;border:1px solid var(--gold-line);border-radius:10px;">
-          <b style="font-size:13.5px;">🎬 Video/Reel Boost (Days)</b>
-          ${renderPlanEditor('vb', st.videoBoostPlans || [], 'days', 'Days')}
-        </div>
-        <div style="padding:10px;border:1px solid var(--gold-line);border-radius:10px;">
-          <b style="font-size:13.5px;">📢 Custom Ad — Day Plans</b>
-          ${renderPlanEditor('ad', st.adDayPlans || [], 'days', 'Days')}
-        </div>
-        <div style="padding:10px;border:1px solid var(--gold-line);border-radius:10px;">
-          <b style="font-size:13.5px;">👁 Custom Ad — View Plans</b>
-          ${renderPlanEditor('av', st.adViewPlans || [], 'views', 'Target Views')}
-        </div>
+        <button type="button" class="btn push" style="font-size:12.5px;">${adsPricingOpen ? 'Hide ▲' : 'Edit Rates ▾'}</button>
       </div>
-      <div class="row1" style="margin-top:12px;">
-        <button class="btn btn-ok" onclick="saveAdsPricing()">💾 Save All Pricing</button>
-      </div>
+      ${adsPricingOpen ? `
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--gold-line);">
+          <div>
+            <label class="meta" style="display:block;margin-bottom:4px;">Min Photo Boost (₹/day)</label>
+            <input id="asMinPhoto" type="number" min="1" value="${esc(st.minPhotoDaily || 10)}" style="${inpStyle}">
+          </div>
+          <div>
+            <label class="meta" style="display:block;margin-bottom:4px;">Min Video Boost (₹/day)</label>
+            <input id="asMinVideo" type="number" min="1" value="${esc(st.minVideoDaily || 25)}" style="${inpStyle}">
+          </div>
+          <div>
+            <label class="meta" style="display:block;margin-bottom:4px;">Min Custom Ad (₹/day)</label>
+            <input id="asMinAd" type="number" min="1" value="${esc(st.minAdDaily || 29)}" style="${inpStyle}">
+          </div>
+          <div>
+            <label class="meta" style="display:block;margin-bottom:4px;">Max Daily Budget (₹)</label>
+            <input id="asMaxDaily" type="number" min="100" value="${esc(st.maxDailyBudget || 5000)}" style="${inpStyle}">
+          </div>
+          <div>
+            <label class="meta" style="display:block;margin-bottom:4px;">Est. Min Views per ₹1</label>
+            <input id="asVprMin" type="number" min="1" value="${esc(st.viewsPerRupeeMin || 10)}" style="${inpStyle}">
+          </div>
+          <div>
+            <label class="meta" style="display:block;margin-bottom:4px;">Est. Max Views per ₹1</label>
+            <input id="asVprMax" type="number" min="2" value="${esc(st.viewsPerRupeeMax || 18)}" style="${inpStyle}">
+          </div>
+          <div>
+            <label class="meta" style="display:block;margin-bottom:4px;">Max Duration (Days)</label>
+            <input id="asMaxDays" type="number" min="7" max="90" value="${esc(st.maxDays || 30)}" style="${inpStyle}">
+          </div>
+        </div>
+        <div class="row1" style="margin-top:12px;">
+          <button class="btn btn-ok" onclick="saveAdsPricing()">💾 Save Slider Rates</button>
+        </div>
+      ` : ''}
     </div>
 
-    <h3 class="sec">📢 All Ad &amp; Boost Requests (${allAds.length})</h3>
-    <div class="row1" style="margin-bottom:12px;gap:6px;flex-wrap:wrap;">
-      ${['all','pending','active','paused','completed','rejected'].map(f => `<button class="btn ${adsFilter === f ? 'btn-ok' : ''}" onclick="adsFilter='${f}';renderAdsAdmin()">${f.toUpperCase()}</button>`).join('')}
+    <h3 class="sec" style="margin-top:4px;">📢 Ad &amp; Boost Requests (${allAds.length})</h3>
+    <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:8px;white-space:nowrap;">
+      ${['all','pending','active','paused','completed','rejected'].map(f => `<button class="btn ${adsFilter === f ? 'btn-ok' : ''}" style="flex-shrink:0;font-size:12px;padding:7px 12px;" onclick="adsFilter='${f}';renderAdsAdmin()">${f.toUpperCase()}</button>`).join('')}
     </div>
     <div id="adsAdminRows"></div>
   `;
@@ -1356,60 +1363,62 @@ function drawAdsAdminRows(){
           <span class="name">@${esc(a.username)}</span>
           <span class="pill g">${kindLbl}</span>
           <span class="pill ${stCls}">${esc(a.status).toUpperCase()}</span>
-          <span class="meta push" style="margin:0;">${ago(a.createdAt)}</span>
+          <div class="kebab-wrap push">
+            <button type="button" class="kebab-btn" onclick="toggleKebabMenu(this, event)">⋮</button>
+            <div class="kebab-menu align-right" onclick="closeAllKebabMenus()">
+              ${a.status === 'pending' ? `<button type="button" class="kebab-item ok" onclick="decideAdAdmin('${a.id}','approve')">✔ Approve &amp; Run Live</button><button type="button" class="kebab-item danger" onclick="decideAdAdmin('${a.id}','reject')">✖ Reject</button>` : ''}
+              ${a.status === 'active' ? `<button type="button" class="kebab-item" onclick="decideAdAdmin('${a.id}','pause')">⏸ Pause Ad</button>` : ''}
+              ${a.status === 'paused' ? `<button type="button" class="kebab-item ok" onclick="decideAdAdmin('${a.id}','resume')">▶ Resume Ad</button>` : ''}
+              <div class="kebab-sep"></div>
+              <button type="button" class="kebab-item danger" onclick="decideAdAdmin('${a.id}','delete')">🗑️ Delete</button>
+            </div>
+          </div>
         </div>
+        <div class="meta" style="margin-top:4px;">${ago(a.createdAt)} · ${a.dailyBudget ? ('₹' + a.dailyBudget + '/day × ' + a.days + 'd = ') : ''}<b>₹${esc(a.amount)}</b>${a.targetViews ? (' · Est. ' + Number(a.targetViews).toLocaleString() + ' views') : ''} · UTR: <b>${esc(a.utr)}</b></div>
         <div style="display:flex;gap:12px;margin-top:10px;flex-wrap:wrap;align-items:flex-start;">
           ${a.mediaUrl ? (a.mediaType === 'video'
-            ? `<video src="${esc(a.mediaUrl)}" controls muted playsinline style="width:120px;height:90px;border-radius:8px;background:#000;object-fit:cover;"></video>`
-            : `<img src="${esc(a.mediaUrl)}" style="width:120px;height:90px;border-radius:8px;object-fit:cover;background:#000;" loading="lazy">`) : ''}
-          <div style="flex:1;min-width:180px;">
+            ? `<video src="${esc(a.mediaUrl)}" controls muted playsinline style="width:110px;height:84px;border-radius:8px;background:#000;object-fit:cover;"></video>`
+            : `<img src="${esc(a.mediaUrl)}" style="width:110px;height:84px;border-radius:8px;object-fit:cover;background:#000;" loading="lazy">`) : ''}
+          <div style="flex:1;min-width:160px;">
             <div style="font-weight:700;font-size:14px;">${esc(a.title)}</div>
-            ${a.description ? `<div class="meta" style="margin-top:3px;">${esc(a.description)}</div>` : ''}
-            ${a.targetUrl ? `<div class="meta" style="margin-top:3px;">🔗 <a href="${esc(a.targetUrl)}" target="_blank" style="color:var(--marigold);">${esc(a.targetUrl)}</a> (${esc(a.ctaText || 'Visit')})</div>` : ''}
-            <div class="meta" style="margin-top:4px;">Plan: <b>${a.targetViews ? (a.targetViews + ' Views') : (a.days + ' Days')}</b> · Amount: <b>₹${esc(a.amount)}</b> · UTR: <b>${esc(a.utr)}</b></div>
+            ${a.description ? `<div class="meta" style="margin-top:2px;">${esc(a.description)}</div>` : ''}
+            ${a.targetUrl ? `<div class="meta" style="margin-top:2px;">🔗 <a href="${esc(a.targetUrl)}" target="_blank" style="color:var(--marigold);">${esc(a.targetUrl)}</a></div>` : ''}
             <div class="nums" style="margin-top:6px;">
               <span><b>${a.impressions || 0}</b> views</span>
               <span><b>${a.clicks || 0}</b> clicks</span>
               <span><b>${ctr}%</b> CTR</span>
             </div>
           </div>
-          ${a.receiptUrl ? `<div><span class="meta" style="display:block;font-size:11px;margin-bottom:3px;">UPI Receipt:</span><a href="${esc(a.receiptUrl)}" target="_blank"><img src="${esc(a.receiptUrl)}" style="width:76px;height:96px;border-radius:8px;object-fit:cover;border:1px solid var(--gold-line);" loading="lazy"></a></div>` : ''}
+          ${a.receiptUrl ? `<a href="${esc(a.receiptUrl)}" target="_blank" title="View UPI Receipt"><img src="${esc(a.receiptUrl)}" style="width:68px;height:84px;border-radius:8px;object-fit:cover;border:1px solid var(--gold-line);" loading="lazy"></a>` : ''}
         </div>
-        <div class="row1" style="margin-top:10px;gap:6px;flex-wrap:wrap;">
-          ${a.status === 'pending' ? `<button class="btn btn-ok" onclick="decideAdAdmin('${a.id}','approve')">✔ Approve &amp; Run Live</button><button class="btn btn-danger" onclick="decideAdAdmin('${a.id}','reject')">✖ Reject</button>` : ''}
-          ${a.status === 'active' ? `<button class="btn" onclick="decideAdAdmin('${a.id}','pause')">⏸ Pause</button>` : ''}
-          ${a.status === 'paused' ? `<button class="btn btn-ok" onclick="decideAdAdmin('${a.id}','resume')">▶ Resume</button>` : ''}
-          <button class="btn btn-danger" onclick="decideAdAdmin('${a.id}','delete')">🗑️ Delete</button>
-        </div>
+        ${a.status === 'pending' ? `
+          <div class="row1" style="margin-top:10px;gap:8px;">
+            <button class="btn btn-ok" onclick="decideAdAdmin('${a.id}','approve')">✔ Approve</button>
+            <button class="btn btn-danger" onclick="decideAdAdmin('${a.id}','reject')">✖ Reject</button>
+          </div>` : ''}
       </div>`;
   }).join('');
 }
 
 async function saveAdsPricing(){
-  const st = (ADS_ADMIN && ADS_ADMIN.settings) || {};
-  const readList = (prefix, count, key) => {
-    const out = [];
-    for (let i = 0; i < count; i++) {
-      const u = parseInt(document.getElementById(prefix + '_u_' + i)?.value, 10);
-      const p = parseInt(document.getElementById(prefix + '_p_' + i)?.value, 10);
-      if (u > 0 && p > 0) out.push({ [key]: u, price: p });
-    }
-    return out;
-  };
   try {
     const res = await fetch('/api/admin/ads/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-no-prompt': '1' },
       body: JSON.stringify({
-        photoBoostPlans: readList('pb', (st.photoBoostPlans || []).length, 'days'),
-        videoBoostPlans: readList('vb', (st.videoBoostPlans || []).length, 'days'),
-        adDayPlans: readList('ad', (st.adDayPlans || []).length, 'days'),
-        adViewPlans: readList('av', (st.adViewPlans || []).length, 'views')
+        minPhotoDaily: parseInt(document.getElementById('asMinPhoto')?.value, 10),
+        minVideoDaily: parseInt(document.getElementById('asMinVideo')?.value, 10),
+        minAdDaily: parseInt(document.getElementById('asMinAd')?.value, 10),
+        maxDailyBudget: parseInt(document.getElementById('asMaxDaily')?.value, 10),
+        maxDays: parseInt(document.getElementById('asMaxDays')?.value, 10),
+        viewsPerRupeeMin: parseInt(document.getElementById('asVprMin')?.value, 10),
+        viewsPerRupeeMax: parseInt(document.getElementById('asVprMax')?.value, 10)
       })
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Failed');
-    alert('Ads & Boost pricing saved live! ✔');
+    adsPricingOpen = false;
+    alert('Slider pricing rates saved live! ✔');
     renderAdsAdmin();
   } catch (e) { alert(e.message); }
 }
