@@ -2558,6 +2558,7 @@ html[data-theme="light"] .mu-kebab-menu{
   box-shadow:0 10px 28px rgba(0,0,0,0.16);
 }
 .mu-kebab-wrap.open .mu-kebab-menu{display:flex;}
+.mu-kebab-menu.flip-up{top:auto;bottom:calc(100% + 6px);}
 .mu-kebab-item{
   width:100%;text-align:left;border:none;background:transparent;
   color:var(--cream);font-size:13px;font-weight:600;
@@ -3392,14 +3393,14 @@ html[data-theme="light"] .mu-kebab-menu{
 </div>
 
 <!-- ===== USER'S OWN MANAGE UPLOADS STUDIO ===== -->
-<div class="chat-full-overlay" id="myUploadsOverlay" style="z-index:135;">
+<div class="chat-full-overlay" id="myUploadsOverlay" style="z-index:320;">
   <div class="chat-header" style="gap:8px;">
     <button class="chat-header-back" onclick="closeMyUploadsManager()">←</button>
     <span class="chat-header-name" style="flex:1;">🗂️ Manage My Uploads</span>
     <button type="button" class="profile-btn" id="myUpBulkToggleBtn" onclick="toggleMyUploadsBulkMode()" style="flex:0 0 auto;padding:6px 11px;font-size:12px;">☑️ Select</button>
-    <button type="button" class="profile-btn primary" onclick="closeMyUploadsManager();openUploadModal()" style="flex:0 0 auto;padding:6px 12px;font-size:12px;">＋ Upload</button>
+    <button type="button" class="profile-btn primary" onclick="openUploadModal()" style="flex:0 0 auto;padding:6px 12px;font-size:12px;">＋ Upload</button>
   </div>
-  <div style="overflow-y:auto;flex:1;padding:12px 14px 40px;">
+  <div style="overflow-y:auto;flex:1;padding:12px 14px 140px;">
     <div id="myUploadsStatsRow" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px;"></div>
     <div id="myUploadsBulkBar" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(230,57,80,0.14);border:1px solid rgba(230,57,80,0.45);border-radius:12px;padding:10px 12px;margin-bottom:12px;">
       <span id="myUpBulkCountLabel" style="font-size:13px;font-weight:700;color:#fff;">0 selected</span>
@@ -4004,6 +4005,8 @@ function switchTab(tab){
   document.getElementById('tabHome').classList.toggle('active', tab === 'home');
   document.getElementById('tabShorts').classList.toggle('active', tab === 'shorts');
   document.getElementById('tabSearch').classList.toggle('active', tab === 'search');
+  const _tc = document.getElementById('tabChat');
+  if (_tc) _tc.classList.remove('active');
   document.getElementById('tabProfile').classList.toggle('active', tab === 'profile');
   document.getElementById('homeView').classList.toggle('hidden', tab !== 'home');
   document.getElementById('searchView').classList.toggle('hidden', tab !== 'search');
@@ -4927,7 +4930,15 @@ async function renderProfile(){
   loadMyHighlights();
 }
 
-function switchProfileGrid(which){
+let currentProfileGridTab = 'videos';
+let profileGridHistory = [];
+function switchProfileGrid(which, _fromPop){
+  if (!_fromPop && which !== currentProfileGridTab && activeMainTab === 'profile') {
+    profileGridHistory.push(currentProfileGridTab);
+    if (profileGridHistory.length > 10) profileGridHistory.shift();
+    try { history.pushState({ profileTab: which }, '', location.pathname + location.search); } catch (e) {}
+  }
+  currentProfileGridTab = which;
   document.getElementById('profileTabVideos').classList.toggle('active', which === 'videos');
   const shTab = document.getElementById('profileTabShorts');
   if (shTab) shTab.classList.toggle('active', which === 'shorts');
@@ -5110,7 +5121,13 @@ function renderSavedGridFiltered(){
 }
 
 function toggleSettings(){
-  document.getElementById('settingsCard').classList.toggle('hidden');
+  const sc = document.getElementById('settingsCard');
+  if (!sc) return;
+  const willOpen = sc.classList.contains('hidden');
+  sc.classList.toggle('hidden');
+  if (willOpen) {
+    try { history.pushState({ modal: 'settingsCard' }, '', location.pathname + location.search); } catch (e) {}
+  }
 }
 
 function syncFollowStateLocal(userId, isFollowing){
@@ -6475,9 +6492,20 @@ async function openShortAt(id, openCommentsAfter){
       renderShorts(allFilms.filter(x => x.type === 'short'));
     } catch (e) {}
   }
+  if (!shortsReturnTo) {
+    const muEl = document.getElementById('myUploadsOverlay');
+    if (muEl && muEl.classList.contains('open')) {
+      shortsReturnTo = { type: 'myUploads' };
+    } else if (activeMainTab === 'profile') {
+      shortsReturnTo = { type: 'profile', profTab: currentProfileGridTab || 'shorts' };
+    } else if (activeMainTab === 'search') {
+      shortsReturnTo = { type: 'search' };
+    }
+  }
   window._skipFirstShortAuto = true;
   switchTab('shorts');
   window._skipFirstShortAuto = false;
+  try { history.pushState({ view: 'shorts', id }, '', location.pathname + location.search); } catch (e) {}
   setTimeout(() => {
     document.querySelectorAll('.short-item video').forEach(v => v.pause());
     const item = document.querySelector('.short-item[data-id="' + id + '"]');
@@ -6880,7 +6908,7 @@ function renderShorts(shorts){
       <video data-src="${f.videoUrl}" preload="none" playsinline data-id="${f.id}" style="${(f.mediaFilter && typeof STORY_FILTER_CSS !== 'undefined' && STORY_FILTER_CSS[f.mediaFilter]) ? 'filter:' + STORY_FILTER_CSS[f.mediaFilter] + ';' : ''}"></video>${(f.overlayText && f.overlayText.text) ? `<div class="post-media-overlay-txt pos-${escapeAttr(f.overlayText.pos || 'bottom')} ${f.overlayText.style && f.overlayText.style !== 'classic' ? 'style-' + escapeAttr(f.overlayText.style) : ''}" style="color:${escapeAttr(f.overlayText.color || '#ffffff')};">${escapeHtml(f.overlayText.text)}</div>` : ''}
       <div class="short-center-icon" style="display:none;">▶</div>
       <div class="short-speed-badge">⏩ 2x</div>
-      <div style="position:absolute;top:16px;left:14px;z-index:5;pointer-events:none;background:rgba(0,0,0,0.38);backdrop-filter:blur(4px);padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;color:rgba(255,255,255,0.88);letter-spacing:0.3px;">▶ YouSeries</div>
+      <div style="position:absolute;top:18px;left:66px;z-index:5;pointer-events:none;background:rgba(0,0,0,0.38);backdrop-filter:blur(4px);padding:4px 10px;border-radius:999px;font-size:11px;font-weight:800;color:rgba(255,255,255,0.88);letter-spacing:0.3px;">▶ YouSeries</div>
       <div class="short-timer" style="display:none;"></div>
       <button class="short-mute-btn" onclick="toggleShortMute(event, this)">🔊</button>
       <div class="short-info">
@@ -12441,9 +12469,25 @@ async function openChatInbox(){
   const sRes = document.getElementById('chatInboxSearchResults');
   if (sRes) { sRes.classList.add('hidden'); sRes.innerHTML = ''; }
   document.getElementById('chatInboxOverlay').classList.add('open');
+  syncBottomNavForChat(true);
   await loadChatInbox();
 }
-function closeChatInbox(){ document.getElementById('chatInboxOverlay').classList.remove('open'); }
+function syncBottomNavForChat(isChatOpen){
+  const tChat = document.getElementById('tabChat');
+  if (isChatOpen) {
+    ['tabHome','tabShorts','tabSearch','tabProfile'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.remove('active'); });
+    if (tChat) tChat.classList.add('active');
+  } else {
+    if (tChat) tChat.classList.remove('active');
+    const map = { home: 'tabHome', shorts: 'tabShorts', search: 'tabSearch', profile: 'tabProfile' };
+    const activeEl = document.getElementById(map[activeMainTab] || 'tabHome');
+    if (activeEl) activeEl.classList.add('active');
+  }
+}
+function closeChatInbox(){
+  document.getElementById('chatInboxOverlay').classList.remove('open');
+  syncBottomNavForChat(false);
+}
 
 let currentInboxFilter = 'all';
 let allInboxConversations = [];
@@ -13913,6 +13957,20 @@ async function sendShortMessage(conversationId, shortId, text){
 function exitShorts(){
   const target = shortsReturnTo;
   shortsReturnTo = null;
+  if (target && target.type === 'profile') {
+    switchTab('profile');
+    if (target.profTab) setTimeout(() => switchProfileGrid(target.profTab, true), 40);
+    return;
+  }
+  if (target && target.type === 'search') {
+    switchTab('search');
+    return;
+  }
+  if (target && target.type === 'myUploads') {
+    switchTab('profile');
+    setTimeout(() => openMyUploadsManager(), 40);
+    return;
+  }
   switchTab('home');
   if (target && target.type === 'story' && target.storyContext) {
     const stCtx = target.storyContext;
@@ -15562,18 +15620,43 @@ window.UploadMgr = (function(){
         return;
       }
     }
-    const dynIds = ['closeFriendsModal','bioLinksHubModal','superThanksOverlay','audioPageOverlay','songPicker','sharePostChatModal','addGroupMemberModal','newGroupModal','convoInfoSheet','accountsSheet','channelSheet','trustModal','notifPrefsModal','noteOverlay','blueOverlay','yourDashOverlay','btCelebModal','cropOverlay','pollModal','newChannelModal'];
+    const dynIds = ['appUnder18Modal','adsStudioModal','copyrightClaimModal','setDobModal','myDataModal','nomineeModal','closeFriendsModal','bioLinksHubModal','superThanksOverlay','audioPageOverlay','songPicker','sharePostChatModal','addGroupMemberModal','newGroupModal','convoInfoSheet','accountsSheet','channelSheet','trustModal','notifPrefsModal','noteOverlay','blueOverlay','yourDashOverlay','btCelebModal','cropOverlay','pollModal','newChannelModal'];
     for (const did of dynIds) {
       const dm = document.getElementById(did);
-      if (dm) { if (did === 'audioPageOverlay') closeAudioPage(); else if (did === 'noteViewPopup') closeNoteViewPopup(); else dm.remove(); history.pushState({ page: 'home' }, '', location.pathname + location.search); return; }
+      if (dm) { if (did === 'audioPageOverlay') closeAudioPage(); else if (did === 'noteViewPopup') closeNoteViewPopup(); else dm.remove(); return; }
+    }
+    if (document.getElementById('shortsView') && document.getElementById('shortsView').classList.contains('active') && navStack.length === 0) {
+      exitShorts();
+      return;
     }
     if (navStack.length > 0) {
       const topId = navStack[navStack.length - 1];
+      if (topId === 'myUploadsOverlay') {
+        if (typeof myUploadsBulkMode !== 'undefined' && myUploadsBulkMode) {
+          toggleMyUploadsBulkMode(true);
+          return;
+        }
+        if (typeof myUploadsFilterHistory !== 'undefined' && myUploadsFilterHistory.length > 0) {
+          const prevF = myUploadsFilterHistory.pop();
+          setMyUploadsFilter(prevF, true);
+          return;
+        }
+      }
       poppingFromBack = true;
       try { (CLOSERS[topId] || (() => {}))(); } finally { poppingFromBack = false; }
       return;
     }
-    if (document.getElementById('shortsView').classList.contains('active')) {
+    const scEl = document.getElementById('settingsCard');
+    if (activeMainTab === 'profile' && scEl && !scEl.classList.contains('hidden')) {
+      scEl.classList.add('hidden');
+      return;
+    }
+    if (activeMainTab === 'profile' && typeof profileGridHistory !== 'undefined' && profileGridHistory.length > 0) {
+      const prevTab = profileGridHistory.pop();
+      switchProfileGrid(prevTab, true);
+      return;
+    }
+    if (document.getElementById('shortsView') && document.getElementById('shortsView').classList.contains('active')) {
       exitShorts();
       history.pushState({ page: 'home' }, '', location.pathname);
       return;
@@ -15888,7 +15971,13 @@ function closeMyUploadsManager(){
   myUploadsSelected.clear();
 }
 
-function setMyUploadsFilter(f){
+let myUploadsFilterHistory = [];
+function setMyUploadsFilter(f, _fromPop){
+  if (!_fromPop && f !== myUploadsFilter) {
+    myUploadsFilterHistory.push(myUploadsFilter);
+    if (myUploadsFilterHistory.length > 10) myUploadsFilterHistory.shift();
+    try { history.pushState({ muFilter: f }, '', location.pathname + location.search); } catch (e) {}
+  }
   myUploadsFilter = f;
   document.querySelectorAll('#myUploadsTabs .feed-chip').forEach(b => b.classList.toggle('active', b.dataset.uf === f));
   myUploadsSelected.clear();
@@ -15896,8 +15985,11 @@ function setMyUploadsFilter(f){
   renderMyUploadsList();
 }
 
-function toggleMyUploadsBulkMode(){
+function toggleMyUploadsBulkMode(_fromPop){
   myUploadsBulkMode = !myUploadsBulkMode;
+  if (myUploadsBulkMode && !_fromPop) {
+    try { history.pushState({ muBulk: true }, '', location.pathname + location.search); } catch (e) {}
+  }
   myUploadsSelected.clear();
   updateMyUploadsBulkUi();
   renderMyUploadsList();
@@ -16055,6 +16147,12 @@ function toggleMuKebab(btn, ev){
   const wasOpen = wrap.classList.contains('open');
   closeAllMuKebabs();
   if (!wasOpen) {
+    const menu = wrap.querySelector('.mu-kebab-menu');
+    if (menu) {
+      const rect = btn.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      menu.classList.toggle('flip-up', spaceBelow < 320 && rect.top > 280);
+    }
     wrap.classList.add('open');
     const card = wrap.closest('.mu-item-card');
     if (card) card.classList.add('mu-card-open');
@@ -16078,7 +16176,7 @@ function renderMyUploadsList(){
     if (!myStoriesData.length) {
       listEl.innerHTML = `<div class="empty" style="padding:32px 16px;text-align:center;">
         <div style="margin-bottom:10px;">You have no active stories right now.</div>
-        <button type="button" class="profile-btn primary" style="max-width:180px;margin:0 auto;" onclick="closeMyUploadsManager();openStoryUploadModal()">＋ Post a Story</button>
+        <button type="button" class="profile-btn primary" style="max-width:180px;margin:0 auto;" onclick="openStoryUploadModal()">＋ Post a Story</button>
       </div>`;
       return;
     }
@@ -16152,7 +16250,7 @@ function renderMyUploadsList(){
                   <button type="button" class="mu-kebab-item" onclick="openPostFromMyUploads('${escapeAttr(f.id)}','${escapeAttr(f.type)}')">↗ View</button>
                   <button type="button" class="mu-kebab-item" onclick="editPostFromMyUploads('${escapeAttr(f.id)}')">✏️ Edit</button>
                   <button type="button" class="mu-kebab-item" onclick="pinPostFromMyUploads('${escapeAttr(f.id)}')">${isPinned ? '📌 Unpin' : '📌 Pin'}</button>
-                  <button type="button" class="mu-kebab-item accent" onclick="closeMyUploadsManager();openAdsStudioModal('boost','${escapeAttr(f.id)}')">🚀 Boost Post</button>
+                  <button type="button" class="mu-kebab-item accent" onclick="openAdsStudioModal('boost','${escapeAttr(f.id)}')">🚀 Boost Post</button>
                   <button type="button" class="mu-kebab-item" onclick="openInsights('${escapeAttr(f.id)}')">📊 Insights</button>
                   <button type="button" class="mu-kebab-item" onclick="openCollabSheet('${escapeAttr(f.id)}')">🤝 Collab</button>
                   ${isScheduled ? `<button type="button" class="mu-kebab-item accent" onclick="publishScheduledNow('${escapeAttr(f.id)}')">🚀 Publish Now</button>` : ''}
@@ -16177,10 +16275,14 @@ function renderMyUploadsList(){
 }
 
 function openPostFromMyUploads(id, type){
-  closeMyUploadsManager();
-  if (type === 'short') openShortAt(id);
-  else if (type === 'photo') openProfilePhotoFeed(currentUser.id, id);
-  else playFilm(id);
+  if (type === 'short') {
+    shortsReturnTo = { type: 'myUploads' };
+    openShortAt(id);
+  } else if (type === 'photo') {
+    openProfilePhotoFeed(currentUser.id, id);
+  } else {
+    playFilm(id);
+  }
 }
 
 function editPostFromMyUploads(id){
@@ -18201,6 +18303,7 @@ let _adsStudioTab = 'boost';
 async function openAdsStudioModal(initialTab, preselectFilmId){
   if (initialTab) _adsStudioTab = initialTab;
   window._adsPreselectFilmId = preselectFilmId || null;
+  try { history.pushState({ modal: 'adsStudioModal' }, '', location.pathname + location.search); } catch (e) {}
   if (!currentUser) { window.location.href = '/login'; return; }
   const old = document.getElementById('adsStudioModal');
   if (old) old.remove();
