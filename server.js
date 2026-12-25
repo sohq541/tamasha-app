@@ -10380,7 +10380,144 @@ app.post('/api/films/:id/download-token', async (req, res) => {
   res.json({ downloadUrl: `/api/films/${encodeURIComponent(req.params.id)}/download?dt=${encodeURIComponent(tok)}` });
 });
 
-// Watermarked Video Download Endpoint (supports cookie OR signed token for Android DownloadManager + Content-Length)
+// Pure-Node Zero-Dependency Crisp PNG Text Renderer (for Instagram-style @username watermark on Render without fontconfig)
+const _WM_FONT_5X7 = {
+  'A':['01110','10001','10001','11111','10001','10001','10001'],
+  'B':['11110','10001','10001','11110','10001','10001','11110'],
+  'C':['01111','10000','10000','10000','10000','10000','01111'],
+  'D':['11110','10001','10001','10001','10001','10001','11110'],
+  'E':['11111','10000','10000','11110','10000','10000','11111'],
+  'F':['11111','10000','10000','11110','10000','10000','10000'],
+  'G':['01111','10000','10000','10111','10001','10001','01110'],
+  'H':['10001','10001','10001','11111','10001','10001','10001'],
+  'I':['11111','00100','00100','00100','00100','00100','11111'],
+  'J':['00111','00010','00010','00010','10010','10010','01100'],
+  'K':['10001','10010','10100','11000','10100','10010','10001'],
+  'L':['10000','10000','10000','10000','10000','10000','11111'],
+  'M':['10001','11011','10101','10101','10001','10001','10001'],
+  'N':['10001','11001','10101','10011','10001','10001','10001'],
+  'O':['01110','10001','10001','10001','10001','10001','01110'],
+  'P':['11110','10001','10001','11110','10000','10000','10000'],
+  'Q':['01110','10001','10001','10001','10101','10010','01101'],
+  'R':['11110','10001','10001','11110','10100','10010','10001'],
+  'S':['01111','10000','10000','01110','00001','00001','11110'],
+  'T':['11111','00100','00100','00100','00100','00100','00100'],
+  'U':['10001','10001','10001','10001','10001','10001','01110'],
+  'V':['10001','10001','10001','10001','10001','01010','00100'],
+  'W':['10001','10001','10001','10101','10101','11011','10001'],
+  'X':['10001','10001','01010','00100','01010','10001','10001'],
+  'Y':['10001','10001','01010','00100','00100','00100','00100'],
+  'Z':['11111','00001','00010','00100','01000','10000','11111'],
+  '0':['01110','10011','10101','10101','11001','10001','01110'],
+  '1':['00100','01100','00100','00100','00100','00100','01110'],
+  '2':['01110','10001','00001','00110','01000','10000','11111'],
+  '3':['11110','00001','00001','01110','00001','00001','11110'],
+  '4':['00010','00110','01010','10010','11111','00010','00010'],
+  '5':['11111','10000','11110','00001','00001','10001','01110'],
+  '6':['01110','10000','11110','10001','10001','10001','01110'],
+  '7':['11111','00001','00010','00100','01000','01000','01000'],
+  '8':['01110','10001','10001','01110','10001','10001','01110'],
+  '9':['01110','10001','10001','01111','00001','00001','01110'],
+  '@':['01110','10001','10111','10101','10110','10000','01111'],
+  '_':['00000','00000','00000','00000','00000','00000','11111'],
+  '.':['00000','00000','00000','00000','00000','01100','01100'],
+  '-':['00000','00000','00000','11111','00000','00000','00000'],
+  ' ':['00000','00000','00000','00000','00000','00000','00000']
+};
+
+function _pngCrc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) {
+    c ^= buf[i];
+    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+function _pngChunk(type, data) {
+  const t = Buffer.from(type, 'ascii');
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length, 0);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(_pngCrc32(Buffer.concat([t, data])), 0);
+  return Buffer.concat([len, t, data, crc]);
+}
+function renderWatermarkTextPng(rawText, scale) {
+  const zlib = require('zlib');
+  const sc = Math.max(2, Math.min(6, scale || 3));
+  const txt = String(rawText || '@YOUSERS').toUpperCase().replace(/[^A-Z0-9@_.\- ]/g, '').slice(0, 26) || '@YOUSERS';
+  const charW = 6 * sc;
+  const padX = 12, padY = 8;
+  const w = txt.length * charW + padX * 2;
+  const h = 7 * sc + padY * 2;
+  const rgba = Buffer.alloc(w * h * 4, 0);
+  const setPx = (x, y, r, g, b, a) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    const o = (y * w + x) * 4;
+    if (a > rgba[o + 3]) { rgba[o] = r; rgba[o + 1] = g; rgba[o + 2] = b; rgba[o + 3] = a; }
+  };
+  for (let ci = 0; ci < txt.length; ci++) {
+    const glyph = _WM_FONT_5X7[txt[ci]] || _WM_FONT_5X7[' '];
+    const ox = padX + ci * charW;
+    for (let gy = 0; gy < 7; gy++) {
+      for (let gx = 0; gx < 5; gx++) {
+        if (glyph[gy][gx] !== '1') continue;
+        for (let dy = 0; dy < sc; dy++) {
+          for (let dx = 0; dx < sc; dx++) {
+            setPx(ox + gx * sc + dx + 2, padY + gy * sc + dy + 2, 0, 0, 0, 175);
+            setPx(ox + gx * sc + dx, padY + gy * sc + dy, 255, 255, 255, 245);
+          }
+        }
+      }
+    }
+  }
+  const raw = Buffer.alloc((w * 4 + 1) * h);
+  for (let y = 0; y < h; y++) {
+    raw[y * (w * 4 + 1)] = 0;
+    rgba.copy(raw, y * (w * 4 + 1) + 1, y * w * 4, (y + 1) * w * 4);
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8; ihdr[9] = 6; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    _pngChunk('IHDR', ihdr),
+    _pngChunk('IDAT', zlib.deflateSync(raw)),
+    _pngChunk('IEND', Buffer.alloc(0))
+  ]);
+}
+
+function probeDurationSeconds(filePath, fallbackSec) {
+  return new Promise((resolve) => {
+    const { execFile } = require('child_process');
+    const ffmpegBin = require('ffmpeg-static');
+    execFile(ffmpegBin, ['-i', filePath], { timeout: 4000 }, (err, stdout, stderr) => {
+      const m = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(String(stderr || ''));
+      if (m) {
+        const secs = parseInt(m[1], 10) * 3600 + parseInt(m[2], 10) * 60 + parseFloat(m[3]);
+        if (secs > 0) return resolve(secs);
+      }
+      resolve(Number(fallbackSec) || 10);
+    });
+  });
+}
+
+async function ensureLogoFile() {
+  const localLogo = path.join(__dirname, 'public', 'icon-192.png');
+  if (fs.existsSync(localLogo)) return localLogo;
+  const cachedLogo = path.join(os.tmpdir(), 'ys-wm-logo.png');
+  if (fs.existsSync(cachedLogo) && fs.statSync(cachedLogo).size > 200) return cachedLogo;
+  try {
+    const r = await fetch('https://www.tamasha.qd.je/icon-192.png');
+    if (r.ok) {
+      fs.writeFileSync(cachedLogo, Buffer.from(await r.arrayBuffer()));
+      return cachedLogo;
+    }
+  } catch (e) {}
+  return null;
+}
+
+// Instagram-Style Watermarked Video Download Endpoint:
+// During video: YouSeries logo + @USERNAME on right side; Last 2 seconds: darkened screen + centered big logo + @USERNAME
 app.get('/api/films/:id/download', async (req, res) => {
   try {
     const currentUser = getUserFromReq(req);
@@ -10395,16 +10532,15 @@ app.get('/api/films/:id/download', async (req, res) => {
     const videoUrl = await directUrl(f.videoFile, f.storageProvider);
     if (!videoUrl) return res.status(404).json({ error: 'Video file unavailable' });
 
-    const safeUser = String(f.ownerUsername || 'YouSeries').replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 24) || 'YouSeries';
+    const safeUser = String(f.ownerUsername || 'YouSeries').replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 22) || 'YouSeries';
     const dlName = `YouSeries-${safeUser}-${f.id}.mp4`;
 
     const resp = await fetch(videoUrl);
     if (!resp.ok) return res.redirect(videoUrl);
-    const arrBuf = await resp.arrayBuffer();
-    const buf = Buffer.from(arrBuf);
+    const buf = Buffer.from(await resp.arrayBuffer());
 
-    // For large files (>15MB), send immediately with Content-Length so Android DownloadManager never times out
-    if (buf.length > 15 * 1024 * 1024) {
+    // Cap huge files (>20MB) to keep Render RAM fast & safe
+    if (buf.length > 20 * 1024 * 1024) {
       res.setHeader('Content-Disposition', `attachment; filename="${dlName}"`);
       res.setHeader('Content-Type', 'video/mp4');
       res.setHeader('Content-Length', String(buf.length));
@@ -10416,9 +10552,22 @@ app.get('/api/films/:id/download', async (req, res) => {
     const uniq = Date.now() + '-' + Math.random().toString(36).slice(2, 6);
     const inPath = path.join(tmpDir, `wm-in-${uniq}.mp4`);
     const outPath = path.join(tmpDir, `wm-out-${uniq}.mp4`);
+    const txtSmallPath = path.join(tmpDir, `wm-ts-${uniq}.png`);
+    const txtBigPath = path.join(tmpDir, `wm-tb-${uniq}.png`);
     fs.writeFileSync(inPath, buf);
+    fs.writeFileSync(txtSmallPath, renderWatermarkTextPng('@' + safeUser, 3));
+    fs.writeFileSync(txtBigPath, renderWatermarkTextPng('@' + safeUser, 4));
 
-    const wmText = `YouSeries  @${safeUser}`.replace(/[:'\\]/g, '');
+    const [logoPath, durSec] = await Promise.all([
+      ensureLogoFile(),
+      probeDurationSeconds(inPath, f.durationSeconds || 10)
+    ]);
+    const outroStart = Math.max(0.5, Number((durSec - 2.0).toFixed(2)));
+
+    const cleanup = () => {
+      [inPath, outPath, txtSmallPath, txtBigPath].forEach(p => { try { if (fs.existsSync(p)) fs.unlinkSync(p); } catch (e) {} });
+    };
+
     await new Promise((resolve) => {
       let done = false;
       const finish = (ok) => {
@@ -10431,14 +10580,10 @@ app.get('/api/films/:id/download', async (req, res) => {
           res.setHeader('Content-Length', String(sz));
           res.setHeader('Cache-Control', 'no-store');
           const st = fs.createReadStream(outPath);
-          st.on('close', () => {
-            try { fs.unlinkSync(inPath); } catch (e) {}
-            try { fs.unlinkSync(outPath); } catch (e) {}
-          });
+          st.on('close', cleanup);
           st.pipe(res);
         } else {
-          try { fs.unlinkSync(inPath); } catch (e) {}
-          try { fs.unlinkSync(outPath); } catch (e) {}
+          cleanup();
           res.setHeader('Content-Disposition', `attachment; filename="${dlName}"`);
           res.setHeader('Content-Type', 'video/mp4');
           res.setHeader('Content-Length', String(buf.length));
@@ -10447,45 +10592,41 @@ app.get('/api/films/:id/download', async (req, res) => {
         }
         resolve();
       };
-      const killer = setTimeout(() => finish(false), 12000);
-      const logoPath = path.join(__dirname, 'public', 'icon-192.png');
-      const fontCandidates = [
-        '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
-        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-        '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'
-      ];
-      const fontFile = fontCandidates.find(fp => fs.existsSync(fp)) || null;
-      const cmd = ffmpeg(inPath);
-      if (fs.existsSync(logoPath)) {
+
+      const killer = setTimeout(() => finish(false), 45000);
+      const cmd = ffmpeg(inPath).input(txtSmallPath).input(txtBigPath);
+      let filterComplex = '';
+      if (logoPath) {
         cmd.input(logoPath);
-        const filterStr = fontFile
-          ? `[1:v]scale=48:48,format=rgba,colorchannelmixer=aa=0.88[wm];[0:v][wm]overlay=W-w-16:H-h-16,drawtext=fontfile='${fontFile}':text='${wmText}':fontcolor=white@0.9:fontsize=18:box=1:boxcolor=black@0.5:boxborderw=6:x=W-tw-72:y=H-th-24`
-          : `[1:v]scale=56:56,format=rgba,colorchannelmixer=aa=0.88[wm];[0:v][wm]overlay=W-w-16:H-h-16`;
-        cmd.outputOptions([
-          '-filter_complex', filterStr,
-          '-c:v', 'libx264',
-          '-preset', 'ultrafast',
-          '-crf', '26',
-          '-c:a', 'copy',
-          '-movflags', '+faststart'
-        ]);
-      } else if (fontFile) {
-        cmd.outputOptions([
-          '-vf', `drawtext=fontfile='${fontFile}':text='${wmText}':fontcolor=white@0.88:fontsize=22:box=1:boxcolor=black@0.5:boxborderw=8:x=w-tw-16:y=h-th-16`,
-          '-c:v', 'libx264',
-          '-preset', 'ultrafast',
-          '-crf', '26',
-          '-c:a', 'copy',
-          '-movflags', '+faststart'
-        ]);
+        filterComplex =
+          `[3:v]split=2[lgA][lgB];` +
+          `[lgA]scale=48:48,format=rgba,colorchannelmixer=aa=0.92[lgSm];` +
+          `[lgB]scale=104:104,format=rgba,colorchannelmixer=aa=0.98[lgBg];` +
+          `[0:v][lgSm]overlay=W-w-18:H*0.24:enable='lt(t,${outroStart})'[v1];` +
+          `[v1][1:v]overlay=W-w-14:H*0.24+54:enable='lt(t,${outroStart})'[v2];` +
+          `[v2]drawbox=x=0:y=0:w=iw:h=ih:color=black@0.72:t=fill:enable='gte(t,${outroStart})'[v3];` +
+          `[v3][lgBg]overlay=(W-w)/2:(H-h)/2-36:enable='gte(t,${outroStart})'[v4];` +
+          `[v4][2:v]overlay=(W-w)/2:(H/2)+34:enable='gte(t,${outroStart})'[vout]`;
       } else {
-        clearTimeout(killer);
-        finish(false);
-        return;
+        filterComplex =
+          `[0:v][1:v]overlay=W-w-14:H*0.26:enable='lt(t,${outroStart})'[v1];` +
+          `[v1]drawbox=x=0:y=0:w=iw:h=ih:color=black@0.72:t=fill:enable='gte(t,${outroStart})'[v2];` +
+          `[v2][2:v]overlay=(W-w)/2:(H-h)/2:enable='gte(t,${outroStart})'[vout]`;
       }
-      cmd
+
+      cmd.outputOptions([
+        '-filter_complex', filterComplex,
+        '-map', '[vout]',
+        '-map', '0:a?',
+        '-c:v', 'libx264',
+        '-preset', 'ultrafast',
+        '-crf', '28',
+        '-threads', '2',
+        '-c:a', 'copy',
+        '-movflags', '+faststart'
+      ])
         .on('end', () => { clearTimeout(killer); finish(true); })
-        .on('error', (err) => { console.error('Watermark ffmpeg error:', err && err.message); clearTimeout(killer); finish(false); })
+        .on('error', (err) => { console.error('Instagram watermark ffmpeg error:', err && err.message); clearTimeout(killer); finish(false); })
         .save(outPath);
     });
   } catch (err) {
