@@ -7745,21 +7745,33 @@ async function deleteCurrentShort(){
   }
 }
 
-function downloadVideoWithWatermark(filmId){
+async function downloadVideoWithWatermark(filmId){
   const film = (allFilms || []).find(f => f.id === filmId);
   if (!film || film.type === 'photo') {
     if (film && film.posterUrl) window.open(film.posterUrl, '_blank');
     return;
   }
-  showToast('Downloading video with YouSeries watermark...');
-  const dlUrl = location.origin + '/api/films/' + encodeURIComponent(film.id) + '/download';
+  if (!currentUser) { window.location.href = '/login'; return; }
+  showToast('Preparing video download...');
+  let dlUrl = location.origin + '/api/films/' + encodeURIComponent(film.id) + '/download';
+  try {
+    const tRes = await fetch('/api/films/' + encodeURIComponent(film.id) + '/download-token', { method: 'POST' });
+    const tData = await tRes.json().catch(() => ({}));
+    if (tRes.ok && tData.downloadUrl) dlUrl = location.origin + tData.downloadUrl;
+  } catch (e) {}
   try {
     if (window.median && window.median.share && typeof window.median.share.downloadFile === 'function') {
       window.median.share.downloadFile({ url: dlUrl });
       return;
     }
   } catch (e) {}
-  window.location.href = dlUrl;
+  const a = document.createElement('a');
+  a.href = dlUrl;
+  a.download = 'YouSeries-' + (film.ownerUsername || 'video') + '.mp4';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => a.remove(), 1500);
 }
 function downloadCurrentShort(){
   if (currentShortId) downloadVideoWithWatermark(currentShortId);
