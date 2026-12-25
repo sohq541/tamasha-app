@@ -10355,11 +10355,39 @@ ${videoUrl && !isPrivate ? `<meta property="og:video" content="${escMetaAttr(vid
   } catch (err) { res.status(500).send('Preview unavailable'); }
 });
 
-// Watermarked Video Download Endpoint (burns "YouSeries · @username" corner watermark via FFmpeg with safe fallback)
+const DOWNLOAD_TOKENS = new Map();
+function issueDownloadToken(filmId, userId) {
+  const tok = crypto.randomBytes(16).toString('hex');
+  DOWNLOAD_TOKENS.set(tok, { filmId: String(filmId), userId: String(userId), exp: Date.now() + 5 * 60 * 1000 });
+  if (DOWNLOAD_TOKENS.size > 500) {
+    const now = Date.now();
+    for (const [k, v] of DOWNLOAD_TOKENS.entries()) if (v.exp < now) DOWNLOAD_TOKENS.delete(k);
+  }
+  return tok;
+}
+function isValidDownloadToken(tok, filmId) {
+  if (!tok) return false;
+  const entry = DOWNLOAD_TOKENS.get(String(tok));
+  if (!entry) return false;
+  if (Date.now() > entry.exp) { DOWNLOAD_TOKENS.delete(String(tok)); return false; }
+  return entry.filmId === String(filmId);
+}
+
+app.post('/api/films/:id/download-token', async (req, res) => {
+  const currentUser = getUserFromReq(req);
+  if (!currentUser) return res.status(401).json({ error: 'Please log in to download videos.' });
+  const tok = issueDownloadToken(req.params.id, currentUser.id);
+  res.json({ downloadUrl: `/api/films/${encodeURIComponent(req.params.id)}/download?dt=${encodeURIComponent(tok)}` });
+});
+
+// Watermarked Video Download Endpoint (supports cookie OR signed token for Android DownloadManager + Content-Length)
 app.get('/api/films/:id/download', async (req, res) => {
   try {
     const currentUser = getUserFromReq(req);
-    if (!currentUser) return res.redirect('/login');
+    const dt = req.query && req.query.dt;
+    if (!currentUser && !isValidDownloadToken(dt, req.params.id)) {
+      return res.redirect('/login');
+    }
     const films = await readFilms();
     const f = films.find(x => x.id === req.params.id);
     if (!f || !f.videoFile) return res.status(404).json({ error: 'Video not found' });
@@ -10375,10 +10403,12 @@ app.get('/api/films/:id/download', async (req, res) => {
     const arrBuf = await resp.arrayBuffer();
     const buf = Buffer.from(arrBuf);
 
-    // For very large files (>22MB), stream directly to keep Render RAM fast & safe
-    if (buf.length > 22 * 1024 * 1024) {
+    // For large files (>15MB), send immediately with Content-Length so Android DownloadManager never times out
+    if (buf.length > 15 * 1024 * 1024) {
       res.setHeader('Content-Disposition', `attachment; filename="${dlName}"`);
       res.setHeader('Content-Type', 'video/mp4');
+      res.setHeader('Content-Length', String(buf.length));
+      res.setHeader('Cache-Control', 'no-store');
       return res.send(buf);
     }
 
@@ -10395,8 +10425,11 @@ app.get('/api/films/:id/download', async (req, res) => {
         if (done) return;
         done = true;
         if (ok && fs.existsSync(outPath) && fs.statSync(outPath).size > 1024) {
+          const sz = fs.statSync(outPath).size;
           res.setHeader('Content-Disposition', `attachment; filename="${dlName}"`);
           res.setHeader('Content-Type', 'video/mp4');
+          res.setHeader('Content-Length', String(sz));
+          res.setHeader('Cache-Control', 'no-store');
           const st = fs.createReadStream(outPath);
           st.on('close', () => {
             try { fs.unlinkSync(inPath); } catch (e) {}
@@ -10408,11 +10441,13 @@ app.get('/api/films/:id/download', async (req, res) => {
           try { fs.unlinkSync(outPath); } catch (e) {}
           res.setHeader('Content-Disposition', `attachment; filename="${dlName}"`);
           res.setHeader('Content-Type', 'video/mp4');
+          res.setHeader('Content-Length', String(buf.length));
+          res.setHeader('Cache-Control', 'no-store');
           res.send(buf);
         }
         resolve();
       };
-      const killer = setTimeout(() => finish(false), 28000);
+      const killer = setTimeout(() => finish(false), 12000);
       const logoPath = path.join(__dirname, 'public', 'icon-192.png');
       const fontCandidates = [
         '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
