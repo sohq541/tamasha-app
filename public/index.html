@@ -2536,7 +2536,7 @@ body.app-scroll-locked {
 [id*="Overlay"], [id*="overlay"], [id*="Modal"], [id*="modal"], .sheet, .sheet-body, .overlay, .modal {
   overscroll-behavior: contain !important;
 }
-.mu-card-open{position:relative;z-index:80 !important;}
+.mu-card-open{position:relative;z-index:500 !important;}
 .mu-kebab-wrap{position:relative;display:inline-flex;align-items:center;flex-shrink:0;margin-left:auto;}
 .mu-kebab-btn{
   width:32px;height:32px;border-radius:9px;
@@ -2550,7 +2550,7 @@ body.app-scroll-locked {
   display:none;position:absolute;top:calc(100% + 6px);right:0;
   min-width:190px;background:var(--panel);
   border:1px solid var(--gold-line);border-radius:12px;padding:6px;
-  box-shadow:0 12px 32px rgba(0,0,0,0.38);z-index:200;
+  box-shadow:0 12px 32px rgba(0,0,0,0.38);z-index:999;
   flex-direction:column;gap:2px;
 }
 html[data-theme="light"] .mu-kebab-menu{
@@ -3830,7 +3830,7 @@ function clearUploadCollab(){
 }
 function openCollabSheet(filmId){
   if (!currentUser) { window.location.href = '/login'; return; }
-  const film = (currentFilm && currentFilm.id === filmId ? currentFilm : null) || allFilms.find(f => f.id === filmId);
+  const film = (currentFilm && currentFilm.id === filmId ? currentFilm : null) || allFilms.find(f => f.id === filmId) || (typeof myUploadsData !== 'undefined' && myUploadsData.find(f => f.id === filmId));
   if (!film || film.ownerId !== currentUser.id) { showToast('Only the post owner can set the collab'); return; }
   collabTargetId = filmId;
   let status = 'No collabs yet. When you invite a user and they accept, the post will show on both profiles.';
@@ -3997,6 +3997,7 @@ function switchTab(tab){
   activeMainTab = tab;
   closeAllOverlays();
   if (tab !== 'shorts') shortsReturnTo = null;
+  if (tab !== 'profile' && typeof profileGridHistory !== 'undefined') profileGridHistory = [];
   if (tab !== 'home') {
     document.querySelectorAll('#grid video').forEach(v => {
       try { v.pause(); } catch (e) {}
@@ -10885,7 +10886,7 @@ function openStoryUploadModal(){
   }
   updateStoryStudioLivePreview();
   bumpOverlayZ('storyUploadOverlay');
-  document.getElementById('storyUploadOverlay').classList.add('open');
+  const _stOv = document.getElementById('storyUploadOverlay'); _stOv.classList.add('open'); bumpOverlayZ(_stOv);
 }
 function closeStoryUploadModal(){
   stopSong(true);
@@ -11478,10 +11479,14 @@ let topOverlayZIndex = 210;
 function bumpOverlayZ(el){
   if (typeof el === 'string') el = document.getElementById(el);
   if (!el) return;
-  const openOverlays = document.querySelectorAll('.sheet-overlay.open, .chat-full-overlay.open, .modal-overlay.open, .story-viewer-overlay.open, .story-views-overlay.open');
-  if (openOverlays.length <= 1) topOverlayZIndex = 210;
-  const curZ = parseInt(window.getComputedStyle(el).zIndex, 10) || 210;
-  topOverlayZIndex = Math.max(topOverlayZIndex + 1, curZ);
+  let maxZ = 340;
+  document.querySelectorAll('.open').forEach(o => {
+    if (o === el) return;
+    const z = parseInt(window.getComputedStyle(o).zIndex, 10);
+    if (!isNaN(z) && z > maxZ && z < 90000) maxZ = z;
+  });
+  const curZ = parseInt(window.getComputedStyle(el).zIndex, 10) || 340;
+  topOverlayZIndex = Math.max(maxZ + 4, curZ, 345);
   el.style.zIndex = String(topOverlayZIndex);
 }
 function pauseHomeFeedMedia(){
@@ -15133,7 +15138,7 @@ function openUploadModal(){
   goIgUploadStep(1);
   syncIgUploadSongUI();
   bumpOverlayZ('uploadModalOverlay');
-  document.getElementById('uploadModalOverlay').classList.add('open');
+  const _upOv = document.getElementById('uploadModalOverlay'); _upOv.classList.add('open'); bumpOverlayZ(_upOv);
 }
 
 function closeUploadModal(){
@@ -15956,6 +15961,7 @@ async function openMyUploadsManager(){
   pauseFeedMedia();
   myUploadsBulkMode = false;
   myUploadsSelected.clear();
+  if (typeof myUploadsFilterHistory !== 'undefined') myUploadsFilterHistory = [];
   myUploadsSearch = '';
   const sEl = document.getElementById('myUploadsSearchInput');
   if (sEl) sEl.value = '';
@@ -15969,6 +15975,7 @@ function closeMyUploadsManager(){
   if (ov) ov.classList.remove('open');
   myUploadsBulkMode = false;
   myUploadsSelected.clear();
+  if (typeof myUploadsFilterHistory !== 'undefined') myUploadsFilterHistory = [];
 }
 
 let myUploadsFilterHistory = [];
