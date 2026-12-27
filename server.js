@@ -409,6 +409,8 @@ async function notifyMentions(text, fromUser, context) {
 async function decorateNewFilm(newFilm, body, currentUser) {
   const users = await readUsers();
   newFilm.mentions = findMentionedUsers((newFilm.title || '') + ' ' + (newFilm.description || ''), users);
+  if (body && body.audioSourceId) newFilm.audioSourceId = String(body.audioSourceId).trim().slice(0, 64);
+  if (body && body.audioTitle) newFilm.audioTitle = String(body.audioTitle).trim().slice(0, 90);
   const raw = String((body && body.collabUsername) || '').trim().replace(/^@/, '');
   if (raw && currentUser) {
     const target = users.find(u => (u.username || '').toLowerCase() === raw.toLowerCase());
@@ -2161,6 +2163,8 @@ app.get('/api/accounts', async (req, res) => {
   try {
     const cur = getUserFromReq(req);
     const users = await readUsers();
+    const meUser = users.find(u => u.id === currentUser.id);
+    const pinnedSet = new Set(Array.isArray(meUser && meUser.pinnedConvoIds) ? meUser.pinnedConvoIds : []);
     const directUrl = makeDirectUrlCache();
     const buildAcc = async (id, fallbackUsername, isCurrent) => {
       const u = users.find(x => x.id === id);
@@ -3187,6 +3191,8 @@ app.post('/api/films', (req, res, next) => {
     const newFilm = {
       id, title, year: year || '', language: language || '', genre: genre || '',
       description: description || '', videoFile: videoKey, posterFile: posterKey, mediaHash: videoHash,
+      audioSourceId: (req.body && req.body.audioSourceId) ? String(req.body.audioSourceId).trim().slice(0, 64) : null,
+      audioTitle: (req.body && req.body.audioTitle) ? String(req.body.audioTitle).trim().slice(0, 90) : null,
       type: type === 'short' ? 'short' : 'film',
       isSensitive: toBool(isSensitive),
       hashtags: extractHashtags(title + ' ' + (description || '')),
@@ -3847,9 +3853,11 @@ app.post('/api/films/:id/comments', async (req, res) => {
     const currentUser = getUserFromReq(req);
     if (!currentUser) return res.status(401).json({ error: 'Please log in to comment' });
 
-    const { text } = req.body;
-    if (!text || !text.trim()) return res.status(400).json({ error: 'Please write a comment' });
-    if (await findBannedWord(text)) return res.status(400).json({ error: 'This comment contains a word that is not allowed' });
+    const { text, gifUrl } = req.body || {};
+    const cleanText = String(text || '').trim().slice(0, 500);
+    const cleanGif = (typeof gifUrl === 'string' && /^https:\/\//i.test(gifUrl.trim())) ? gifUrl.trim().slice(0, 600) : null;
+    if (!cleanText && !cleanGif) return res.status(400).json({ error: 'Please write a comment or pick a GIF' });
+    if (cleanText && await findBannedWord(cleanText)) return res.status(400).json({ error: 'This comment contains a word that is not allowed' });
 
     const films = await readFilms();
     const f = films.find(x => x.id === req.params.id);
@@ -3868,33 +3876,16 @@ app.post('/api/films/:id/comments', async (req, res) => {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       userId: currentUser.id,
       name: currentUser.username,
-      text: text.trim().slice(0, 500),
+      text: cleanText,
+      gifUrl: cleanGif,
       superThanks,
       createdAt: new Date().toISOString()
     };
     comment.mentions = findMentionedUsers(comment.text, await readUsers());
     f.comments.push(comment);
     await writeFilms(films);
-    if (/@ask\s*ai\b/i.test(comment.text)) {
-      const filmIdSnap = f.id;
-      const postCtx = `Post Title: "${f.title || ''}" | Type: ${f.type || 'video'} | Creator: @${f.ownerUsername || 'user'} | Views: ${f.views || 0} | Likes: ${f.likes || 0} | Description: "${(f.description || '').slice(0, 300)}"`;
-      generateInlineMentionReply(comment.text, postCtx).then(async aiText => {
-        if (!aiText) return;
-        const freshFilms = await readFilms();
-        const tf = freshFilms.find(x => x.id === filmIdSnap);
-        if (!tf) return;
-        if (!Array.isArray(tf.comments)) tf.comments = [];
-        tf.comments.push({
-          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-          userId: AI_ASSISTANT_ID,
-          name: 'Ask AI 🤖',
-          text: '@' + currentUser.username + ' ' + aiText.slice(0, 460),
-          createdAt: new Date().toISOString()
-        });
-        await writeFilms(freshFilms);
-      }).catch(() => {});
-    }
-    if (checkSpamAndRecord(currentUser.id, comment.text)) {
+
+    if (comment.text && checkSpamAndRecord(currentUser.id, comment.text)) {
       const reports = await readReports();
       const already = reports.some(r => r.reason === 'auto-spam' && r.status === 'pending' && r.targetOwnerId === currentUser.id
         && r.targetPreview === comment.text && Date.now() - new Date(r.createdAt).getTime() < 10 * 60 * 1000);
@@ -3915,6 +3906,9 @@ app.post('/api/films/:id/comments', async (req, res) => {
       await notify(f.ownerId, { type: 'film_comment', fromUserId: currentUser.id, fromUsername: currentUser.username, filmId: f.id, message: `@${currentUser.username} commented on your "${f.title}"` });
     }
     await notifyMentions(comment.text, currentUser, { filmId: f.id, label: `in a comment on "${f.title}"` });
+    if (/@ask\s*ai\b/i.test(comment.text || '')) {
+      handleAskAiCommentMention(f.id, comment, currentUser).catch(e => console.error('askai comment err:', e.message));
+    }
     res.status(201).json(comment);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -4261,6 +4255,35 @@ app.post('/api/stories', (req, res, next) => {
       };
     }
     if (storyAdjust) newStory.adjust = storyAdjust;
+    if (req.body.interactiveSticker) {
+      try {
+        const st = typeof req.body.interactiveSticker === 'string' ? JSON.parse(req.body.interactiveSticker) : req.body.interactiveSticker;
+        if (st && typeof st === 'object') {
+          if (st.type === 'question' && st.prompt) {
+            newStory.interactiveSticker = { type: 'question', prompt: String(st.prompt).trim().slice(0, 120) };
+            newStory.stickerResponses = [];
+          } else if (st.type === 'quiz' && st.question && Array.isArray(st.options) && st.options.length >= 2) {
+            const opts = st.options.map(o => String(o || '').trim().slice(0, 60)).filter(Boolean).slice(0, 4);
+            if (opts.length >= 2) {
+              newStory.interactiveSticker = {
+                type: 'quiz',
+                question: String(st.question).trim().slice(0, 120),
+                options: opts,
+                correctIndex: Math.max(0, Math.min(opts.length - 1, parseInt(st.correctIndex, 10) || 0))
+              };
+              newStory.stickerResponses = [];
+            }
+          } else if (st.type === 'slider' && st.prompt) {
+            newStory.interactiveSticker = {
+              type: 'slider',
+              prompt: String(st.prompt).trim().slice(0, 100),
+              emoji: String(st.emoji || '🔥').trim().slice(0, 8)
+            };
+            newStory.stickerResponses = [];
+          }
+        }
+      } catch (e) {}
+    }
     if (req.body.poll) {
       try {
         const p = JSON.parse(req.body.poll);
@@ -4414,7 +4437,7 @@ app.get('/api/stories', async (req, res) => {
         const isLikedByMe = !!(currentUser && (likesArr.includes(currentUser.id) || (s.comments || []).some(c => c && c.userId === currentUser.id && c.text && c.text.trim() === '❤️')));
         return {
           id: s.id, ownerId: s.ownerId, ownerUsername: s.ownerUsername,
-          mediaType: s.mediaType, textOverlay: s.textOverlay, song: s.song, adjust: s.adjust, poll: s.poll || null, closeFriendsOnly: !!s.closeFriendsOnly, createdAt: s.createdAt,
+          mediaType: s.mediaType, textOverlay: s.textOverlay, song: s.song, adjust: s.adjust, poll: s.poll || null, interactiveSticker: s.interactiveSticker || null, stickerResponses: Array.isArray(s.stickerResponses) ? s.stickerResponses : [], closeFriendsOnly: !!s.closeFriendsOnly, createdAt: s.createdAt,
           mediaUrl: await directUrl(s.mediaFile, s.storageProvider),
           viewCount: (s.views || []).length,
           likeCount: likesArr.length,
@@ -4827,7 +4850,7 @@ app.get('/api/me/stories', async (req, res) => {
     const filtered = includeArchive ? allMine : allMine.filter(isStoryActive);
     const directUrl = makeDirectUrlCache();
     const out = await Promise.all(filtered.slice().reverse().map(async s => ({
-      id: s.id, mediaType: s.mediaType, textOverlay: s.textOverlay, song: s.song, adjust: s.adjust, poll: s.poll || null, createdAt: s.createdAt,
+      id: s.id, mediaType: s.mediaType, textOverlay: s.textOverlay, song: s.song, adjust: s.adjust, poll: s.poll || null, interactiveSticker: s.interactiveSticker || null, stickerResponses: Array.isArray(s.stickerResponses) ? s.stickerResponses : [], createdAt: s.createdAt,
       mediaUrl: await directUrl(s.mediaFile, s.storageProvider),
       viewCount: (s.views || []).length,
       likeCount: (s.likes || []).length,
@@ -4911,8 +4934,8 @@ app.get('/api/users/:id/highlights', async (req, res) => {
       const cover = validStories[0] || null;
       return {
         id: h.id, title: h.title, storyCount: validStories.length,
-        coverMediaType: cover ? (cover.mediaType || 'photo') : 'photo',
-        coverUrl: cover ? await directUrl(cover.mediaFile, cover.storageProvider) : null
+        coverMediaType: h.coverKey ? 'photo' : (cover ? (cover.mediaType || 'photo') : 'photo'),
+        coverUrl: h.coverKey ? await directUrl(h.coverKey, h.coverStorageProvider || 'r2') : (cover ? await directUrl(cover.mediaFile, cover.storageProvider) : null)
       };
     }));
     res.json({ highlights: out });
@@ -4936,7 +4959,7 @@ app.get('/api/highlights/:id', async (req, res) => {
       const likesArr = Array.isArray(s.likes) ? s.likes : [];
       return {
         id: s.id, ownerId: s.ownerId, ownerUsername: s.ownerUsername,
-        mediaType: s.mediaType, textOverlay: s.textOverlay, song: s.song, adjust: s.adjust, poll: s.poll || null, createdAt: s.createdAt,
+        mediaType: s.mediaType, textOverlay: s.textOverlay, song: s.song, adjust: s.adjust, poll: s.poll || null, interactiveSticker: s.interactiveSticker || null, stickerResponses: Array.isArray(s.stickerResponses) ? s.stickerResponses : [], createdAt: s.createdAt,
         mediaUrl: await directUrl(s.mediaFile, s.storageProvider),
         viewCount: (s.views || []).length,
         likeCount: likesArr.length,
@@ -5128,11 +5151,15 @@ async function enrichMessage(m, directUrl, usersList) {
     reactions: m.reactions || {},
     poll: m.poll || null,
     vanish: !!m.vanish,
+    viewOnce: !!m.viewOnce,
+    viewOnceOpened: !!m.viewOnceOpened,
     recommendedPosts: Array.isArray(m.recommendedPosts) ? m.recommendedPosts : null,
     aiSuggestions: Array.isArray(m.aiSuggestions) ? m.aiSuggestions : null
   };
   if (!m.unsent && m.mediaKey && (m.type === 'photo' || m.type === 'video' || m.type === 'voice')) {
-    out.mediaUrl = await directUrl(m.mediaKey, m.storageProvider || 'gdrive');
+    if (!(m.viewOnce && m.viewOnceOpened)) {
+      out.mediaUrl = await directUrl(m.mediaKey, m.storageProvider || 'gdrive');
+    }
   }
   if (!m.unsent && (m.type === 'short' || m.type === 'collab_invite')) {
     out.shortId = m.shortId;
@@ -5598,7 +5625,7 @@ async function resolveSharedPostMedia(msg, overrideText) {
 
 const MEDIA_FOLLOWUP_RE = /\b(photo|image|pic|picture|video|reel|short|clip|post|media|isko|iske|isme|ispe|is\s+photo|is\s+video|ye\s+kaun|yeh\s+kaun|kaun\s+hai|kya\s+hai|naam\s+kya|naam\s+batao|explain|samjhao|describe|identify|pebchano|pehchano|bheja|bheji|upar\s+wali|upar\s+wale|pichli|last)\b/i;
 
-async function callAiAssistant(recentMessages, currentUserId) {
+async function callAiAssistant(recentMessages, currentUserId, aiMode = 'default') {
   if (!GROQ_API_KEY) {
     return "Groq API key is not set. Please add GROQ_API_KEY.";
   }
@@ -5669,7 +5696,7 @@ async function callAiAssistant(recentMessages, currentUserId) {
   if (!history.length) return "Hi! I’m Ask AI. You can ask me anything.";
 
   const latestUserText = history[history.length - 1].content;
-  const wantsCoach = /\b(grow|growth|profile|views|followers|analytics|coach|reach|viral|mera account|meri post|tips|kaise badhaye)\b/i.test(latestUserText);
+  const wantsCoach = aiMode === 'audit' || aiMode === 'creator' || /\b(grow|growth|profile|views|followers|analytics|coach|reach|viral|mera account|meri post|tips|kaise badhaye)\b/i.test(latestUserText);
   const [webData, siteData, coachData] = await Promise.all([
     getLiveWebContext(latestUserText),
     aiSiteContext(latestUserText),
@@ -5688,6 +5715,15 @@ async function callAiAssistant(recentMessages, currentUserId) {
       role: 'system',
       content: `[Live Web Context]:\n${webData}`
     });
+  }
+  const AI_MODE_RULES = {
+    creator: 'ACTIVE MODE: Creator Coach. Give viral hooks, Reel script ideas, retention tips, and actionable creator growth advice in crisp Hinglish.',
+    funny: 'ACTIVE MODE: Funny Dost. Reply like a witty, playful Hinglish friend with light humor and punchy banter while still being helpful.',
+    tutor: 'ACTIVE MODE: Study Tutor. Explain clearly step-by-step like a patient, structured teacher using simple examples.',
+    audit: 'ACTIVE MODE: Profile Auditor. Analyze the user\'s profile, bio, posting cadence, views, and engagement, and give 3-5 concrete, numbered improvements.'
+  };
+  if (aiMode && AI_MODE_RULES[aiMode]) {
+    messages.push({ role: 'system', content: AI_MODE_RULES[aiMode] });
   }
   messages.push(...history);
 
@@ -5743,7 +5779,7 @@ async function ensureAiConversation(userId){
   return convo;
 }
 
-async function triggerAiReply(conversationId, currentUserId){
+async function triggerAiReply(conversationId, currentUserId, aiMode = 'default'){
   return gdWithLock('ai:' + conversationId, async () => {
   try {
     const messages = await readChatMessages(conversationId);
@@ -5751,7 +5787,7 @@ async function triggerAiReply(conversationId, currentUserId){
     const lastUserText = (lastUserMsg && lastUserMsg.text) || '';
     const isMediaTurn = Boolean(lastUserMsg && (lastUserMsg.type === 'short' || lastUserMsg.mediaKey));
     const [replyText, recPosts] = await Promise.all([
-      callAiAssistant(messages, currentUserId),
+      callAiAssistant(messages, currentUserId, aiMode),
       isMediaTurn ? Promise.resolve(null) : aiFindRecommendedPosts(lastUserText)
     ]);
     const isErrorReply = /^(Media samajhne me|Abhi is media ko scan|Could not reply|Error:)/i.test(String(replyText || ''));
@@ -5968,7 +6004,11 @@ app.get('/api/conversations', async (req, res) => {
           unreadCount
         };
       }));
-    const out = outRaw.filter(Boolean).sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+    const convoMap = new Map(list.map(c => [c.id, c]));
+    const out = outRaw.filter(Boolean).map(item => {
+      const rawC = convoMap.get(item.id);
+      return { ...item, pinned: pinnedSet.has(item.id), theme: (rawC && rawC.theme) || 'default' };
+    }).sort((a, b) => ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || (new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0)));
     res.json({ conversations: out });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -6024,6 +6064,7 @@ app.get('/api/conversations/with/:userId', async (req, res) => {
     res.json({
       id: convo.id,
       vanishMode: !!convo.vanishMode,
+      theme: convo.theme || 'default',
       streakDays: streakInfo.streakDays,
       streakActiveToday: streakInfo.streakActiveToday,
       otherUser: {
@@ -6456,7 +6497,7 @@ app.get('/api/conversations/:id/messages', async (req, res) => {
       otherOnline = isUserOnline(users.find(u => u.id === otherId));
     }
     const streakInfo = computeConversationStreak(raw);
-    res.json({ messages, otherTyping: otherId ? isOtherTyping(convo.id, otherId) : false, otherOnline, vanishMode: !!convo.vanishMode, streakDays: streakInfo.streakDays });
+    res.json({ messages, otherTyping: otherId ? isOtherTyping(convo.id, otherId) : false, otherOnline, vanishMode: !!convo.vanishMode, theme: convo.theme || 'default', streakDays: streakInfo.streakDays });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -6568,6 +6609,9 @@ app.post('/api/conversations/:id/messages', (req, res, next) => {
       poll: pollData,
       replyTo,
       vanish: !!(convo.vanishMode || toBool(req.body && req.body.vanish)),
+      viewOnce: !!((type === 'photo' || type === 'video') && toBool(req.body && req.body.viewOnce)),
+      viewOnceOpened: false,
+      viewOnceOpenedAt: null,
       createdAt: new Date().toISOString(), editedAt: null,
       deletedFor: [], unsent: false, readBy: [req.currentUser.id]
     };
@@ -6626,7 +6670,7 @@ app.post('/api/conversations/:id/messages', (req, res, next) => {
     } else {
       const otherId = convo.participants.find(p => p !== req.currentUser.id);
       if (otherId === AI_ASSISTANT_ID) {
-        triggerAiReply(convo.id, req.currentUser.id).catch(() => {});
+        triggerAiReply(convo.id, req.currentUser.id, (req.body && req.body.aiMode) || 'default').catch(() => {});
       } else if (otherId) {
         await notify(otherId, {
           type: 'message', fromUserId: req.currentUser.id, fromUsername: req.currentUser.username,
@@ -9795,6 +9839,28 @@ app.get('/api/ads/active', async (req, res) => {
       });
     }
     if (dirty) await writeAdsList(ads);
+    // Ad-Free for Creator Pro (verified + VIP Ring) & Smart Targeting via For You interestProfile
+    const viewer = getUserFromReq(req);
+    if (viewer && active.length > 0) {
+      const users = await readUsers().catch(() => []);
+      const me = users.find(u => u.id === viewer.id);
+      if (me && me.verified && me.vipRing && me.vipRing !== 'none') {
+        return res.json({ ads: [] });
+      }
+      const ip = me && me.interestProfile;
+      if (ip) {
+        active.sort((a, b) => {
+          const scoreAd = (x) => {
+            let sc = 0;
+            const raw = ads.find(r => r.id === x.id) || {};
+            if (raw.targetGenre && raw.targetGenre !== 'all' && ip.genres && ip.genres[raw.targetGenre]) sc += Number(ip.genres[raw.targetGenre]) * 3;
+            if (raw.targetLanguage && raw.targetLanguage !== 'all' && ip.languages && ip.languages[raw.targetLanguage]) sc += Number(ip.languages[raw.targetLanguage]) * 3;
+            return sc;
+          };
+          return scoreAd(b) - scoreAd(a);
+        });
+      }
+    }
     res.json({ ads: active });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -9897,6 +9963,8 @@ app.post('/api/ads/create', upload.fields([{ name: 'media', maxCount: 1 }, { nam
       ctaText,
       targetUrl,
       goal,
+      targetGenre: String(body.targetGenre || 'all').trim().toLowerCase().slice(0, 32),
+      targetLanguage: String(body.targetLanguage || 'all').trim().toLowerCase().slice(0, 32),
       planType,
       dailyBudget,
       days,
@@ -10646,6 +10714,416 @@ app.get('/api/films/:id/download', async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: 'Download failed' });
   }
+});
+
+
+// ==================== @ASKAI IN COMMENTS, BLUE TICK 3-DAY EXPIRY REMINDER, USER AD PAUSE/RESUME ====================
+async function handleAskAiCommentMention(filmId, userComment, commenter) {
+  if (!GROQ_API_KEY) return;
+  const films = await readFilms();
+  const f = films.find(x => x.id === filmId);
+  if (!f) return;
+  const question = String(userComment.text || '').replace(/@ask\s*ai\b/ig, '').trim() || 'Is post ke baare me short summary batao.';
+  const sysPrompt = 'Tum "Ask AI" ho (YouSeries / TAMASHA app ka AI assistant). User ne ek video/photo ke comment me @askai tag karke sawaal poocha hai. Short, helpful aur friendly Hinglish me 1-3 lines ka jawab do.';
+  const userCtx = `Post Title: ${f.title || ''}\nType: ${f.type || 'film'}\nCreator: @${f.ownerUsername || 'creator'}\nGenre: ${f.genre || 'N/A'}\nLanguage: ${f.language || 'N/A'}\nDescription: ${(f.description || '').slice(0, 300)}\n\nUser (@${commenter.username}) asks: ${question}`;
+  const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + GROQ_API_KEY },
+    body: JSON.stringify({
+      model: 'llama-3.3-70b-versatile',
+      temperature: 0.5,
+      max_tokens: 180,
+      messages: [
+        { role: 'system', content: sysPrompt },
+        { role: 'user', content: userCtx }
+      ]
+    })
+  });
+  if (!resp.ok) return;
+  const data = await resp.json();
+  const replyText = String(data?.choices?.[0]?.message?.content || '').trim().slice(0, 450);
+  if (!replyText) return;
+  const latestFilms = await readFilms();
+  const target = latestFilms.find(x => x.id === filmId);
+  if (!target) return;
+  if (!Array.isArray(target.comments)) target.comments = [];
+  target.comments.push({
+    id: 'aic_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    userId: AI_ASSISTANT_ID,
+    name: 'Ask AI',
+    verified: true,
+    text: `@${commenter.username} ${replyText}`,
+    createdAt: new Date().toISOString()
+  });
+  await writeFilms(latestFilms);
+  feedVer++;
+  notify(commenter.id, {
+    type: 'film_comment',
+    fromUserId: AI_ASSISTANT_ID,
+    fromUsername: 'Ask AI',
+    filmId: target.id,
+    message: `🤖 Ask AI replied to your comment on "${target.title}"`
+  }).catch(() => {});
+}
+
+async function checkBlueTickExpiryReminders() {
+  try {
+    const users = await readUsers();
+    const now = Date.now();
+    const threeDaysMs = 3 * 24 * 60 * 60 * 1000;
+    let dirty = false;
+    for (const u of users) {
+      if (!u.verified || u.blueFree || !u.blueUntil) continue;
+      const untilTs = Number(u.blueUntil);
+      const leftMs = untilTs - now;
+      if (leftMs > 0 && leftMs <= threeDaysMs && String(u.blueExpiryRemindedFor || '') !== String(untilTs)) {
+        const daysLeft = Math.max(1, Math.ceil(leftMs / 86400000));
+        u.blueExpiryRemindedFor = String(untilTs);
+        dirty = true;
+        const msg = `⏳ Your Blue Tick badge expires in ${daysLeft} day${daysLeft > 1 ? 's' : ''} (${new Date(untilTs).toLocaleDateString()}). Renew anytime in Settings → Blue Tick!`;
+        notify(u.id, { type: 'bluetick', fromUserId: 'system', fromUsername: 'Blue Tick', message: msg }).catch(() => {});
+        if (u.email && typeof sendBrevoEmail === 'function') {
+          sendBrevoEmail(
+            u.email,
+            `Blue Tick Expiring in ${daysLeft} Day${daysLeft > 1 ? 's' : ''} — YouSeries (TAMASHA)`,
+            `<p>Hi @${escEmailHtml(u.username)},</p><p>${escEmailHtml(msg)}</p>`,
+            `Hi @${u.username}, ${msg}`
+          ).catch(() => {});
+        }
+      }
+    }
+    if (dirty) await writeUsers(users);
+  } catch (e) { console.error('checkBlueTickExpiryReminders error:', e.message); }
+}
+setTimeout(checkBlueTickExpiryReminders, 25000);
+setInterval(checkBlueTickExpiryReminders, 6 * 60 * 60 * 1000);
+
+app.post('/api/ads/:id/user-toggle', async (req, res) => {
+  try {
+    const me = getUserFromReq(req);
+    if (!me) return res.status(401).json({ error: 'Login required' });
+    const ads = await readAdsList();
+    const ad = ads.find(a => a.id === req.params.id && a.userId === me.id);
+    if (!ad) return res.status(404).json({ error: 'Ad not found' });
+    if (ad.status === 'active') ad.status = 'paused';
+    else if (ad.status === 'paused') ad.status = 'active';
+    else return res.status(400).json({ error: 'Only active or paused ads can be toggled.' });
+    await writeAdsList(ads);
+    res.json({ success: true, status: ad.status });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+
+// ==================== BATCH 2: DM VIEW ONCE, CHAT THEMES, PIN TOP 3 CHATS & SEARCHABLE GIFS ====================
+app.post('/api/conversations/:id/messages/:messageId/view-once', async (req, res) => {
+  try {
+    const me = getUserFromReq(req);
+    if (!me) return res.status(401).json({ error: 'Login required' });
+    const convos = await readConversations();
+    const convo = convos.find(c => c.id === req.params.id && c.participants.includes(me.id));
+    if (!convo) return res.status(403).json({ error: 'Not allowed' });
+    const messages = await readChatMessages(convo.id);
+    const m = messages.find(x => x.id === req.params.messageId);
+    if (!m || m.unsent || !m.viewOnce) return res.status(404).json({ error: 'View Once media not found' });
+    if (m.viewOnceOpened) return res.status(410).json({ error: 'This View Once media has already been opened.' });
+    const directUrl = makeDirectUrlCache();
+    const mediaUrl = m.mediaKey ? await directUrl(m.mediaKey, m.storageProvider || 'gdrive') : null;
+    if (!mediaUrl) return res.status(404).json({ error: 'Media unavailable' });
+    m.viewOnceOpened = true;
+    m.viewOnceOpenedAt = new Date().toISOString();
+    m.readAt = m.viewOnceOpenedAt;
+    if (!Array.isArray(m.readBy)) m.readBy = [];
+    if (!m.readBy.includes(me.id)) m.readBy.push(me.id);
+    await writeChatMessages(convo.id, messages);
+    res.json({ ok: true, mediaUrl, mediaType: m.type || m.mediaType || 'photo' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/conversations/:id/theme', async (req, res) => {
+  try {
+    const me = getUserFromReq(req);
+    if (!me) return res.status(401).json({ error: 'Login required' });
+    const allowed = ['default', 'love', 'ocean', 'forest', 'sunset', 'midnight'];
+    const theme = allowed.includes(req.body && req.body.theme) ? req.body.theme : 'default';
+    const convos = await readConversations();
+    const convo = convos.find(c => c.id === req.params.id && c.participants.includes(me.id));
+    if (!convo) return res.status(403).json({ error: 'Not allowed' });
+    convo.theme = theme;
+    await writeConversations(convos);
+    res.json({ ok: true, theme });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/conversations/:id/pin', async (req, res) => {
+  try {
+    const me = getUserFromReq(req);
+    if (!me) return res.status(401).json({ error: 'Login required' });
+    const convos = await readConversations();
+    const convo = convos.find(c => c.id === req.params.id && c.participants.includes(me.id));
+    if (!convo) return res.status(404).json({ error: 'Chat not found' });
+    const users = await readUsers();
+    const u = users.find(x => x.id === me.id);
+    if (!u) return res.status(404).json({ error: 'User not found' });
+    if (!Array.isArray(u.pinnedConvoIds)) u.pinnedConvoIds = [];
+    const idx = u.pinnedConvoIds.indexOf(convo.id);
+    let pinned = false;
+    if (idx >= 0) {
+      u.pinnedConvoIds.splice(idx, 1);
+      pinned = false;
+    } else {
+      if (u.pinnedConvoIds.length >= 3) {
+        return res.status(400).json({ error: 'You can pin up to 3 chats max. Unpin one first.' });
+      }
+      u.pinnedConvoIds.unshift(convo.id);
+      pinned = true;
+    }
+    await writeUsers(users);
+    res.json({ ok: true, pinned, pinnedConvoIds: u.pinnedConvoIds });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+const CURATED_GIFS = [
+  { id: 'g1', title: 'fire lit awesome', url: 'https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/giphy.gif' },
+  { id: 'g2', title: 'laughing funny lol haha', url: 'https://media.giphy.com/media/10JhviFuU2gWD6/giphy.gif' },
+  { id: 'g3', title: 'clapping applause bravo', url: 'https://media.giphy.com/media/l3q2XhfQ8oCkm1Ts4/giphy.gif' },
+  { id: 'g4', title: 'love heart cute romance', url: 'https://media.giphy.com/media/26BRv0ThflsHCqDrG/giphy.gif' },
+  { id: 'g5', title: 'mind blown shock wow omg', url: 'https://media.giphy.com/media/xT0xeJpnrWC4XWblEk/giphy.gif' },
+  { id: 'g6', title: 'party celebrate dance happy', url: 'https://media.giphy.com/media/l0MYB8Ory7Hqefo9a/giphy.gif' },
+  { id: 'g7', title: 'thumbs up nice good ok', url: 'https://media.giphy.com/media/111ebonMs90YLu/giphy.gif' },
+  { id: 'g8', title: 'crying sad emotional', url: 'https://media.giphy.com/media/OPU6wzx8JrHna/giphy.gif' },
+  { id: 'g9', title: 'funny cat laugh cute', url: 'https://media.giphy.com/media/JIX9t2j0ZTN9S/giphy.gif' },
+  { id: 'g10', title: 'wow amazing impressed', url: 'https://media.giphy.com/media/udmx3pgdiD7tm/giphy.gif' },
+  { id: 'g11', title: 'cool swag sunglasses', url: 'https://media.giphy.com/media/62PP2yEIAZF6g/giphy.gif' },
+  { id: 'g12', title: 'dance bollywood vibe party', url: 'https://media.giphy.com/media/3o7abB06u9bNzA8lu8/giphy.gif' }
+];
+
+app.get('/api/gifs/search', async (req, res) => {
+  try {
+    const q = String(req.query.q || '').trim().slice(0, 80);
+    const tenorKey = process.env.TENOR_API_KEY || 'LIVDSRZULELA';
+    const endpoint = q
+      ? `https://g.tenor.com/v1/search?q=${encodeURIComponent(q)}&key=${encodeURIComponent(tenorKey)}&limit=18&media_filter=minimal`
+      : `https://g.tenor.com/v1/trending?key=${encodeURIComponent(tenorKey)}&limit=18&media_filter=minimal`;
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 3500);
+      const r = await fetch(endpoint, { signal: ctrl.signal });
+      clearTimeout(t);
+      if (r.ok) {
+        const data = await r.json();
+        const list = (data.results || []).map(item => {
+          const m = (item.media && item.media[0]) || {};
+          const url = (m.tinygif && m.tinygif.url) || (m.gif && m.gif.url) || '';
+          return url ? { id: item.id, title: item.content_description || q || 'GIF', url } : null;
+        }).filter(Boolean);
+        if (list.length) return res.json({ gifs: list });
+      }
+    } catch (e) {}
+    const ql = q.toLowerCase();
+    const filtered = ql ? CURATED_GIFS.filter(g => g.title.includes(ql)) : CURATED_GIFS;
+    res.json({ gifs: filtered.length ? filtered : CURATED_GIFS });
+  } catch (err) { res.json({ gifs: CURATED_GIFS }); }
+});
+
+
+// ==================== BATCH 3: REELS AUDIO PAGE, STORY INTERACTIVE STICKERS, STORY DM REACTIONS & HIGHLIGHT COVERS ====================
+app.get('/api/audio/:sourceId', async (req, res) => {
+  try {
+    const sourceId = String(req.params.sourceId || '').trim();
+    const films = await readFilms();
+    const src = films.find(f => f.id === sourceId);
+    const matching = films.filter(f => (f.type === 'short' || f.type === 'film') && (f.id === sourceId || f.audioSourceId === sourceId));
+    const audioTitle = (src && (src.audioTitle || (src.song && src.song.title))) || (src ? `Original Audio · @${src.ownerUsername || 'creator'}` : 'Original Audio');
+    res.json({
+      sourceId,
+      audioTitle,
+      ownerUsername: src ? (src.ownerUsername || 'creator') : 'creator',
+      sourceVideoUrl: src ? `/media/video/${src.id}` : null,
+      reelCount: matching.length,
+      reels: matching.slice(0, 30).map(r => ({
+        id: r.id,
+        title: r.title,
+        type: r.type,
+        ownerUsername: r.ownerUsername || 'creator',
+        views: r.views || 0,
+        likes: r.likes || 0,
+        posterUrl: `/media/poster/${r.id}`
+      }))
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/stories/:id/sticker-respond', async (req, res) => {
+  try {
+    const me = getUserFromReq(req);
+    if (!me) return res.status(401).json({ error: 'Login required' });
+    const stories = await readStories();
+    const s = stories.find(x => x.id === req.params.id);
+    if (!s || !s.interactiveSticker) return res.status(404).json({ error: 'Story sticker not found' });
+    if (!Array.isArray(s.stickerResponses)) s.stickerResponses = [];
+    const st = s.interactiveSticker;
+    let respObj = null;
+    if (st.type === 'question') {
+      const answer = String((req.body && req.body.answer) || '').trim().slice(0, 220);
+      if (!answer) return res.status(400).json({ error: 'Write an answer first' });
+      respObj = { id: Date.now().toString(36), userId: me.id, username: me.username, answer, createdAt: new Date().toISOString() };
+      s.stickerResponses.push(respObj);
+    } else if (st.type === 'quiz') {
+      const idx = parseInt(req.body && req.body.optionIndex, 10);
+      if (isNaN(idx) || idx < 0 || idx >= (st.options || []).length) return res.status(400).json({ error: 'Invalid option' });
+      s.stickerResponses = s.stickerResponses.filter(r => r.userId !== me.id);
+      respObj = { id: Date.now().toString(36), userId: me.id, username: me.username, optionIndex: idx, correct: idx === st.correctIndex, createdAt: new Date().toISOString() };
+      s.stickerResponses.push(respObj);
+    } else if (st.type === 'slider') {
+      const val = Math.max(0, Math.min(100, parseInt(req.body && req.body.value, 10) || 0));
+      s.stickerResponses = s.stickerResponses.filter(r => r.userId !== me.id);
+      respObj = { id: Date.now().toString(36), userId: me.id, username: me.username, value: val, createdAt: new Date().toISOString() };
+      s.stickerResponses.push(respObj);
+    }
+    await writeStories(stories);
+    if (s.ownerId && s.ownerId !== me.id) {
+      const msg = st.type === 'question'
+        ? `❓ @${me.username} answered your story question: "${respObj.answer.slice(0, 60)}"`
+        : (st.type === 'quiz'
+          ? `🧠 @${me.username} answered your story quiz`
+          : `${st.emoji || '🔥'} @${me.username} slid ${respObj.value}% on your story`);
+      notify(s.ownerId, { type: 'story_comment', fromUserId: me.id, fromUsername: me.username, storyId: s.id, message: msg }).catch(() => {});
+    }
+    res.json({ ok: true, response: respObj, stickerResponses: s.stickerResponses });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/stories/:id/react-dm', async (req, res) => {
+  try {
+    const me = getUserFromReq(req);
+    if (!me) return res.status(401).json({ error: 'Login required' });
+    const emoji = String((req.body && req.body.emoji) || '🔥').trim().slice(0, 12);
+    const stories = await readStories();
+    const s = stories.find(x => x.id === req.params.id);
+    if (!s) return res.status(404).json({ error: 'Story not found' });
+    if (s.ownerId === me.id) return res.status(400).json({ error: 'Cannot react to your own story via DM' });
+    const convo = await getConversationForUsers(me.id, s.ownerId, true);
+    const messages = await readChatMessages(convo.id);
+    const newMsg = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      conversationId: convo.id,
+      senderId: me.id,
+      type: 'text',
+      text: `${emoji} Reacted to your story`,
+      mediaKey: null, mediaType: null, storageProvider: null, duration: null,
+      shortId: null, shortTitle: null, shortOwnerUsername: null,
+      createdAt: new Date().toISOString(), editedAt: null,
+      deletedFor: [], unsent: false, readBy: [me.id]
+    };
+    messages.push(newMsg);
+    await writeChatMessages(convo.id, messages);
+    const convos = await readConversations();
+    const c = convos.find(x => x.id === convo.id);
+    if (c) {
+      c.updatedAt = newMsg.createdAt;
+      c.lastMessage = { senderId: me.id, preview: newMsg.text, createdAt: newMsg.createdAt };
+      await writeConversations(convos);
+    }
+    notify(s.ownerId, {
+      type: 'message', fromUserId: me.id, fromUsername: me.username,
+      conversationId: convo.id, storyId: s.id,
+      message: `${emoji} @${me.username} reacted to your story`
+    }).catch(() => {});
+    res.json({ ok: true, emoji });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/highlights/:id/cover', (req, res, next) => {
+  req.currentUser = getUserFromReq(req);
+  if (!req.currentUser) return res.status(401).json({ error: 'Login required' });
+  next();
+}, upload.fields([{ name: 'cover', maxCount: 1 }]), async (req, res) => {
+  try {
+    const file = req.files && req.files.cover && req.files.cover[0];
+    if (!file) return res.status(400).json({ error: 'Please select a cover image' });
+    const highlights = await readHighlights();
+    const h = highlights.find(x => x.id === req.params.id);
+    if (!h) { try { fs.unlinkSync(file.path); } catch (e) {} return res.status(404).json({ error: 'Highlight not found' }); }
+    if (h.ownerId !== req.currentUser.id) { try { fs.unlinkSync(file.path); } catch (e) {} return res.status(403).json({ error: 'Not allowed' }); }
+    const buf = file.buffer || fs.readFileSync(file.path);
+    try { if (file.path) fs.unlinkSync(file.path); } catch (e) {}
+    const ext = path.extname(file.originalname || '.jpg') || '.jpg';
+    const key = `highlights/cover_${h.id}_${Date.now()}${ext}`;
+    await storePutBuffer(buf, key, file.mimetype || 'image/jpeg');
+    h.coverKey = key;
+    h.coverStorageProvider = r2On() ? 'r2' : 'gdrive';
+    await writeHighlights(highlights);
+    const directUrl = makeDirectUrlCache();
+    const coverUrl = await directUrl(h.coverKey, h.coverStorageProvider);
+    res.json({ ok: true, coverUrl });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+
+app.post('/api/films/:id/ai-summary', async (req, res) => {
+  try {
+    const films = await readFilms();
+    const f = films.find(x => x.id === req.params.id);
+    if (!f) return res.status(404).json({ error: 'Video not found' });
+    const desc = String(f.description || '').trim();
+    const chapters = [];
+    for (const ln of desc.split(/\r?\n/)) {
+      const m = /^\s*((?:\d{1,2}:)?[0-5]?\d:[0-5]\d)\s*[-–:|]?\s*(.{2,50})/.exec(ln);
+      if (m) chapters.push({ ts: m[1], label: m[2].trim() });
+    }
+    const fallbackBest = chapters.length > 1 ? chapters[chapters.length - 1] : (chapters[0] || { ts: '0:15', label: 'Key Opening Moment' });
+    const fallback = {
+      highlights: [
+        `${f.title || 'This video'} by @${f.ownerUsername || 'creator'}${f.genre ? ' (' + f.genre + ')' : ''}`,
+        chapters.length ? `Covers ${chapters.map(c => c.label).slice(0, 3).join(', ')}` : (desc ? desc.slice(0, 110) : 'Engaging entertainment clip on YouSeries'),
+        `${f.views || 0} views and ${f.likes || 0} likes from the YouSeries community`
+      ],
+      mood: f.genre ? `🎬 ${f.genre}` : '✨ Entertaining & Engaging',
+      bestSceneTimestamp: fallbackBest.ts,
+      bestSceneLabel: fallbackBest.label
+    };
+    if (!GROQ_API_KEY) return res.json(fallback);
+    try {
+      const topComments = (f.comments || []).slice(-5).map(c => c.text).filter(Boolean).join(' | ');
+      const prompt = `Return ONLY valid JSON with keys: "highlights" (array of exactly 3 short crisp bullet strings in Hinglish/English), "mood" (short emoji + 2-3 word vibe like "🔥 High Energy"), "bestSceneTimestamp" (MM:SS string, prefer one of the chapters if provided, else estimate e.g. "0:30"), "bestSceneLabel" (short 3-6 word label for best scene).
+Title: ${f.title || ''}
+Creator: @${f.ownerUsername || 'creator'}
+Genre: ${f.genre || 'General'} | Language: ${f.language || 'Hindi'}
+Chapters: ${chapters.map(c => c.ts + ' ' + c.label).join(', ') || 'None'}
+Description: ${desc.slice(0, 450)}
+Viewer Comments: ${topComments.slice(0, 250)}`;
+      const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + GROQ_API_KEY },
+        body: JSON.stringify({
+          model: 'llama-3.3-70b-versatile',
+          temperature: 0.4,
+          max_tokens: 260,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: 'You are YouSeries Video AI. Output strict JSON only.' },
+            { role: 'user', content: prompt }
+          ]
+        })
+      });
+      if (resp.ok) {
+        const d = await resp.json();
+        const raw = d?.choices?.[0]?.message?.content || '';
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.highlights) && parsed.highlights.length) {
+          return res.json({
+            highlights: parsed.highlights.slice(0, 3).map(x => String(x).slice(0, 140)),
+            mood: String(parsed.mood || fallback.mood).slice(0, 45),
+            bestSceneTimestamp: /^(\d{1,2}:)?[0-5]?\d:[0-5]\d$/.test(String(parsed.bestSceneTimestamp || '').trim())
+              ? String(parsed.bestSceneTimestamp).trim()
+              : fallback.bestSceneTimestamp,
+            bestSceneLabel: String(parsed.bestSceneLabel || fallback.bestSceneLabel).slice(0, 60)
+          });
+        }
+      }
+    } catch (e) {}
+    res.json(fallback);
+  } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 app.listen(PORT, () => { console.log(`YouSeries server running on port ${PORT}`); });
