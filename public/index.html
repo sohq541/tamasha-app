@@ -945,17 +945,29 @@ body.yt-in-landscape-app{overflow:hidden !important;}
 #playerMediaWrap.drawer-open #ytSidePanel{
   display:flex;
 }
-@media (max-width: 640px) {
+@media (max-width: 768px) {
+  #overlay.yt-drawer-active .modal{
+    height:100dvh;display:flex;flex-direction:column;overflow:hidden;
+  }
+  #overlay.yt-drawer-active .modal-body{
+    display:none !important;
+  }
   #playerMediaWrap:not(.yt-landscape-mode):not(:fullscreen):not(:-webkit-full-screen).drawer-open{
-    flex-direction:column;
+    flex-direction:column;flex:1;min-height:0;height:100dvh;
   }
   #playerMediaWrap:not(.yt-landscape-mode):not(:fullscreen):not(:-webkit-full-screen).drawer-open #ytVideoStage{
     flex:0 0 auto;width:100%;
   }
   #playerMediaWrap:not(.yt-landscape-mode):not(:fullscreen):not(:-webkit-full-screen).drawer-open #ytSidePanel{
-    flex:0 0 auto;width:100%;max-height:56vh;
+    flex:1 1 auto;width:100%;height:auto;max-height:none;min-height:0;border-left:none;border-top:1px solid rgba(0,0,0,0.08);
   }
 }
+.yt-ch-vrow{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:12px;cursor:pointer;transition:background 0.14s;}
+.yt-ch-vrow:hover,.yt-ch-vrow:active{background:rgba(124,92,255,0.09);}
+.yt-ch-vrow.active{background:rgba(124,92,255,0.16);border:1px solid rgba(124,92,255,0.45);}
+.yt-ch-vthumb{width:112px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#111;flex-shrink:0;position:relative;}
+.yt-ch-vthumb img{width:100%;height:100%;object-fit:cover;display:block;}
+.yt-ch-vts{display:inline-block;margin-top:5px;padding:2px 7px;border-radius:6px;background:rgba(37,99,235,0.12);color:#2563eb;font-size:11.5px;font-weight:800;}
 
 /* Custom YouTube HUD Overlay */
 #ytCustomHud{
@@ -8318,6 +8330,10 @@ async function toggleHideComment(filmId, commentId){
   }
 }
 function toggleYtDescBox(){
+  if (typeof openYtSidePanel === 'function') {
+    openYtSidePanel('desc');
+    return;
+  }
   const b = document.getElementById('mDescBox');
   if (b) b.classList.toggle('open');
 }
@@ -9550,6 +9566,8 @@ function closeModal(){
   if (currentFilm) watchTimeFlush(currentFilm.id);
   ytManualLandscape = false;
   document.body.classList.remove('yt-in-landscape-app');
+  const _ovD = document.getElementById('overlay');
+  if (_ovD) _ovD.classList.remove('yt-drawer-active');
   const wrap = document.getElementById('playerMediaWrap');
   if (wrap) {
     wrap.classList.remove('yt-landscape-mode', 'yt-portrait-rotated', 'drawer-open');
@@ -10044,13 +10062,17 @@ function openYtSidePanel(mode, ev){
   if (setPop) setPop.classList.add('hidden');
   ytSidePanelMode = mode || 'desc';
   const wrap = document.getElementById('playerMediaWrap');
+  const ov = document.getElementById('overlay');
   if (wrap) wrap.classList.add('drawer-open');
+  if (ov) ov.classList.add('yt-drawer-active');
   renderYtSidePanelContent(ytSidePanelMode);
 }
 
 function closeYtSidePanel(){
   const wrap = document.getElementById('playerMediaWrap');
+  const ov = document.getElementById('overlay');
   if (wrap) wrap.classList.remove('drawer-open');
+  if (ov) ov.classList.remove('yt-drawer-active');
 }
 
 function renderYtSidePanelCreatorAndTabs(f, activeMode){
@@ -10083,6 +10105,34 @@ function renderYtSidePanelContent(mode){
   if (!hdrTitle || !body || !footer) return;
 
   hdrTitle.textContent = f.title || 'Untitled';
+
+  if (mode === 'chapters') {
+    const chapters = typeof extractVideoChapters === 'function' ? extractVideoChapters(f.description || '') : [];
+    const thumb = f.posterUrl || ('/media/poster/' + encodeURIComponent(f.id));
+    const v = document.getElementById('player');
+    const curT = (v && isFinite(v.currentTime)) ? v.currentTime : 0;
+    let activeIdx = 0;
+    for (let i = 0; i < chapters.length; i++) { if (curT >= chapters[i].sec) activeIdx = i; }
+    hdrTitle.textContent = 'Chapters';
+    body.innerHTML = chapters.length
+      ? `<div id="ytChaptersVList" style="display:flex;flex-direction:column;gap:4px;">
+          ${chapters.map((ch, idx) => `
+            <div class="yt-ch-vrow ${idx === activeIdx ? 'active' : ''}" id="ytChVRow_${idx}" onclick="seekVideoToTimestamp('${escapeAttr(ch.ts)}');document.querySelectorAll('.yt-ch-vrow').forEach((r,j)=>r.classList.toggle('active',j===${idx}));">
+              <div class="yt-ch-vthumb"><img src="${escapeAttr(thumb)}" alt="" loading="lazy"></div>
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:13.5px;font-weight:700;color:#0f0f0f;line-height:1.3;">${escapeHtml(ch.label)}</div>
+                <span class="yt-ch-vts">${escapeHtml(ch.ts)}</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>`
+      : '<div style="padding:24px 12px;text-align:center;color:#555;font-size:13px;">No chapters found in this video description.</div>';
+    footer.style.display = chapters.length ? 'block' : 'none';
+    footer.innerHTML = chapters.length
+      ? `<div style="text-align:center;"><button type="button" onclick="syncToActiveChapterRow()" style="background:#0f0f0f;color:#fff;border:none;border-radius:999px;padding:10px 20px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.22);">Sync to video</button></div>`
+      : '';
+    return;
+  }
 
   if (mode === 'comments') {
     const cmts = f.comments || [];
@@ -19009,7 +19059,7 @@ function renderYtDrawerChaptersHtml(f){
   return `
     <div style="margin-bottom:14px;">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-        <span style="font-size:15px;font-weight:800;color:#0f0f0f;">Chapters ›</span>
+        <span onclick="openYtSidePanel('chapters', event)" style="font-size:15px;font-weight:800;color:#0f0f0f;cursor:pointer;">Chapters ›</span>
         <span style="font-size:11.5px;color:#606060;font-weight:600;">${chapters.length} chapters</span>
       </div>
       <div class="yt-chapters-carousel">
@@ -19028,6 +19078,18 @@ function renderYtDrawerChaptersHtml(f){
       </div>
     </div>
   `;
+}
+
+function syncToActiveChapterRow(){
+  const list = window._activeVideoChapters || [];
+  const v = document.getElementById('player');
+  if (!list.length || !v) return;
+  const t = v.currentTime || 0;
+  let curIdx = 0;
+  for (let i = 0; i < list.length; i++) { if (t >= list[i].sec) curIdx = i; }
+  document.querySelectorAll('.yt-ch-vrow').forEach((r, j) => r.classList.toggle('active', j === curIdx));
+  const row = document.getElementById('ytChVRow_' + curIdx);
+  if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 function parseChapterSec(ts){
@@ -19069,7 +19131,7 @@ function renderSeekBarChapterMarkers(chapters){
     lbl.id = 'ytActiveChapterLbl';
     lbl.style.cssText = 'font-size:12px;font-weight:700;color:#fff;margin-left:8px;max-width:165px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:middle;cursor:pointer;';
     lbl.textContent = chapters[0].label + ' ›';
-    lbl.onclick = (e) => { e.stopPropagation(); if (typeof openYtSidePanel === 'function') openYtSidePanel('desc', e); };
+    lbl.onclick = (e) => { e.stopPropagation(); if (typeof openYtSidePanel === 'function') openYtSidePanel('chapters', e); };
     pill.parentElement.insertBefore(lbl, pill.nextSibling);
     if (v && !v._chapterTimeBound) {
       v._chapterTimeBound = true;
