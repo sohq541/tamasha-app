@@ -8969,7 +8969,8 @@ app.post('/api/bluetick/request', upload.single('screenshot'), async (req, res) 
     const [users, films, reqs, st] = await Promise.all([readUsers(), readFilms(), readBlueRequests(), readBlueSettings()]);
     const me = users.find(u => u.id === cu.id);
     if (!me) return res.status(404).json({ error: 'User not found' });
-    if (me.blueFree) return res.status(409).json({ error: 'Your blue tick is permanent, no payment needed' });
+    const reqPlan = (req.body && req.body.plan === 'creator_pro') ? 'creator_pro' : 'standard';
+    if (me.blueFree && reqPlan !== 'creator_pro') return res.status(409).json({ error: 'Your blue tick is permanent, no payment needed' });
     if (reqs.some(r => r.utr === utr)) return res.status(409).json({ error: 'This UTR has already been used' });
     if (reqs.some(r => r.userId === me.id && r.status === 'pending')) return res.status(409).json({ error: 'You already have a pending request' });
 
@@ -8985,6 +8986,8 @@ app.post('/api/bluetick/request', upload.single('screenshot'), async (req, res) 
       id,
       userId: me.id,
       username: me.username,
+      plan: reqPlan,
+      amount: reqPlan === 'creator_pro' ? 99 : Number(st.price || 49),
       utr,
       amount: st.price,
       screenshotKey,
@@ -9095,6 +9098,7 @@ app.post('/api/admin/bluetick/:id/decide', requireAdmin, async (req, res) => {
       } else {
         const days = parseInt(duration, 10) || 30;
         u.blueUntil = Date.now() + days * 24 * 60 * 60 * 1000;
+        if (r && r.plan === 'creator_pro') u.vipRing = 'gold';
       }
       await writeUsers(users);
     }
