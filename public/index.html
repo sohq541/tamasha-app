@@ -2598,6 +2598,29 @@ html[data-theme="light"] .mu-kebab-menu{
 .story-dm-react-btn:active { transform:scale(1.35); }
 @keyframes storyFloatUp { 0%{opacity:1;transform:translateY(0) scale(1);} 100%{opacity:0;transform:translateY(-90px) scale(1.8);} }
 .story-float-emoji { position:fixed;left:50%;bottom:130px;font-size:38px;pointer-events:none;z-index:9999;animation:storyFloatUp 0.9s ease-out forwards; }
+
+/* === INSTAGRAM REELS INLINE AUDIO + INSTAGRAM COMMENTS SHEET === */
+.ig-short-header { display:flex;align-items:center;gap:10px;margin-bottom:6px; }
+.ig-short-meta { min-width:0;flex:1;display:flex;flex-direction:column;gap:2px; }
+.ig-short-user-row { display:flex;align-items:center;gap:6px;flex-wrap:wrap; }
+.ig-short-follow-btn { background:rgba(0,0,0,0.28);color:#fff;border:1px solid rgba(255,255,255,0.72);border-radius:8px;padding:3px 11px;font-size:12px;font-weight:700;cursor:pointer;backdrop-filter:blur(4px); }
+.ig-short-audio-line { display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:rgba(255,255,255,0.95);text-shadow:0 1px 6px rgba(0,0,0,0.9);cursor:pointer;max-width:240px;overflow:hidden;white-space:nowrap; }
+.ig-short-audio-line span.aud-txt { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+#sheetOverlay .sheet { display:flex;flex-direction:column;height:74vh;max-height:82vh;padding:0 !important;overflow:hidden;border-radius:20px 20px 0 0; }
+.ig-cmt-handle { width:38px;height:4px;border-radius:999px;background:var(--cream-dim);opacity:0.4;margin:10px auto 4px;flex-shrink:0; }
+.ig-cmt-header { display:flex;align-items:center;justify-content:center;position:relative;padding:6px 16px 10px;border-bottom:1px solid var(--gold-line);flex-shrink:0; }
+.ig-cmt-header h3 { margin:0;font-size:15.5px;font-weight:800;color:var(--cream); }
+.ig-cmt-header .sheet-close { position:absolute;right:12px;top:4px; }
+#sheetOverlay #sheetCommentList { flex:1;overflow-y:auto;max-height:none !important;padding:10px 14px; }
+.ig-cmt-footer { flex-shrink:0;border-top:1px solid var(--gold-line);background:var(--panel);padding:8px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
+.ig-cmt-emoji-row { display:flex;justify-content:space-between;align-items:center;padding:2px 4px 8px; }
+.ig-cmt-emoji-btn { background:none;border:none;font-size:23px;cursor:pointer;padding:2px;line-height:1;transition:transform 0.12s; }
+.ig-cmt-emoji-btn:active { transform:scale(1.25); }
+.ig-cmt-input-row { display:flex;align-items:center;gap:8px; }
+.ig-cmt-pill-wrap { flex:1;display:flex;align-items:center;gap:6px;background:var(--field);border:1px solid var(--gold-line);border-radius:999px;padding:4px 8px 4px 14px; }
+.ig-cmt-pill-wrap textarea { flex:1;border:none !important;background:transparent !important;color:var(--cream);font-size:13.5px;resize:none;height:32px;line-height:20px;padding:6px 0 !important;outline:none;font-family:'Mukta',sans-serif; }
+.ig-cmt-gif-icon { flex-shrink:0;padding:4px 8px;border-radius:7px;border:1.5px solid var(--cream-dim);background:transparent;color:var(--cream);font-size:11px;font-weight:900;letter-spacing:0.5px;cursor:pointer; }
+.ig-cmt-send-btn { flex-shrink:0;background:var(--marigold);color:#fff;border:none;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer; }
 </style>
 <script type="application/ld+json">
 {
@@ -3021,24 +3044,29 @@ html[data-theme="light"] .mu-kebab-menu{
 
 <div class="sheet-overlay" id="sheetOverlay" onclick="if(event.target===this) closeSheet()">
   <div class="sheet">
-    <div class="sheet-header"><h3>Comments</h3><button class="sheet-close" onclick="closeSheet()">×</button></div>
-    <div class="comment-emoji-bar">
-      <button type="button" class="comment-emoji-chip" onclick="insertCommentEmoji('sheetCommentText','🔥')">🔥</button>
-      <button type="button" class="comment-emoji-chip" onclick="insertCommentEmoji('sheetCommentText','❤️')">❤️</button>
-      <button type="button" class="comment-emoji-chip" onclick="insertCommentEmoji('sheetCommentText','😂')">😂</button>
-      <button type="button" class="comment-emoji-chip" onclick="insertCommentEmoji('sheetCommentText','😍')">😍</button>
-      <button type="button" class="comment-emoji-chip" onclick="insertCommentEmoji('sheetCommentText','👏')">👏</button>
-      <button type="button" class="comment-emoji-chip" onclick="insertCommentEmoji('sheetCommentText','💯')">💯</button>
-      <button type="button" class="comment-emoji-chip" onclick="insertCommentEmoji('sheetCommentText','🙌')">🙌</button>
-      <button type="button" class="comment-emoji-chip" onclick="insertCommentEmoji('sheetCommentText','🎉')">🎉</button>
-      <button type="button" class="comment-gif-btn" onclick="toggleCommentGifPicker('sheet')">GIF</button>
+    <div class="ig-cmt-handle"></div>
+    <div class="ig-cmt-header"><h3>Comments</h3><button class="sheet-close" onclick="closeSheet()">×</button></div>
+    <div class="comment-list" id="sheetCommentList"></div>
+    <div id="gifPicker_sheet" class="comment-gif-drawer hidden" style="margin:0 12px 6px;"></div>
+    <div class="ig-cmt-footer">
+      <div class="ig-cmt-emoji-row">
+        <button type="button" class="ig-cmt-emoji-btn" onclick="insertCommentEmoji('sheetCommentText','❤️')">❤️</button>
+        <button type="button" class="ig-cmt-emoji-btn" onclick="insertCommentEmoji('sheetCommentText','🙌')">🙌</button>
+        <button type="button" class="ig-cmt-emoji-btn" onclick="insertCommentEmoji('sheetCommentText','🔥')">🔥</button>
+        <button type="button" class="ig-cmt-emoji-btn" onclick="insertCommentEmoji('sheetCommentText','👏')">👏</button>
+        <button type="button" class="ig-cmt-emoji-btn" onclick="insertCommentEmoji('sheetCommentText','😢')">😢</button>
+        <button type="button" class="ig-cmt-emoji-btn" onclick="insertCommentEmoji('sheetCommentText','😍')">😍</button>
+        <button type="button" class="ig-cmt-emoji-btn" onclick="insertCommentEmoji('sheetCommentText','😮')">😮</button>
+        <button type="button" class="ig-cmt-emoji-btn" onclick="insertCommentEmoji('sheetCommentText','😂')">😂</button>
+      </div>
+      <form class="ig-cmt-input-row" id="sheetCommentForm">
+        <div class="ig-cmt-pill-wrap">
+          <textarea id="sheetCommentText" placeholder="Join the conversation..." maxlength="500" required></textarea>
+          <button type="button" class="ig-cmt-gif-icon" onclick="toggleCommentGifPicker('sheet')" title="Search & post GIF">GIF</button>
+        </div>
+        <button type="submit" class="ig-cmt-send-btn">Post</button>
+      </form>
     </div>
-    <div id="gifPicker_sheet" class="comment-gif-drawer hidden"></div>
-    <form class="comment-form" id="sheetCommentForm">
-      <textarea id="sheetCommentText" placeholder="Add a comment..." maxlength="500" required></textarea>
-      <button type="submit">Post</button>
-    </form>
-    <div class="comment-list" id="sheetCommentList" style="max-height:280px;"></div>
   </div>
 </div>
 
@@ -5472,18 +5500,39 @@ async function renderBlueTick(){
       </form>`;
     }
 
+    const proUpiLink = d.upi ? `upi://pay?pa=${encodeURIComponent(d.upi)}&pn=${encodeURIComponent('YouSeries')}&am=99&cu=INR&tn=${encodeURIComponent('YouSeries Creator Pro 99')}` : '';
     html += `
-      <div style="margin-top:14px;padding:14px;border-radius:14px;border:1px solid rgba(255,209,102,0.45);background:linear-gradient(135deg,rgba(255,209,102,0.12),rgba(124,92,255,0.1));">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <b style="font-size:15px;color:#ffd166;">👑 YouSeries Creator Pro</b>
-          <span style="font-size:13px;font-weight:800;color:#fff;background:rgba(255,209,102,0.25);padding:3px 10px;border-radius:999px;">₹99 / mo</span>
+      <div style="margin-top:14px;padding:15px;border-radius:14px;border:1.5px solid #d97706;background:linear-gradient(135deg,rgba(245,158,11,0.16),rgba(124,92,255,0.14));">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <b style="font-size:15.5px;color:var(--cream);">👑 YouSeries Creator Pro</b>
+          <span style="font-size:13px;font-weight:800;color:#fff;background:linear-gradient(135deg,#f59e0b,#d97706);padding:4px 11px;border-radius:999px;">₹99 / mo</span>
         </div>
-        <div style="font-size:12.5px;color:var(--cream-dim);margin-top:6px;line-height:1.5;">
+        <div style="font-size:12.5px;color:var(--cream);margin-top:8px;line-height:1.6;">
           ✔ Verified Blue Tick + <b>Golden VIP Ring</b><br>
           ✔ <b>100% Ad-Free</b> Home, Shorts &amp; Full Videos<br>
           ✔ Priority Support &amp; 3-Day Auto-Expiry Alerts
         </div>
-        <div style="font-size:11.5px;color:#ffd166;margin-top:6px;">Pay ₹99 via the same UPI QR above &amp; mention "PRO" in UTR/Help Desk to activate Creator Pro!</div>
+        <button type="button" id="openCreatorProPayBtn" onclick="document.getElementById('creatorProPayBox').classList.toggle('hidden')" style="margin-top:11px;width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border:none;border-radius:10px;padding:11px;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 4px 14px rgba(217,119,6,0.35);">
+          👑 Buy Creator Pro — ₹99 / mo
+        </button>
+        <div id="creatorProPayBox" class="hidden" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--gold-line);">
+          ${d.qrUrl ? `<div style="text-align:center;margin-bottom:10px;"><img src="${escapeAttr(d.qrUrl)}" alt="UPI QR" style="width:165px;height:165px;border-radius:12px;border:1px solid var(--gold-line);background:#fff;padding:6px;display:inline-block;"></div>` : ''}
+          ${d.upi ? `<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 11px;border-radius:10px;background:var(--field);border:1px solid var(--gold-line);margin-bottom:8px;">
+            <span style="font-weight:700;color:var(--cream);font-size:13.5px;">${escapeHtml(d.upi)}</span>
+            <button type="button" onclick="copyUpiIdText('${escapeAttr(d.upi)}')" style="background:none;border:none;color:var(--marigold);font-size:12.5px;font-weight:700;cursor:pointer;">📋 Copy</button>
+          </div>
+          <a href="${proUpiLink}" style="display:block;text-align:center;background:#7C5CFF;color:#fff;padding:10px;border-radius:10px;font-weight:700;text-decoration:none;font-size:13.5px;margin-bottom:10px;">
+            Pay ₹99 via UPI App (GPay/PhonePe/Paytm)
+          </a>` : ''}
+          <label style="display:block;font-size:12px;color:var(--cream-dim);margin-bottom:5px;">12-digit UPI Transaction ID (UTR) *</label>
+          <input id="proBlueUtr" type="text" inputmode="numeric" maxlength="16" placeholder="e.g. 431289123456" style="width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--gold-line);background:var(--field);color:var(--cream);box-sizing:border-box;margin-bottom:8px;">
+          <label style="display:block;font-size:12px;color:var(--cream-dim);margin-bottom:5px;">📷 Payment Screenshot Receipt</label>
+          <input id="proBlueReceipt" type="file" accept="image/*" style="width:100%;font-size:12px;color:var(--cream-dim);margin-bottom:10px;">
+          <button type="button" id="proBlueSubmitBtn" onclick="submitCreatorProRequest()" style="width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border:none;border-radius:10px;padding:11px;font-weight:800;font-size:14px;cursor:pointer;">
+            Submit ₹99 Creator Pro Request
+          </button>
+          <div id="proBlueMsg" style="margin-top:8px;font-size:12.5px;text-align:center;"></div>
+        </div>
       </div>`;
     body.innerHTML = html;
   } catch (e) { body.innerHTML = '<div style="color:var(--bad);">❌ ' + escapeHtml(e.message) + '</div>'; }
@@ -5515,6 +5564,34 @@ async function submitBlueTick(){
   } catch (e) {
     if (msgEl) { msgEl.textContent = e.message; msgEl.style.color = 'var(--bad)'; }
     btnEl.disabled = false; btnEl.textContent = 'Submit Verification Request';
+  }
+}
+
+async function submitCreatorProRequest(){
+  const utrEl = document.getElementById('proBlueUtr');
+  const fileEl = document.getElementById('proBlueReceipt');
+  const msgEl = document.getElementById('proBlueMsg');
+  const btnEl = document.getElementById('proBlueSubmitBtn');
+  const utr = (utrEl && utrEl.value ? utrEl.value : '').replace(/\s/g, '');
+  if (!/^\d{12}$/.test(utr)) {
+    if (msgEl) { msgEl.textContent = 'UPI Transaction ID (UTR) must be 12 digits'; msgEl.style.color = '#fb7185'; }
+    return;
+  }
+  btnEl.disabled = true; btnEl.textContent = 'Submitting…';
+  if (msgEl) msgEl.textContent = '';
+  const fd = new FormData();
+  fd.append('utr', utr);
+  fd.append('plan', 'creator_pro');
+  if (fileEl && fileEl.files && fileEl.files[0]) fd.append('screenshot', fileEl.files[0]);
+  try {
+    const res = await fetch('/api/bluetick/request', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Request failed');
+    showToast('👑 Creator Pro (₹99) request submitted ✔');
+    renderBlueTick();
+  } catch (e) {
+    if (msgEl) { msgEl.textContent = e.message; msgEl.style.color = '#fb7185'; }
+    btnEl.disabled = false; btnEl.textContent = 'Submit ₹99 Creator Pro Request';
   }
 }
 
@@ -6961,18 +7038,19 @@ function renderShorts(shorts){
       <div class="short-timer" style="display:none;"></div>
       <button class="short-mute-btn" onclick="toggleShortMute(event, this)">🔊</button>
       <div class="short-info">
-        ${f.ownerUsername ? `<div class="short-owner" style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;">${dualOrSingleShortAvatarHtml(f)}<span onclick="goToProfileDirect('${f.ownerId}','${escapeHtml(f.ownerUsername)}')" style="cursor:pointer;">@${escapeHtml(f.ownerUsername)}</span>${vb(f.ownerVerified)}${roleBadgeHtml(f.ownerRoleBadge, f.ownerCreatorOfWeek)}${collabLabel(f)}${canFollow ? `<button class="feed-follow-btn" data-owner="${f.ownerId}" onclick="event.stopPropagation();followFromFeed('${f.ownerId}',this)" style="margin-left:6px;padding:3px 10px;font-size:11.5px;">Follow</button>` : ''}${f.uploadedAt ? `<span style="color:rgba(255,255,255,0.75);font-size:11.5px;margin-left:4px;">· ${storyTimeAgo(f.uploadedAt)}</span>` : ''}</div>` : ''}
-        ${f.song ? `<div class="short-audio-bar" onclick="event.stopPropagation();openAudioPage(${escapeAttr(JSON.stringify(f.song))})" title="Tap to view audio & use in your Reel">
-          ${f.song.cover ? `<img src="${escapeAttr(f.song.cover)}" class="short-audio-disc" alt="">` : `<span class="short-audio-disc">🎵</span>`}
-          <span class="ig-eq-bars"><i></i><i></i><i></i></span>
-          <span class="ig-trending-arrow">↗</span>
-          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(f.song.title)}${f.song.artist ? ' · ' + escapeHtml(f.song.artist) : ''}</span>
-        </div>` : `<div class="short-audio-bar" onclick="event.stopPropagation();openOriginalAudioSheet('${escapeAttr(f.audioSourceId || f.id)}','${escapeAttr(f.audioTitle || ('Original Audio · @' + (f.ownerUsername || 'creator')))}')" title="Tap to view audio & Use This Audio">
-          <span class="short-audio-disc">🎵</span>
-          <span class="ig-eq-bars"><i></i><i></i><i></i></span>
-          <span class="ig-trending-arrow">↗</span>
-          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(f.audioTitle || ('Original Audio · @' + (f.ownerUsername || 'creator')))}</span>
-        </div>`}
+        <div class="ig-short-header">
+          <div onclick="goToProfileDirect('${f.ownerId}','${escapeHtml(f.ownerUsername || '')}')" style="cursor:pointer;flex-shrink:0;">${dualOrSingleShortAvatarHtml(f)}</div>
+          <div class="ig-short-meta">
+            <div class="ig-short-user-row">
+              <span class="short-owner" style="margin:0;font-size:14.5px;display:inline-flex;align-items:center;gap:4px;" onclick="goToProfileDirect('${f.ownerId}','${escapeHtml(f.ownerUsername || '')}')">${escapeHtml(f.ownerUsername || 'creator')}${vb(f.ownerVerified)}</span>
+              ${canFollow ? `<button class="ig-short-follow-btn" data-owner="${f.ownerId}" onclick="event.stopPropagation();followFromFeed('${f.ownerId}',this)">Follow</button>` : ''}
+              ${roleBadgeHtml(f.ownerRoleBadge, f.ownerCreatorOfWeek)}${collabLabel(f)}
+            </div>
+            ${f.song
+              ? `<div class="ig-short-audio-line" onclick="event.stopPropagation();openAudioPage(${escapeAttr(JSON.stringify(f.song))})" title="Tap to view audio & use in your Reel"><span>↗</span><span class="aud-txt">${escapeHtml(f.song.title)}${f.song.artist ? ', ' + escapeHtml(f.song.artist) : ''}</span></div>`
+              : `<div class="ig-short-audio-line" onclick="event.stopPropagation();openOriginalAudioSheet('${escapeAttr(f.audioSourceId || f.id)}','${escapeAttr(f.audioTitle || ('Original Audio · ' + (f.ownerUsername || 'creator')))}')" title="Tap to view audio & Use This Audio"><span>↗</span><span class="aud-txt">${escapeHtml(f.audioTitle || ('Original Audio · ' + (f.ownerUsername || 'creator')))}</span></div>`}
+          </div>
+        </div>
         <h3>${escapeHtml(f.title)}</h3>
         ${f.description ? `<p onclick="event.stopPropagation();this.classList.toggle('expanded')" title="Tap to expand">${linkifyRich(f.description || '', f.mentions)}</p>` : ''}
         ${f.customLink ? `<div style="margin-top:6px;"><a href="${escapeAttr(f.customLink)}" target="_blank" rel="noopener noreferrer" class="post-cta-btn" style="padding:5px 12px;font-size:12px;" onclick="event.stopPropagation()">🔗 ${escapeHtml(f.customLinkTitle || 'Visit Link')} ↗</a></div>` : ''}
