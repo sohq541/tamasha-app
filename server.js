@@ -10904,10 +10904,31 @@ const CURATED_GIFS = [
 app.get('/api/gifs/search', async (req, res) => {
   try {
     const q = String(req.query.q || '').trim().slice(0, 80);
+    const giphyKey = process.env.GIPHY_API_KEY || '';
+    if (giphyKey) {
+      try {
+        const gUrl = q
+          ? `https://api.giphy.com/v1/gifs/search?api_key=${encodeURIComponent(giphyKey)}&q=${encodeURIComponent(q)}&limit=24&rating=pg-13`
+          : `https://api.giphy.com/v1/gifs/trending?api_key=${encodeURIComponent(giphyKey)}&limit=24&rating=pg-13`;
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 4000);
+        const r = await fetch(gUrl, { signal: ctrl.signal });
+        clearTimeout(t);
+        if (r.ok) {
+          const data = await r.json();
+          const list = (data.data || []).map(item => {
+            const img = (item.images && (item.images.fixed_width || item.images.downsized_medium || item.images.original)) || {};
+            const url = img.webp || img.url || '';
+            return url ? { id: item.id, title: item.title || q || 'GIF', url } : null;
+          }).filter(Boolean);
+          if (list.length) return res.json({ provider: 'giphy', gifs: list });
+        }
+      } catch (e) {}
+    }
     const tenorKey = process.env.TENOR_API_KEY || 'LIVDSRZULELA';
     const endpoint = q
-      ? `https://g.tenor.com/v1/search?q=${encodeURIComponent(q)}&key=${encodeURIComponent(tenorKey)}&limit=18&media_filter=minimal`
-      : `https://g.tenor.com/v1/trending?key=${encodeURIComponent(tenorKey)}&limit=18&media_filter=minimal`;
+      ? `https://g.tenor.com/v1/search?q=${encodeURIComponent(q)}&key=${encodeURIComponent(tenorKey)}&limit=24&media_filter=minimal`
+      : `https://g.tenor.com/v1/trending?key=${encodeURIComponent(tenorKey)}&limit=24&media_filter=minimal`;
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 3500);
@@ -10920,13 +10941,13 @@ app.get('/api/gifs/search', async (req, res) => {
           const url = (m.tinygif && m.tinygif.url) || (m.gif && m.gif.url) || '';
           return url ? { id: item.id, title: item.content_description || q || 'GIF', url } : null;
         }).filter(Boolean);
-        if (list.length) return res.json({ gifs: list });
+        if (list.length) return res.json({ provider: 'tenor', gifs: list });
       }
     } catch (e) {}
     const ql = q.toLowerCase();
     const filtered = ql ? CURATED_GIFS.filter(g => g.title.includes(ql)) : CURATED_GIFS;
-    res.json({ gifs: filtered.length ? filtered : CURATED_GIFS });
-  } catch (err) { res.json({ gifs: CURATED_GIFS }); }
+    res.json({ provider: 'curated', gifs: filtered.length ? filtered : CURATED_GIFS });
+  } catch (err) { res.json({ provider: 'curated', gifs: CURATED_GIFS }); }
 });
 
 
