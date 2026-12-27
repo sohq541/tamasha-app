@@ -1116,12 +1116,28 @@ body.yt-in-landscape-app{overflow:hidden !important;}
 
 /* Settings Popover inside Player */
 #ytSettingsPopover{
-  position:absolute;top:48px;right:14px;z-index:70;width:256px;
-  max-height:calc(100% - 62px);overflow-y:auto;-webkit-overflow-scrolling:touch;
-  background:rgba(20,20,28,0.97);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
-  border:1px solid rgba(255,255,255,0.16);
-  border-radius:14px;padding:6px 0;color:#fff;box-shadow:0 14px 36px rgba(0,0,0,0.75);
+  position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:2200;width:min(360px,92vw);
+  max-height:72vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  background:rgba(20,20,28,0.98);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border:1px solid rgba(255,255,255,0.18);
+  border-radius:18px;padding:8px 0;color:#fff;box-shadow:0 18px 48px rgba(0,0,0,0.82);
 }
+@media (min-width: 768px) {
+  #ytSettingsPopover{
+    position:fixed;top:64px;bottom:auto;left:auto;right:24px;transform:none;width:270px;
+  }
+}
+.yt-chapters-carousel{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+.yt-chapters-carousel::-webkit-scrollbar{display:none;}
+.yt-ch-card{flex:0 0 148px;border-radius:12px;overflow:hidden;border:2px solid transparent;background:#18181f;color:#fff;cursor:pointer;transition:border-color 0.15s,transform 0.12s;}
+.yt-ch-card.active{border-color:#7C5CFF;background:#231b3d;}
+.yt-ch-card:active{transform:scale(0.97);}
+.yt-ch-thumb{position:relative;width:100%;aspect-ratio:16/9;background:#0f0f15;overflow:hidden;}
+.yt-ch-thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+.yt-ch-ts-badge{position:absolute;bottom:5px;left:6px;background:rgba(0,0,0,0.82);color:#fff;font-size:10.5px;font-weight:800;padding:2px 6px;border-radius:5px;}
+.yt-ch-body{padding:7px 8px 8px;}
+.yt-ch-ts{font-size:11px;font-weight:700;color:#a78bfa;}
+.yt-ch-title{font-size:12.5px;font-weight:700;color:#fff;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 #ytZoomToggleBtn,#playerFsBtn{display:none !important;}
 .yt-set-item{
   display:flex;align-items:center;justify-content:space-between;padding:10px 14px;
@@ -2637,6 +2653,56 @@ html[data-theme="light"] .mu-kebab-menu{
 .ig-giphy-item { width:100%;border-radius:12px;margin-bottom:8px;display:block;cursor:pointer;background:#2b2d35;break-inside:avoid; }
 .ig-giphy-footer { padding:8px 0 calc(10px + env(safe-area-inset-bottom,0px));text-align:center;border-top:1px solid rgba(255,255,255,0.08);flex-shrink:0; }
 .ig-giphy-badge { display:inline-block;padding:2px 8px;border-radius:6px;background:#fff;color:#111;font-size:11px;font-weight:900;letter-spacing:0.6px; }
+
+/* === INSTAGRAM REELS: SHRINK SHORT TO TOP CARD WHEN COMMENTS OPEN === */
+#shortsView .short-item video,
+#shortsView .short-item img.short-media {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.28s cubic-bezier(0.22, 1, 0.36, 1), height 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#shortsView.shorts-comments-shrunk {
+  background: #000 !important;
+}
+#shortsView.shorts-comments-shrunk .shorts-container {
+  overflow: hidden !important;
+}
+#shortsView.shorts-comments-shrunk .short-item {
+  background: #000 !important;
+}
+#shortsView.shorts-comments-shrunk .short-item:not(.active-shrunk-short) {
+  visibility: hidden !important;
+}
+#shortsView.shorts-comments-shrunk .short-item.active-shrunk-short video,
+#shortsView.shorts-comments-shrunk .short-item.active-shrunk-short img.short-media {
+  position: fixed !important;
+  top: calc(10px + env(safe-area-inset-top, 0px)) !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  height: 34vh !important;
+  width: auto !important;
+  max-width: 58vw !important;
+  aspect-ratio: 9 / 14 !important;
+  object-fit: cover !important;
+  border-radius: 16px !important;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7) !important;
+  z-index: 5 !important;
+}
+#shortsView.shorts-comments-shrunk .short-info,
+#shortsView.shorts-comments-shrunk .short-actions,
+#shortsView.shorts-comments-shrunk .short-scrubber,
+#shortsView.shorts-comments-shrunk .short-mute-btn,
+#shortsView.shorts-comments-shrunk .shorts-brand,
+#shortsView.shorts-comments-shrunk #shortsBackBtn {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 0.2s ease !important;
+}
+#sheetOverlay.shorts-split-mode {
+  background: transparent !important;
+}
+#sheetOverlay.shorts-split-mode .sheet {
+  height: 62vh !important;
+  max-height: 64vh !important;
+}
 </style>
 <script type="application/ld+json">
 {
@@ -7970,10 +8036,26 @@ function openSheet(id){
   currentShortId = id;
   const film = allFilms.find(f => f.id === id);
   renderCommentListInto('sheetCommentList', film ? film.comments : [], id);
+  const shView = document.getElementById('shortsView');
+  const sheetOv = document.getElementById('sheetOverlay');
+  const isShortsOpen = !!(shView && shView.classList.contains('active') && !(ov && ov.classList.contains('open')));
+  document.querySelectorAll('#shortsView .short-item.active-shrunk-short').forEach(el => el.classList.remove('active-shrunk-short'));
+  if (isShortsOpen) {
+    const targetSlide = document.querySelector('#shortsView .short-item[data-id="' + String(id).replace(/"/g, '') + '"]');
+    if (targetSlide) targetSlide.classList.add('active-shrunk-short');
+  }
+  if (shView) shView.classList.toggle('shorts-comments-shrunk', isShortsOpen);
+  if (sheetOv) sheetOv.classList.toggle('shorts-split-mode', isShortsOpen);
   bumpOverlayZ('sheetOverlay');
-  document.getElementById('sheetOverlay').classList.add('open');
+  if (sheetOv) sheetOv.classList.add('open');
 }
-function closeSheet(){ document.getElementById('sheetOverlay').classList.remove('open'); }
+function closeSheet(){
+  const sheetOv = document.getElementById('sheetOverlay');
+  const shView = document.getElementById('shortsView');
+  if (sheetOv) { sheetOv.classList.remove('open'); sheetOv.classList.remove('shorts-split-mode'); }
+  if (shView) shView.classList.remove('shorts-comments-shrunk');
+  document.querySelectorAll('#shortsView .short-item.active-shrunk-short').forEach(el => el.classList.remove('active-shrunk-short'));
+}
 
 document.getElementById('sheetCommentForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -9958,6 +10040,8 @@ function openYtShareFromLandscape(ev){
 function openYtSidePanel(mode, ev){
   if (ev) ev.stopPropagation();
   if (!currentFilm) return;
+  const setPop = document.getElementById('ytSettingsPopover');
+  if (setPop) setPop.classList.add('hidden');
   ytSidePanelMode = mode || 'desc';
   const wrap = document.getElementById('playerMediaWrap');
   if (wrap) wrap.classList.add('drawer-open');
@@ -10112,14 +10196,16 @@ function renderYtSidePanelContent(mode){
       </div>
     </div>
 
+    <div id="ytDrawerAiSummaryBox" class="hidden" style="margin-bottom:12px;background:#f5f0ff;border:1.5px solid #c4b5fd;border-radius:14px;padding:12px 14px;color:#1c1433;font-size:13px;line-height:1.5;"></div>
+
+    ${renderYtDrawerChaptersHtml(f)}
+
     <div style="background:#eaf6f8;border-radius:14px;padding:13px 14px;color:#111;font-size:13.5px;line-height:1.52;">
       <div style="font-weight:700;color:#0d3b42;margin-bottom:6px;">${escapeHtml(f.title || '')}</div>
       ${metaPills ? `<div style="font-size:12px;color:#2b6a73;font-weight:600;margin-bottom:6px;">${escapeHtml(metaPills)}</div>` : ''}
       <div style="color:#1b1b1b;word-break:break-word;">${f.description ? linkifyRich(f.description, f.mentions).replace(/\n/g, '<br>') : '<span style="color:#666;">No description provided by creator.</span>'}</div>
       ${f.customLink ? `<div style="margin-top:10px;"><a href="${escapeAttr(f.customLink)}" target="_blank" rel="noopener" class="post-cta-btn">↗ ${escapeHtml(f.customLinkTitle || 'Visit Link')}</a></div>` : ''}
     </div>
-
-    <div id="ytDrawerAiSummaryBox" class="hidden" style="margin-top:12px;background:#f5f0ff;border:1px solid #d8cbff;border-radius:14px;padding:12px 14px;color:#1c1433;font-size:13px;line-height:1.5;"></div>
   `;
   footer.style.display = 'block';
   footer.innerHTML = `
@@ -10166,7 +10252,10 @@ async function summariseCurrentVideoInPanel(){
   if (!box) return;
   box.classList.remove('hidden');
   box.innerHTML = `<div style="font-weight:800;color:#5a32e6;margin-bottom:6px;">✦ Generating AI Video Summary...</div><div style="font-size:12.5px;color:#555;">Extracting 3 Key Highlights, Mood &amp; Best Scene Timestamp...</div>`;
-  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  const setPop = document.getElementById('ytSettingsPopover');
+  if (setPop) setPop.classList.add('hidden');
+  const pb = document.getElementById('ytSidePanelBody');
+  if (pb) pb.scrollTo({ top: 0, behavior: 'smooth' });
   try {
     const res = await fetch('/api/films/' + encodeURIComponent(f.id) + '/ai-summary', { method: 'POST' });
     const d = await res.json();
@@ -18897,6 +18986,50 @@ function startAskAiVoiceInput(){
   } catch (e) { if (btn) btn.textContent = '🎙️ Speak'; }
 }
 
+function extractVideoChapters(desc){
+  const lines = String(desc || '').split(/\r?\n/);
+  const chapters = [];
+  for (const ln of lines) {
+    const m = /^\s*((?:\d{1,2}:)?[0-5]?\d:[0-5]\d)\s*[-–:|]?\s*(.{2,50})/.exec(ln);
+    if (m) chapters.push({ ts: m[1], label: m[2].trim(), sec: parseChapterSec(m[1]) });
+  }
+  chapters.sort((a, b) => a.sec - b.sec);
+  return chapters;
+}
+
+function renderYtDrawerChaptersHtml(f){
+  if (!f || !f.description) return '';
+  const chapters = extractVideoChapters(f.description);
+  if (!chapters.length) return '';
+  const thumb = f.posterUrl || ('/media/poster/' + encodeURIComponent(f.id));
+  const v = document.getElementById('player');
+  const curT = (v && isFinite(v.currentTime)) ? v.currentTime : 0;
+  let activeIdx = 0;
+  for (let i = 0; i < chapters.length; i++) { if (curT >= chapters[i].sec) activeIdx = i; }
+  return `
+    <div style="margin-bottom:14px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <span style="font-size:15px;font-weight:800;color:#0f0f0f;">Chapters ›</span>
+        <span style="font-size:11.5px;color:#606060;font-weight:600;">${chapters.length} chapters</span>
+      </div>
+      <div class="yt-chapters-carousel">
+        ${chapters.map((ch, idx) => `
+          <div class="yt-ch-card ${idx === activeIdx ? 'active' : ''}" onclick="seekVideoToTimestamp('${escapeAttr(ch.ts)}');document.querySelectorAll('.yt-ch-card').forEach((c,j)=>c.classList.toggle('active',j===${idx}));">
+            <div class="yt-ch-thumb">
+              <img src="${escapeAttr(thumb)}" alt="" loading="lazy">
+              <span class="yt-ch-ts-badge">${escapeHtml(ch.ts)}</span>
+            </div>
+            <div class="yt-ch-body">
+              <div class="yt-ch-ts">${escapeHtml(ch.ts)}</div>
+              <div class="yt-ch-title">${escapeHtml(ch.label)}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
 function parseChapterSec(ts){
   const parts = String(ts || '0:00').split(':').map(n => parseInt(n, 10) || 0);
   if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
@@ -18934,19 +19067,21 @@ function renderSeekBarChapterMarkers(chapters){
   if (pill && pill.parentElement) {
     const lbl = document.createElement('span');
     lbl.id = 'ytActiveChapterLbl';
-    lbl.style.cssText = 'font-size:11.5px;font-weight:700;color:#ffd166;margin-left:8px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:middle;';
-    lbl.textContent = '· ' + chapters[0].label;
+    lbl.style.cssText = 'font-size:12px;font-weight:700;color:#fff;margin-left:8px;max-width:165px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:middle;cursor:pointer;';
+    lbl.textContent = chapters[0].label + ' ›';
+    lbl.onclick = (e) => { e.stopPropagation(); if (typeof openYtSidePanel === 'function') openYtSidePanel('desc', e); };
     pill.parentElement.insertBefore(lbl, pill.nextSibling);
     if (v && !v._chapterTimeBound) {
       v._chapterTimeBound = true;
       v.addEventListener('timeupdate', () => {
         const list = window._activeVideoChapters || [];
         const el = document.getElementById('ytActiveChapterLbl');
-        if (!el || !list.length) return;
+        if (!list.length) return;
         const t = v.currentTime || 0;
-        let cur = list[0];
-        for (const c of list) { if (t >= c.sec) cur = c; }
-        el.textContent = '· ' + cur.label;
+        let curIdx = 0;
+        for (let i = 0; i < list.length; i++) { if (t >= list[i].sec) curIdx = i; }
+        if (el) el.textContent = list[curIdx].label + ' ›';
+        document.querySelectorAll('.yt-ch-card').forEach((card, i) => card.classList.toggle('active', i === curIdx));
       });
     }
   }
@@ -19360,7 +19495,7 @@ function openStoryInteractiveStickerPicker(){
     ov = document.createElement('div');
     ov.id = 'storyInterPickerModal';
     ov.className = 'sheet-overlay';
-    ov.style.zIndex = '440';
+    ov.style.zIndex = '2500';
     ov.onclick = (e) => { if (e.target === ov) ov.classList.remove('open'); };
     document.body.appendChild(ov);
   }
