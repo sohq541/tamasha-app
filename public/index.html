@@ -2569,6 +2569,35 @@ html[data-theme="light"] .mu-kebab-menu{
 .mu-kebab-item.danger{color:#e84855;}
 .mu-kebab-item.accent{color:var(--marigold);}
 .mu-kebab-sep{height:1px;background:var(--gold-line);margin:4px 2px;}
+
+/* === BATCH 2: DM CHAT THEMES, VIEW ONCE, PIN & COMMENT GIF PICKER === */
+#chatMessagesArea.chat-theme-love { background: linear-gradient(165deg, #2a0f24 0%, #19091a 55%, #2d1130 100%); }
+#chatMessagesArea.chat-theme-ocean { background: linear-gradient(165deg, #092038 0%, #071525 55%, #0c2b44 100%); }
+#chatMessagesArea.chat-theme-forest { background: linear-gradient(165deg, #0b241c 0%, #071713 55%, #113224 100%); }
+#chatMessagesArea.chat-theme-sunset { background: linear-gradient(165deg, #2e1518 0%, #1b0d17 55%, #341a10 100%); }
+#chatMessagesArea.chat-theme-midnight { background: linear-gradient(180deg, #06060b 0%, #0d0d16 100%); }
+#chatMessagesArea.chat-theme-love .chat-msg-row.mine .chat-bubble { background: linear-gradient(135deg, #ff4b8b, #b5179e); }
+#chatMessagesArea.chat-theme-ocean .chat-msg-row.mine .chat-bubble { background: linear-gradient(135deg, #0ea5e9, #2563eb); }
+#chatMessagesArea.chat-theme-forest .chat-msg-row.mine .chat-bubble { background: linear-gradient(135deg, #10b981, #047857); }
+#chatMessagesArea.chat-theme-sunset .chat-msg-row.mine .chat-bubble { background: linear-gradient(135deg, #f97316, #db2777); }
+.view-once-pill { display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:14px;border:1px dashed rgba(124,92,255,0.65);background:rgba(124,92,255,0.16);color:#fff;font-size:13px;font-weight:700;cursor:pointer; }
+.view-once-pill.opened { border-style:solid;border-color:rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);color:var(--cream-dim);cursor:default; }
+.comment-gif-btn { flex-shrink:0;padding:4px 10px;border-radius:999px;border:1px solid rgba(124,92,255,0.6);background:rgba(124,92,255,0.18);color:#c4b5fd;font-size:11.5px;font-weight:800;cursor:pointer;letter-spacing:0.4px; }
+.comment-gif-drawer { margin:8px 0;padding:10px;border-radius:12px;border:1px solid var(--gold-line);background:var(--panel); }
+.comment-gif-grid { display:grid;grid-template-columns:repeat(2,1fr);gap:6px;max-height:210px;overflow-y:auto;margin-top:8px; }
+.comment-gif-grid img { width:100%;height:92px;object-fit:cover;border-radius:8px;cursor:pointer;background:#111;display:block; }
+.comment-gif-img { margin-top:6px;max-width:210px;max-height:170px;border-radius:10px;display:block;object-fit:cover;border:1px solid var(--gold-line); }
+
+/* === BATCH 3: REELS AUDIO, SMART STORY CARD, STORY INTERACTIVE STICKERS & DM REACTIONS === */
+.story-inter-card { background:rgba(15,12,28,0.88);backdrop-filter:blur(10px);border:1.5px solid rgba(255,255,255,0.22);border-radius:16px;padding:12px 14px;width:min(280px,84vw);color:#fff;box-shadow:0 8px 28px rgba(0,0,0,0.45);pointer-events:auto;margin-top:8px; }
+.story-quiz-opt { width:100%;text-align:left;padding:8px 11px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;margin-top:6px;display:flex;justify-content:space-between;align-items:center; }
+.story-quiz-opt.correct { background:rgba(16,185,129,0.35);border-color:#34d399; }
+.story-quiz-opt.wrong { background:rgba(239,68,68,0.35);border-color:#f87171; }
+.story-dm-react-bar { display:flex;gap:8px;justify-content:center;align-items:center;padding:6px 10px;border-radius:999px;background:rgba(15,12,28,0.72);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.16);margin-top:8px;pointer-events:auto; }
+.story-dm-react-btn { background:none;border:none;font-size:20px;cursor:pointer;padding:2px 4px;transition:transform 0.15s; }
+.story-dm-react-btn:active { transform:scale(1.35); }
+@keyframes storyFloatUp { 0%{opacity:1;transform:translateY(0) scale(1);} 100%{opacity:0;transform:translateY(-90px) scale(1.8);} }
+.story-float-emoji { position:fixed;left:50%;bottom:130px;font-size:38px;pointer-events:none;z-index:9999;animation:storyFloatUp 0.9s ease-out forwards; }
 </style>
 <script type="application/ld+json">
 {
@@ -2976,7 +3005,9 @@ html[data-theme="light"] .mu-kebab-menu{
           <button type="button" class="comment-emoji-chip" onclick="insertCommentEmoji('commentText','💯')">💯</button>
           <button type="button" class="comment-emoji-chip" onclick="insertCommentEmoji('commentText','🙌')">🙌</button>
           <button type="button" class="comment-emoji-chip" onclick="insertCommentEmoji('commentText','🎉')">🎉</button>
+          <button type="button" class="comment-gif-btn" onclick="toggleCommentGifPicker('legacy')">GIF</button>
         </div>
+        <div id="gifPicker_legacy" class="comment-gif-drawer hidden"></div>
         <form class="comment-form" id="commentForm">
           <textarea id="commentText" placeholder="Add a comment..." maxlength="500" required></textarea>
           <button type="submit">Post</button>
@@ -3000,7 +3031,9 @@ html[data-theme="light"] .mu-kebab-menu{
       <button type="button" class="comment-emoji-chip" onclick="insertCommentEmoji('sheetCommentText','💯')">💯</button>
       <button type="button" class="comment-emoji-chip" onclick="insertCommentEmoji('sheetCommentText','🙌')">🙌</button>
       <button type="button" class="comment-emoji-chip" onclick="insertCommentEmoji('sheetCommentText','🎉')">🎉</button>
+      <button type="button" class="comment-gif-btn" onclick="toggleCommentGifPicker('sheet')">GIF</button>
     </div>
+    <div id="gifPicker_sheet" class="comment-gif-drawer hidden"></div>
     <form class="comment-form" id="sheetCommentForm">
       <textarea id="sheetCommentText" placeholder="Add a comment..." maxlength="500" required></textarea>
       <button type="submit">Post</button>
@@ -3041,6 +3074,7 @@ html[data-theme="light"] .mu-kebab-menu{
       <button type="button" class="se-round" id="seToolStickerBtn" onclick="toggleStoryStudioPanel('sticker')" title="Stickers, Location, Mention & Link">🏷️</button>
       <button type="button" class="se-round" id="seToolBgBtn" onclick="startTextStoryMode(true)" title="Text / Gradient Story">🎨</button>
       <button type="button" class="se-round" id="seToolPollBtn" onclick="pickStoryPoll()" title="Interactive Poll">📊</button>
+      <button type="button" class="se-round" id="seToolInterBtn" onclick="openStoryInteractiveStickerPicker()" title="Question Box, Quiz & Emoji Slider">🧩</button>
       <button type="button" class="se-round" id="seToolSongBtn" onclick="pickStorySong()" title="Add Music">🎵</button>
       <button type="button" class="se-round" id="seToolHighlightBtn" onclick="pickStoryAutoHighlight()" title="Auto-Save to Profile Highlight">⭐</button>
       <button type="button" class="se-round" onclick="document.getElementById('storyFileInput').click()" title="Choose Photo/Video">🖼️</button>
@@ -3291,6 +3325,7 @@ html[data-theme="light"] .mu-kebab-menu{
       <div class="chat-header-name" id="chatConvoHeaderName" style="flex:none;"></div>
       <div class="chat-typing-text hidden" id="chatConvoTypingText"><span class="tdots"><span></span><span></span><span></span></span></div>
     </div>
+    <button class="chat-header-icon" id="chatThemeBtn" onclick="openChatThemePicker()" title="Chat Theme" style="font-size:13px;border:1px solid var(--gold-line);border-radius:14px;padding:4px 8px;">🎨</button>
     <button class="chat-header-icon hidden" id="chatVanishBtn" onclick="toggleChatVanishMode()" title="Vanish Mode: Seen messages disappear on exit" style="font-size:12px;border:1px solid var(--gold-line);border-radius:14px;padding:4px 9px;">🤫 Vanish</button>
     <button class="chat-header-icon hidden" id="aiClearBtn" onclick="clearAiChat()" title="Clear Ask AI chat" style="font-size:13px;border:1px solid var(--gold-line);border-radius:14px;padding:4px 10px;">🧹 Clear</button>
     <button class="chat-header-icon hidden" id="chatDeleteConvoBtn" onclick="deleteCurrentConversation()" title="Delete conversation" style="font-size:13px;border:1px solid var(--gold-line);border-radius:14px;padding:4px 10px;color:#e88a8a;">🗑️ Delete</button>
@@ -5437,6 +5472,19 @@ async function renderBlueTick(){
       </form>`;
     }
 
+    html += `
+      <div style="margin-top:14px;padding:14px;border-radius:14px;border:1px solid rgba(255,209,102,0.45);background:linear-gradient(135deg,rgba(255,209,102,0.12),rgba(124,92,255,0.1));">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <b style="font-size:15px;color:#ffd166;">👑 YouSeries Creator Pro</b>
+          <span style="font-size:13px;font-weight:800;color:#fff;background:rgba(255,209,102,0.25);padding:3px 10px;border-radius:999px;">₹99 / mo</span>
+        </div>
+        <div style="font-size:12.5px;color:var(--cream-dim);margin-top:6px;line-height:1.5;">
+          ✔ Verified Blue Tick + <b>Golden VIP Ring</b><br>
+          ✔ <b>100% Ad-Free</b> Home, Shorts &amp; Full Videos<br>
+          ✔ Priority Support &amp; 3-Day Auto-Expiry Alerts
+        </div>
+        <div style="font-size:11.5px;color:#ffd166;margin-top:6px;">Pay ₹99 via the same UPI QR above &amp; mention "PRO" in UTR/Help Desk to activate Creator Pro!</div>
+      </div>`;
     body.innerHTML = html;
   } catch (e) { body.innerHTML = '<div style="color:var(--bad);">❌ ' + escapeHtml(e.message) + '</div>'; }
 }
@@ -6919,7 +6967,12 @@ function renderShorts(shorts){
           <span class="ig-eq-bars"><i></i><i></i><i></i></span>
           <span class="ig-trending-arrow">↗</span>
           <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(f.song.title)}${f.song.artist ? ' · ' + escapeHtml(f.song.artist) : ''}</span>
-        </div>` : ''}
+        </div>` : `<div class="short-audio-bar" onclick="event.stopPropagation();openOriginalAudioSheet('${escapeAttr(f.audioSourceId || f.id)}','${escapeAttr(f.audioTitle || ('Original Audio · @' + (f.ownerUsername || 'creator')))}')" title="Tap to view audio & Use This Audio">
+          <span class="short-audio-disc">🎵</span>
+          <span class="ig-eq-bars"><i></i><i></i><i></i></span>
+          <span class="ig-trending-arrow">↗</span>
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(f.audioTitle || ('Original Audio · @' + (f.ownerUsername || 'creator')))}</span>
+        </div>`}
         <h3>${escapeHtml(f.title)}</h3>
         ${f.description ? `<p onclick="event.stopPropagation();this.classList.toggle('expanded')" title="Tap to expand">${linkifyRich(f.description || '', f.mentions)}</p>` : ''}
         ${f.customLink ? `<div style="margin-top:6px;"><a href="${escapeAttr(f.customLink)}" target="_blank" rel="noopener noreferrer" class="post-cta-btn" style="padding:5px 12px;font-size:12px;" onclick="event.stopPropagation()">🔗 ${escapeHtml(f.customLinkTitle || 'Visit Link')} ↗</a></div>` : ''}
@@ -7915,7 +7968,7 @@ function saveMyCommentToken(commentId, editToken){
           ` : ''}
         </div>
 
-        <div class="comment-text" id="comment-text-${c.id}">${linkifyRich(c.text, c.mentions)}</div>
+        <div class="comment-text" id="comment-text-${c.id}">${c.text ? linkifyRich(c.text, c.mentions) : ''}${c.gifUrl ? `<img class="comment-gif-img" src="${escapeAttr(c.gifUrl)}" alt="GIF" loading="lazy" decoding="async">` : ''}</div>
         <div class="cmt-bar">
           <span>${storyTimeAgo(c.createdAt)}</span>
           <button type="button" class="cmt-act ${(c.likes || []).includes(currentUser && currentUser.id) ? 'liked' : ''}" onclick="event.stopPropagation();toggleCommentLike('${filmId}','${c.id}',this)">
@@ -10009,7 +10062,7 @@ async function submitYtPanelComment(ev){
   } catch (e) { showToast(e.message); }
 }
 
-function summariseCurrentVideoInPanel(){
+async function summariseCurrentVideoInPanel(){
   const f = currentFilm;
   if (!f) return;
   if (ytSidePanelMode !== 'desc') {
@@ -10018,18 +10071,33 @@ function summariseCurrentVideoInPanel(){
   const box = document.getElementById('ytDrawerAiSummaryBox');
   if (!box) return;
   box.classList.remove('hidden');
-  const desc = (f.description || '').trim();
-  const meta = [f.genre, f.language, f.year].filter(Boolean).join(', ');
-  box.innerHTML = `
-    <div style="font-weight:800;color:#5a32e6;margin-bottom:6px;display:flex;align-items:center;gap:6px;">✦ AI Video Summary</div>
-    <ul style="margin:0;padding-left:18px;color:#222;">
-      <li><b>Title:</b> ${escapeHtml(f.title || 'Untitled')} by @${escapeHtml(f.ownerUsername || 'creator')}</li>
-      ${meta ? `<li><b>Category & Details:</b> ${escapeHtml(meta)}</li>` : ''}
-      <li><b>Engagement:</b> ${fmtCompactCount(f.views || 0)} views · ${fmtCompactCount(f.likes || 0)} likes · Uploaded ${ytShortTimeAgo(f.uploadedAt)} ago</li>
-      <li><b>Overview:</b> ${desc ? escapeHtml(desc.slice(0, 240)) + (desc.length > 240 ? '…' : '') : 'An entertaining video shared on YouSeries (TAMASHA).'}</li>
-    </ul>
-  `;
+  box.innerHTML = `<div style="font-weight:800;color:#5a32e6;margin-bottom:6px;">✦ Generating AI Video Summary...</div><div style="font-size:12.5px;color:#555;">Extracting 3 Key Highlights, Mood &amp; Best Scene Timestamp...</div>`;
   box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  try {
+    const res = await fetch('/api/films/' + encodeURIComponent(f.id) + '/ai-summary', { method: 'POST' });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Summary unavailable');
+    const hl = Array.isArray(d.highlights) ? d.highlights : [];
+    const mood = d.mood || '✨ Engaging';
+    const bestTs = d.bestSceneTimestamp || '0:15';
+    const bestLbl = d.bestSceneLabel || 'Best Moment';
+    box.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+        <span style="font-weight:800;color:#5a32e6;font-size:14px;">✦ AI Video Summary</span>
+        <span style="background:rgba(124,92,255,0.14);color:#5a32e6;border:1px solid rgba(124,92,255,0.35);padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;">Mood: ${escapeHtml(mood)}</span>
+      </div>
+      <div style="font-size:12px;font-weight:800;color:#333;margin-bottom:4px;">3 Key Highlights:</div>
+      <ul style="margin:0 0 10px;padding-left:18px;color:#222;font-size:13px;line-height:1.45;">
+        ${hl.map(item => `<li style="margin-bottom:4px;">${escapeHtml(item)}</li>`).join('')}
+      </ul>
+      <button type="button" onclick="seekVideoToTimestamp('${escapeAttr(bestTs)}')" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:10px;border:1px solid rgba(124,92,255,0.45);background:linear-gradient(135deg,rgba(124,92,255,0.14),rgba(230,57,80,0.1));color:#2d1a7a;font-size:12.5px;font-weight:800;cursor:pointer;">
+        <span>🎬 Best Scene: ${escapeHtml(bestLbl)}</span>
+        <span style="background:#5a32e6;color:#fff;padding:2px 8px;border-radius:999px;font-size:11.5px;">⏱ ${escapeHtml(bestTs)} ▶</span>
+      </button>
+    `;
+  } catch (e) {
+    box.innerHTML = `<div style="font-weight:800;color:#5a32e6;margin-bottom:4px;">✦ AI Video Summary</div><div style="font-size:12.5px;color:#555;">Could not generate AI summary right now.</div>`;
+  }
 }
 function saveVideoResume(id, sec, dur){
   if (!id) return;
@@ -11060,6 +11128,7 @@ function updateStoryStudioLivePreview(){
       const sp = window.storySharedPost;
       const ico = sp.type === 'photo' ? '🖼️ Photo' : (sp.type === 'short' ? '⚡ Reel' : '🎬 Video');
       pills.push(`<span class="se-badge-pill" onclick="window.storySharedPost=null;updateStoryStudioLivePreview();" title="Tap to unlink post" style="border-color:#ffd166;color:#ffd166;">${ico} · @${escapeHtml(sp.ownerUsername || 'user')} ×</span>`);
+      pills.push(`<span class="se-badge-pill" onclick="generateSmartStoryShareCard()" title="Generate blurred backdrop Smart Share Card" style="border-color:#a78bfa;color:#c4b5fd;background:rgba(124,92,255,0.22);">✨ Smart Share Card</span>`);
     }
     badgesRow.innerHTML = pills.join('');
   }
@@ -11214,6 +11283,10 @@ async function postStory(){
     if (Object.keys(fullAdjust).length) fd.append('adjust', JSON.stringify(fullAdjust));
     if (window.storyCloseFriendsOnly) fd.append('closeFriendsOnly', 'true');
     if (storyChosenPoll) fd.append('poll', JSON.stringify(storyChosenPoll));
+    if (window.storyChosenInteractiveSticker) {
+      fd.append('interactiveSticker', JSON.stringify(window.storyChosenInteractiveSticker));
+      window.storyChosenInteractiveSticker = null;
+    }
     if (storyChosenSong) { fd.append('songId', storyChosenSong.songId || ''); fd.append('songUrl', storyChosenSong.url || ''); fd.append('songTitle', storyChosenSong.title || ''); fd.append('songArtist', storyChosenSong.artist || ''); fd.append('songCover', storyChosenSong.cover || ''); fd.append('songStart', storyChosenSong.songStart || 0); fd.append('songDuration', storyChosenSong.songDuration || 15); }
     if (window.storyAutoHighlight) {
       if (window.storyAutoHighlight.id) fd.append('autoHighlightId', window.storyAutoHighlight.id);
@@ -11622,7 +11695,7 @@ async function loadUserHighlights(userId, elId, isOwn){
 let highlightHoldTimer = null;
 function startHighlightHold(event, highlightId){
   clearTimeout(highlightHoldTimer);
-  highlightHoldTimer = setTimeout(() => { deleteHighlight(highlightId); }, 500);
+  highlightHoldTimer = setTimeout(() => { openHighlightOptionsSheet(highlightId); }, 450);
 }
 function endHighlightHold(){
   clearTimeout(highlightHoldTimer);
@@ -12541,6 +12614,9 @@ function renderFilteredInbox(){
   else if (currentInboxFilter === 'channel') list = list.filter(c => c.type === 'channel');
 
   list.sort((a, b) => {
+    const aPin = a.pinned ? 1 : 0;
+    const bPin = b.pinned ? 1 : 0;
+    if (bPin !== aPin) return bPin - aPin;
     const aVerUnread = (a.unreadCount > 0 && a.otherUser && a.otherUser.verified) ? 1 : 0;
     const bVerUnread = (b.unreadCount > 0 && b.otherUser && b.otherUser.verified) ? 1 : 0;
     if (bVerUnread !== aVerUnread) return bVerUnread - aVerUnread;
@@ -12572,6 +12648,7 @@ function renderFilteredInbox(){
           <div class="chat-inbox-meta" style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
             <div style="display:flex;align-items:center;gap:6px;">
               <div class="chat-inbox-time">${c.updatedAt ? storyTimeAgo(c.updatedAt) : ''}</div>
+              <button type="button" onclick="event.stopPropagation();togglePinConversation('${escapeAttr(c.id)}')" style="background:none;border:none;color:${c.pinned ? 'var(--marigold)' : 'var(--cream-dim)'};opacity:${c.pinned ? '1' : '0.65'};font-size:13px;padding:2px 4px;cursor:pointer;" title="${c.pinned ? 'Unpin chat' : 'Pin chat (max 3)'}">📌</button>
               <button type="button" onclick="event.stopPropagation();deleteConversationFromInbox('${escapeAttr(c.id)}','${escapeAttr(c.title)}')" style="background:none;border:none;color:var(--cream-dim);font-size:13px;padding:2px 4px;cursor:pointer;" title="Delete chat">🗑️</button>
             </div>
             ${c.unreadCount > 0 ? `<span class="chat-inbox-badge">${c.unreadCount > 99 ? '99+' : c.unreadCount}</span>` : ''}
@@ -12593,6 +12670,7 @@ function renderFilteredInbox(){
           <div class="chat-inbox-meta" style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
             <div style="display:flex;align-items:center;gap:6px;">
               <div class="chat-inbox-time">${c.updatedAt ? storyTimeAgo(c.updatedAt) : ''}</div>
+              <button type="button" onclick="event.stopPropagation();togglePinConversation('${escapeAttr(c.id)}')" style="background:none;border:none;color:${c.pinned ? 'var(--marigold)' : 'var(--cream-dim)'};opacity:${c.pinned ? '1' : '0.65'};font-size:13px;padding:2px 4px;cursor:pointer;" title="${c.pinned ? 'Unpin chat' : 'Pin chat (max 3)'}">📌</button>
               <button type="button" onclick="event.stopPropagation();deleteConversationFromInbox('${escapeAttr(c.id)}','${escapeAttr(c.title)}')" style="background:none;border:none;color:var(--cream-dim);font-size:13px;padding:2px 4px;cursor:pointer;" title="Delete chat">🗑️</button>
             </div>
             ${c.unreadCount > 0 ? `<span class="chat-inbox-badge">${c.unreadCount > 99 ? '99+' : c.unreadCount}</span>` : ''}
@@ -12615,6 +12693,7 @@ function renderFilteredInbox(){
         <div class="chat-inbox-meta" style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
           <div style="display:flex;align-items:center;gap:6px;">
             <div class="chat-inbox-time">${c.updatedAt ? storyTimeAgo(c.updatedAt) : ''}</div>
+            <button type="button" onclick="event.stopPropagation();togglePinConversation('${escapeAttr(c.id)}')" style="background:none;border:none;color:${c.pinned ? 'var(--marigold)' : 'var(--cream-dim)'};opacity:${c.pinned ? '1' : '0.65'};font-size:13px;padding:2px 4px;cursor:pointer;" title="${c.pinned ? 'Unpin chat' : 'Pin chat (max 3)'}">📌</button>
             ${c.otherUser.id !== 'ai-assistant' ? `<button type="button" onclick="event.stopPropagation();deleteConversationFromInbox('${escapeAttr(c.id)}','${escapeAttr(c.otherUser.username)}')" style="background:none;border:none;color:var(--cream-dim);font-size:13px;padding:2px 4px;cursor:pointer;" title="Delete chat">🗑️</button>` : ''}
           </div>
           ${c.unreadCount > 0 ? `<span class="chat-inbox-badge">${c.unreadCount > 99 ? '99+' : c.unreadCount}</span>` : ''}
@@ -12726,6 +12805,8 @@ async function openConvoById(convoId){
   clearChatReplyTarget();
   document.getElementById('chatTextInput').value = '';
   chatConvoId = convoId;
+  const _cachedC = (allInboxConversations || []).find(x => x.id === convoId);
+  if (typeof applyChatTheme === 'function') applyChatTheme((_cachedC && _cachedC.theme) || 'default');
   chatMessagesCache = [];
   chatLastFetchAt = null;
   document.getElementById('chatConvoHeaderName').textContent = 'Loading...';
@@ -13485,6 +13566,7 @@ async function openChatConvo(userId, usernameHint){
     chatConvoId = data.id;
     chatOtherUser = data.otherUser;
     window.chatVanishMode = !!data.vanishMode;
+    applyChatTheme(data.theme || 'default');
     window.chatStreakDays = data.streakDays || 0;
     updateChatHeaderBadges();
     const clrBtn = document.getElementById('aiClearBtn');
@@ -13587,6 +13669,9 @@ async function pollChatMessages(){
       window.chatVanishMode = !!data.vanishMode;
       updateChatHeaderBadges();
       renderChatMessages();
+    }
+    if (data.theme !== undefined && data.theme !== window.chatCurrentTheme) {
+      applyChatTheme(data.theme || 'default');
     }
     if (data.streakDays !== undefined && data.streakDays !== window.chatStreakDays) {
       window.chatStreakDays = data.streakDays || 0;
@@ -13776,10 +13861,21 @@ function renderChatBubble(m, mine, showStatus){
     </div></div>`;
   } else if (m.type === 'text') {
     bubbleInner = `<div class="chat-bubble ${m.vanish ? 'vanish-bubble' : ''}">${quoteHtml}${linkifyText(m.text || '')}${m.vanish ? '<span class="vanish-tag" title="Disappears after seen">🤫</span>' : ''}</div>`;
-  } else if (m.type === 'photo') {
-    bubbleInner = `<div>${quoteHtml}<div class="chat-bubble media-bubble"><img class="chat-media-img" src="${m.mediaUrl}" onclick="openChatMediaLightbox('${m.mediaUrl}','photo')" loading="lazy" decoding="async"></div>${m.text ? `<div class="chat-bubble" style="margin-top:6px;">${linkifyText(m.text)}</div>` : ''}</div>`;
-  } else if (m.type === 'video') {
-    bubbleInner = `<div>${quoteHtml}<div class="chat-bubble media-bubble"><video class="chat-media-video" src="${m.mediaUrl}" playsinline muted onclick="openChatMediaLightbox('${m.mediaUrl}','video')"></video></div>${m.text ? `<div class="chat-bubble" style="margin-top:6px;">${linkifyText(m.text)}</div>` : ''}</div>`;
+  } else if (m.type === 'photo' || m.type === 'video') {
+    if (m.viewOnce) {
+      const label = m.type === 'video' ? 'Video' : 'Photo';
+      if (m.viewOnceOpened) {
+        bubbleInner = `<div>${quoteHtml}<div class="view-once-pill opened">🔒 ${label} Opened</div></div>`;
+      } else if (mine) {
+        bubbleInner = `<div>${quoteHtml}<div class="view-once-pill opened">1️⃣ View Once ${label} Sent</div></div>`;
+      } else {
+        bubbleInner = `<div>${quoteHtml}<button type="button" class="view-once-pill" onclick="openViewOnceMedia('${escapeAttr(m.id)}')">1️⃣ View Once ${label} · Tap to view</button></div>`;
+      }
+    } else if (m.type === 'photo') {
+      bubbleInner = `<div>${quoteHtml}<div class="chat-bubble media-bubble"><img class="chat-media-img" src="${m.mediaUrl}" onclick="openChatMediaLightbox('${m.mediaUrl}','photo')" loading="lazy" decoding="async"></div>${m.text ? `<div class="chat-bubble" style="margin-top:6px;">${linkifyText(m.text)}</div>` : ''}</div>`;
+    } else {
+      bubbleInner = `<div>${quoteHtml}<div class="chat-bubble media-bubble"><video class="chat-media-video" src="${m.mediaUrl}" playsinline muted onclick="openChatMediaLightbox('${m.mediaUrl}','video')"></video></div>${m.text ? `<div class="chat-bubble" style="margin-top:6px;">${linkifyText(m.text)}</div>` : ''}</div>`;
+    }
   } else if (m.type === 'voice') {
     const dur = m.duration ? Math.round(m.duration) : 0;
     const mm = Math.floor(dur / 60), ss = String(dur % 60).padStart(2, '0');
@@ -13895,18 +13991,30 @@ function onChatInputKeydown(event){
   if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendChatMessage(); }
 }
 
+window.chatViewOnceMode = false;
+function toggleChatViewOnce(){
+  window.chatViewOnceMode = !window.chatViewOnceMode;
+  const btn = document.getElementById('chatViewOnceToggleBtn');
+  if (btn) {
+    btn.style.background = window.chatViewOnceMode ? 'var(--marigold)' : 'rgba(255,255,255,0.08)';
+    btn.style.color = window.chatViewOnceMode ? '#fff' : 'var(--cream)';
+    btn.textContent = window.chatViewOnceMode ? '1️⃣ View Once ON' : '1️⃣ View Once';
+  }
+}
 function onChatMediaPicked(event){
   const file = event.target.files && event.target.files[0];
   if (!file) return;
   chatPickedMediaFile = file;
+  window.chatViewOnceMode = false;
   const preview = document.getElementById('chatAttachPreview');
   const url = URL.createObjectURL(file);
   const isVideo = file.type.startsWith('video');
-  preview.innerHTML = `${isVideo ? `<video src="${url}" muted></video>` : `<img src="${url}" loading="lazy" decoding="async">`}<span style="font-size:12.5px;color:var(--cream-dim);">${escapeHtml(file.name)}</span><button class="chat-attach-cancel" onclick="clearChatAttachPreview()">×</button>`;
+  preview.innerHTML = `${isVideo ? `<video src="${url}" muted></video>` : `<img src="${url}" loading="lazy" decoding="async">`}<span style="font-size:12.5px;color:var(--cream-dim);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(file.name)}</span><button type="button" id="chatViewOnceToggleBtn" onclick="toggleChatViewOnce()" style="padding:4px 9px;border-radius:999px;border:1px solid var(--gold-line);background:rgba(255,255,255,0.08);color:var(--cream);font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;">1️⃣ View Once</button><button class="chat-attach-cancel" onclick="clearChatAttachPreview()">×</button>`;
   preview.classList.remove('hidden');
 }
 function clearChatAttachPreview(){
   chatPickedMediaFile = null;
+  window.chatViewOnceMode = false;
   document.getElementById('chatMediaInput').value = '';
   const preview = document.getElementById('chatAttachPreview');
   preview.classList.add('hidden');
@@ -13924,7 +14032,13 @@ async function sendChatMessage(){
   try {
     const fd = new FormData();
     if (text) fd.append('text', text);
-    if (chatPickedMediaFile) fd.append('media', chatPickedMediaFile);
+    if (chatOtherUser && chatOtherUser.id === 'ai-assistant' && window.ACTIVE_AI_MODE && window.ACTIVE_AI_MODE !== 'default') {
+      fd.append('aiMode', window.ACTIVE_AI_MODE);
+    }
+    if (chatPickedMediaFile) {
+      fd.append('media', chatPickedMediaFile);
+      if (window.chatViewOnceMode) fd.append('viewOnce', '1');
+    }
     if (chatReplyTarget && chatReplyTarget.id) {
       fd.append('replyToId', chatReplyTarget.id);
       fd.append('replyToSender', chatReplyTarget.senderName || '');
@@ -15446,6 +15560,11 @@ window.UploadMgr = (function(){
       if (job.cancelled) return;
       job.status = 'finalizing'; updateCard(job);
       const payload = Object.assign({}, job.meta, { mediaKey: job.main.key, posterKey: job.poster ? job.poster.key : null, clientUploadId: job.id });
+      if (window.pendingUploadAudio && window.pendingUploadAudio.sourceId) {
+        payload.audioSourceId = window.pendingUploadAudio.sourceId;
+        payload.audioTitle = window.pendingUploadAudio.title || '';
+        window.pendingUploadAudio = null;
+      }
       if (job.extras && job.extras.length) {
         payload.slides = [job.main].concat(job.extras).map(a => ({ key: a.key, mediaType: isVideoFile(a.file) ? 'video' : 'photo' }));
       }
@@ -16522,7 +16641,7 @@ function renderStoryViewerStickers(story){
   if (a.linkUrl) {
     badges.push(`<a class="story-viewer-badge" href="${escapeAttr(normalizeUrl(a.linkUrl))}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="background:linear-gradient(135deg,rgba(124,92,255,0.88),rgba(230,57,80,0.88));">🔗 ${escapeHtml(a.linkLabel || 'Visit Link ↗')}</a>`);
   }
-  if (box) box.innerHTML = badges.join('');
+  if (box) box.innerHTML = badges.join('') + renderStoryInteractiveStickerHtml(story) + renderStoryDmReactBarHtml(story);
 
   const sp = getStorySharedPostInfo(story);
   if (sp && sp.id) {
@@ -18102,6 +18221,10 @@ window._trackedAdImps = new Set();
 window._midRollDoneForFilm = null;
 
 async function loadActiveAds(){
+  if (currentUser && currentUser.vipRing && currentUser.vipRing !== 'none') {
+    window.ACTIVE_ADS = [];
+    return;
+  }
   try {
     const res = await fetch('/api/ads/active');
     const data = await res.json();
@@ -18479,6 +18602,27 @@ function switchAdsStudioTab(t){
       <textarea id="asAdDesc" rows="2" placeholder="Ad Description..." style="${inp}"></textarea>
       <input type="text" id="asAdLink" placeholder="Target Link (https://...)" style="${inp}">
       <input type="text" id="asAdCta" placeholder="Action Button (e.g. Shop Now / Learn More)" value="Learn More" style="${inp}">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:2px;">
+        <select id="asTargetGenre" style="${inp}">
+          <option value="all">🎯 All Genres</option>
+          <option value="entertainment">Entertainment</option>
+          <option value="movies">Movies &amp; Cinema</option>
+          <option value="music">Music</option>
+          <option value="comedy">Comedy</option>
+          <option value="tech">Tech &amp; AI</option>
+          <option value="education">Education</option>
+          <option value="gaming">Gaming</option>
+        </select>
+        <select id="asTargetLang" style="${inp}">
+          <option value="all">🌐 All Languages</option>
+          <option value="hindi">Hindi</option>
+          <option value="english">English</option>
+          <option value="urdu">Urdu</option>
+          <option value="kannada">Kannada</option>
+          <option value="tamil">Tamil</option>
+          <option value="telugu">Telugu</option>
+        </select>
+      </div>
       ${buildInstagramBudgetSliderHtml(st.minAdDaily || 29, st.maxDailyBudget || 5000, st.maxDays || 30)}
       ${upiBox}
       <div id="asErr" style="color:#fb7185;font-size:12.5px;margin-bottom:8px;display:none;"></div>
@@ -18490,16 +18634,22 @@ function switchAdsStudioTab(t){
       body.innerHTML = '<div style="text-align:center;padding:20px 0;">No ad or boost campaigns submitted yet.</div>';
       return;
     }
-    body.innerHTML = mine.map(a => `
+    body.innerHTML = mine.map(a => {
+      const ctr = a.impressions ? ((a.clicks / a.impressions) * 100).toFixed(1) : '0.0';
+      const daysLeft = a.expiresAt ? Math.max(0, Math.ceil((Number(a.expiresAt) - Date.now()) / 86400000)) : null;
+      return `
       <div style="padding:12px;border-radius:12px;border:1px solid var(--gold-line);background:var(--field);margin-bottom:10px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
           <b style="color:var(--cream);font-size:13.5px;">${escapeHtml(a.title)}</b>
           <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:${a.status==='active'?'rgba(46,204,113,0.2)':(a.status==='pending'?'rgba(255,191,105,0.2)':'rgba(251,113,133,0.2)')};color:${a.status==='active'?'#34d399':(a.status==='pending'?'#fbbf24':'#fb7185')};">${escapeHtml(a.status).toUpperCase()}</span>
         </div>
-        <div style="font-size:12px;margin-top:4px;">${a.dailyBudget ? ('₹' + a.dailyBudget + '/day × ' + a.days + 'd = ') : ''}<b>₹${escapeHtml(a.amount)}</b> · UTR: ${escapeHtml(a.utr)}</div>
-        <div style="font-size:12px;margin-top:4px;color:var(--cream);">👁 <b>${a.impressions || 0}</b> views · 👆 <b>${a.clicks || 0}</b> clicks</div>
+        <div style="font-size:12px;margin-top:4px;">${a.dailyBudget ? ('₹' + a.dailyBudget + '/day × ' + a.days + 'd = ') : ''}<b>₹${escapeHtml(a.amount)}</b>${daysLeft !== null && a.status === 'active' ? (' · ⏳ ' + daysLeft + 'd left') : ''}</div>
+        <div style="font-size:12px;margin-top:4px;color:var(--cream);">👁 <b>${a.impressions || 0}</b> views · 👆 <b>${a.clicks || 0}</b> clicks · 📈 <b>${ctr}%</b> CTR</div>
+        ${(a.targetGenre && a.targetGenre !== 'all') || (a.targetLanguage && a.targetLanguage !== 'all') ? `<div style="font-size:11.5px;color:#c4b5fd;margin-top:3px;">🎯 Target: ${escapeHtml(a.targetGenre || 'all')} · ${escapeHtml(a.targetLanguage || 'all')}</div>` : ''}
+        ${(a.status === 'active' || a.status === 'paused') ? `<div style="margin-top:8px;"><button type="button" class="profile-btn" style="padding:6px 12px;font-size:12px;" onclick="toggleMyAdStatus('${escapeAttr(a.id)}')">${a.status === 'active' ? '⏸ Pause Ad' : '▶ Resume Ad'}</button></div>` : ''}
         ${a.reason ? `<div style="font-size:12px;color:#fb7185;margin-top:4px;">Reason: ${escapeHtml(a.reason)}</div>` : ''}
-      </div>`).join('');
+      </div>`;
+    }).join('');
   }
 }
 
@@ -18552,6 +18702,8 @@ async function submitAdsStudioForm(mode){
     fd.append('description', (document.getElementById('asAdDesc').value || '').trim());
     fd.append('targetUrl', (document.getElementById('asAdLink').value || '').trim());
     fd.append('ctaText', (document.getElementById('asAdCta').value || 'Learn More').trim());
+    fd.append('targetGenre', document.getElementById('asTargetGenre')?.value || 'all');
+    fd.append('targetLanguage', document.getElementById('asTargetLang')?.value || 'all');
   }
   if (btn) { btn.disabled = true; btn.textContent = 'Submitting...'; }
   try {
@@ -18565,6 +18717,697 @@ async function submitAdsStudioForm(mode){
     if (errEl) { errEl.textContent = e.message; errEl.style.display = 'block'; }
     if (btn) { btn.disabled = false; btn.textContent = mode === 'boost' ? '🚀 Boost Post' : '📢 Launch Ad Campaign'; }
   }
+}
+</script>
+
+<script>
+// ==================== BATCH 1 PRO FEATURES: USER AD TOGGLE, ASK AI MODES & VOICE, VIDEO CHAPTERS ====================
+async function toggleMyAdStatus(adId){
+  try {
+    const res = await fetch('/api/ads/' + encodeURIComponent(adId) + '/user-toggle', { method: 'POST' });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Could not update ad');
+    if (_adsStudioData && Array.isArray(_adsStudioData.mine)) {
+      const a = _adsStudioData.mine.find(x => x.id === adId);
+      if (a) a.status = d.status;
+    }
+    if (typeof showToast === 'function') showToast(d.status === 'paused' ? 'Ad paused ⏸' : 'Ad resumed ▶');
+    switchAdsStudioTab('mine');
+  } catch (e) { if (typeof showToast === 'function') showToast(e.message); }
+}
+
+// Ask AI Modes Switcher + Web Speech Voice Input inside Ask AI Chat
+window.ACTIVE_AI_MODE = 'default';
+const AI_MODE_PROMPTS = {
+  default: '',
+  creator: '[Creator Coach Mode: Give viral hooks, Reel script ideas, and growth advice] ',
+  funny: '[Funny Hinglish Dost Mode: Reply with witty humor and casual friend tone] ',
+  tutor: '[Study Tutor Mode: Explain clearly step-by-step like a helpful teacher] ',
+  audit: '[Profile Auditor Mode: Give actionable tips to improve bio, views, and engagement] '
+};
+
+function renderAskAiModesBar(){
+  const convo = document.getElementById('chatConvoOverlay');
+  if (!convo) return;
+  let bar = document.getElementById('askAiModesBar');
+  const isAi = !!(typeof chatOtherUser !== 'undefined' && chatOtherUser && chatOtherUser.id === 'ai-assistant');
+  if (!isAi) { if (bar) bar.style.display = 'none'; return; }
+  if (!bar) {
+    const inputRow = convo.querySelector('.chat-input-bar, .chat-compose, #chatTextInput')?.closest('div');
+    bar = document.createElement('div');
+    bar.id = 'askAiModesBar';
+    bar.style.cssText = 'display:flex;gap:6px;overflow-x:auto;padding:6px 12px;border-top:1px solid var(--gold-line);background:var(--panel);white-space:nowrap;align-items:center;';
+    if (inputRow && inputRow.parentElement) inputRow.parentElement.insertBefore(bar, inputRow);
+    else convo.appendChild(bar);
+  }
+  bar.style.display = 'flex';
+  const modes = [
+    ['default', '✨ Default'],
+    ['creator', '🎬 Creator Coach'],
+    ['funny', '😂 Funny Dost'],
+    ['tutor', '📚 Study Tutor'],
+    ['audit', '📊 Profile Auditor']
+  ];
+  bar.innerHTML = `<button type="button" id="askAiVoiceBtn" onclick="startAskAiVoiceInput()" style="flex-shrink:0;padding:5px 10px;border-radius:999px;border:1px solid rgba(255,75,139,0.5);background:rgba(255,75,139,0.16);color:#ff80ab;font-size:12px;font-weight:700;cursor:pointer;">🎙️ Speak</button>` +
+    modes.map(([k, lbl]) => `<button type="button" onclick="setAskAiMode('${k}')" style="flex-shrink:0;padding:5px 10px;border-radius:999px;border:1px solid ${window.ACTIVE_AI_MODE===k?'var(--marigold)':'var(--gold-line)'};background:${window.ACTIVE_AI_MODE===k?'var(--marigold)':'var(--field)'};color:${window.ACTIVE_AI_MODE===k?'#fff':'var(--cream)'};font-size:12px;font-weight:700;cursor:pointer;">${lbl}</button>`).join('');
+}
+
+function setAskAiMode(mode){
+  window.ACTIVE_AI_MODE = mode;
+  renderAskAiModesBar();
+  const inp = document.getElementById('chatTextInput');
+  if (inp && mode === 'audit' && !inp.value.trim()) {
+    inp.value = 'Mera YouSeries profile aur recent videos analyze karke growth tips do';
+    inp.focus();
+  }
+}
+
+function startAskAiVoiceInput(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { if (typeof showToast === 'function') showToast('Voice input is not supported in this browser'); return; }
+  const btn = document.getElementById('askAiVoiceBtn');
+  const inp = document.getElementById('chatTextInput');
+  try {
+    const rec = new SR();
+    rec.lang = 'en-IN';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    if (btn) btn.textContent = '🔴 Listening...';
+    rec.onresult = (ev) => {
+      const txt = ev.results?.[0]?.[0]?.transcript || '';
+      if (inp && txt) { inp.value = (inp.value ? inp.value + ' ' : '') + txt; inp.focus(); }
+    };
+    rec.onerror = () => { if (typeof showToast === 'function') showToast('Could not capture voice, try again'); };
+    rec.onend = () => { if (btn) btn.textContent = '🎙️ Speak'; };
+    rec.start();
+  } catch (e) { if (btn) btn.textContent = '🎙️ Speak'; }
+}
+
+function parseChapterSec(ts){
+  const parts = String(ts || '0:00').split(':').map(n => parseInt(n, 10) || 0);
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return (parts[0] || 0) * 60 + (parts[1] || 0);
+}
+
+function renderSeekBarChapterMarkers(chapters){
+  const track = document.querySelector('#ytSeekRow .yt-seek-track');
+  if (!track) return;
+  track.querySelectorAll('.yt-chapter-notch').forEach(n => n.remove());
+  const oldLbl = document.getElementById('ytActiveChapterLbl');
+  if (oldLbl) oldLbl.remove();
+  window._activeVideoChapters = chapters || [];
+  if (!chapters || !chapters.length) return;
+  const v = document.getElementById('player');
+  const place = () => {
+    track.querySelectorAll('.yt-chapter-notch').forEach(n => n.remove());
+    const dur = (v && isFinite(v.duration) && v.duration > 0) ? v.duration : 0;
+    if (!dur) return;
+    track.style.position = 'relative';
+    chapters.forEach(ch => {
+      const pct = Math.max(0, Math.min(99, (ch.sec / dur) * 100));
+      if (pct <= 0.5) return;
+      const notch = document.createElement('span');
+      notch.className = 'yt-chapter-notch';
+      notch.title = ch.ts + ' · ' + ch.label;
+      notch.style.cssText = `position:absolute;top:-2px;bottom:-2px;left:${pct}%;width:3px;background:#0f0c1c;border-radius:2px;z-index:3;pointer-events:none;box-shadow:0 0 0 1px rgba(255,255,255,0.35);`;
+      track.appendChild(notch);
+    });
+  };
+  if (v && isFinite(v.duration) && v.duration > 0) place();
+  else if (v) v.addEventListener('loadedmetadata', place, { once: true });
+
+  const pill = document.getElementById('ytTimePill');
+  if (pill && pill.parentElement) {
+    const lbl = document.createElement('span');
+    lbl.id = 'ytActiveChapterLbl';
+    lbl.style.cssText = 'font-size:11.5px;font-weight:700;color:#ffd166;margin-left:8px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:middle;';
+    lbl.textContent = '· ' + chapters[0].label;
+    pill.parentElement.insertBefore(lbl, pill.nextSibling);
+    if (v && !v._chapterTimeBound) {
+      v._chapterTimeBound = true;
+      v.addEventListener('timeupdate', () => {
+        const list = window._activeVideoChapters || [];
+        const el = document.getElementById('ytActiveChapterLbl');
+        if (!el || !list.length) return;
+        const t = v.currentTime || 0;
+        let cur = list[0];
+        for (const c of list) { if (t >= c.sec) cur = c; }
+        el.textContent = '· ' + cur.label;
+      });
+    }
+  }
+}
+
+function renderVideoChaptersBar(){
+  const oldBar = document.getElementById('videoChaptersBar');
+  if (oldBar) oldBar.remove();
+  renderSeekBarChapterMarkers([]);
+  if (typeof currentFilm === 'undefined' || !currentFilm || !currentFilm.description) return;
+  const lines = String(currentFilm.description).split(/\r?\n/);
+  const chapters = [];
+  for (const ln of lines) {
+    const m = /^\s*((?:\d{1,2}:)?[0-5]?\d:[0-5]\d)\s*[-–:|]?\s*(.{2,45})/.exec(ln);
+    if (m) chapters.push({ ts: m[1], label: m[2].trim(), sec: parseChapterSec(m[1]) });
+  }
+  if (!chapters.length) return;
+  chapters.sort((a, b) => a.sec - b.sec);
+  renderSeekBarChapterMarkers(chapters);
+  const anchorEl = document.getElementById('mDescBox') || document.getElementById('mOwner') || document.getElementById('mTitle');
+  if (!anchorEl || !anchorEl.parentElement) return;
+  const bar = document.createElement('div');
+  bar.id = 'videoChaptersBar';
+  bar.style.cssText = 'display:flex;gap:6px;overflow-x:auto;padding:6px 0 8px;margin:2px 0 4px;white-space:nowrap;';
+  bar.innerHTML = chapters.map(ch => `<button type="button" onclick="seekVideoToTimestamp('${escapeAttr(ch.ts)}')" style="flex-shrink:0;padding:5px 10px;border-radius:999px;border:1px solid rgba(124,92,255,0.45);background:rgba(124,92,255,0.16);color:#c4b5fd;font-size:12px;font-weight:700;cursor:pointer;">⏱ ${escapeHtml(ch.ts)} · ${escapeHtml(ch.label)}</button>`).join('');
+  anchorEl.parentElement.insertBefore(bar, anchorEl);
+}
+
+// Auto-show Ask AI Modes bar whenever chatConvoOverlay opens/switches + inject Clickable Video Chapters strip on Full Videos
+(function bindBatch1Observers(){
+  if (typeof MutationObserver === 'undefined') return;
+  const convo = document.getElementById('chatConvoOverlay');
+  if (convo) {
+    new MutationObserver(() => { setTimeout(renderAskAiModesBar, 80); }).observe(convo, { attributes: true, attributeFilter: ['class'] });
+  }
+  const chatNameEl = document.getElementById('chatConvoHeaderName');
+  if (chatNameEl) {
+    new MutationObserver(() => { setTimeout(renderAskAiModesBar, 80); }).observe(chatNameEl, { childList: true, characterData: true, subtree: true });
+  }
+  const ov = document.getElementById('overlay');
+  if (ov) {
+    new MutationObserver(() => {
+      if (ov.classList.contains('open')) setTimeout(renderVideoChaptersBar, 140);
+    }).observe(ov, { attributes: true, attributeFilter: ['class'] });
+  }
+  const mTitleEl = document.getElementById('mTitle');
+  if (mTitleEl) {
+    new MutationObserver(() => {
+      if (ov && ov.classList.contains('open')) setTimeout(renderVideoChaptersBar, 120);
+    }).observe(mTitleEl, { childList: true, characterData: true, subtree: true });
+  }
+})();
+</script>
+
+<script>
+// ==================== BATCH 2 PRO FEATURES: VIEW ONCE, CHAT THEMES, PIN TOP 3, COMMENT GIF PICKER ====================
+window.chatCurrentTheme = 'default';
+
+function applyChatTheme(theme){
+  const t = ['default', 'love', 'ocean', 'forest', 'sunset', 'midnight'].includes(theme) ? theme : 'default';
+  window.chatCurrentTheme = t;
+  const area = document.getElementById('chatMessagesArea');
+  if (!area) return;
+  area.classList.remove('chat-theme-love', 'chat-theme-ocean', 'chat-theme-forest', 'chat-theme-sunset', 'chat-theme-midnight');
+  if (t !== 'default') area.classList.add('chat-theme-' + t);
+}
+
+function openChatThemePicker(){
+  if (!chatConvoId) return;
+  let ov = document.getElementById('chatThemeModal');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'chatThemeModal';
+    ov.className = 'sheet-overlay';
+    ov.style.zIndex = '420';
+    ov.onclick = (e) => { if (e.target === ov) ov.classList.remove('open'); };
+    document.body.appendChild(ov);
+  }
+  const themes = [
+    ['default', '✨ Default Gold', 'linear-gradient(135deg,#1d1633,#2c1e4a)'],
+    ['love', '💖 Rose Love', 'linear-gradient(135deg,#ff4b8b,#7209b7)'],
+    ['ocean', '🌊 Deep Ocean', 'linear-gradient(135deg,#0ea5e9,#1e3a8a)'],
+    ['forest', '🌿 Emerald Forest', 'linear-gradient(135deg,#10b981,#064e3b)'],
+    ['sunset', '🌅 Sunset Glow', 'linear-gradient(135deg,#f97316,#db2777)'],
+    ['midnight', '🌑 Pure Midnight', 'linear-gradient(135deg,#111118,#050508)']
+  ];
+  ov.innerHTML = `<div class="sheet" style="padding:18px;">
+    <div class="sheet-header"><h3>🎨 Chat Theme</h3><button class="sheet-close" onclick="document.getElementById('chatThemeModal').classList.remove('open')">×</button></div>
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px;">
+      ${themes.map(([k, lbl, bg]) => `<button type="button" onclick="selectChatTheme('${k}')" style="padding:14px 10px;border-radius:12px;border:2px solid ${window.chatCurrentTheme===k?'var(--marigold)':'rgba(255,255,255,0.14)'};background:${bg};color:#fff;font-weight:700;font-size:13px;cursor:pointer;text-align:left;">${lbl}${window.chatCurrentTheme===k?' ✓':''}</button>`).join('')}
+    </div>
+  </div>`;
+  ov.classList.add('open');
+}
+
+async function selectChatTheme(theme){
+  applyChatTheme(theme);
+  const ov = document.getElementById('chatThemeModal');
+  if (ov) ov.classList.remove('open');
+  if (!chatConvoId) return;
+  try {
+    const res = await fetch('/api/conversations/' + encodeURIComponent(chatConvoId) + '/theme', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme })
+    });
+    if (res.ok && typeof showToast === 'function') showToast('Chat theme updated 🎨');
+  } catch (e) {}
+}
+
+async function togglePinConversation(convoId){
+  try {
+    const res = await fetch('/api/conversations/' + encodeURIComponent(convoId) + '/pin', { method: 'POST' });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Could not pin chat');
+    const c = (allInboxConversations || []).find(x => x.id === convoId);
+    if (c) c.pinned = !!d.pinned;
+    renderFilteredInbox();
+    if (typeof showToast === 'function') showToast(d.pinned ? 'Chat pinned to top 📌' : 'Chat unpinned');
+  } catch (e) { if (typeof showToast === 'function') showToast(e.message); }
+}
+
+async function openViewOnceMedia(msgId){
+  if (!chatConvoId || !msgId) return;
+  try {
+    const res = await fetch('/api/conversations/' + encodeURIComponent(chatConvoId) + '/messages/' + encodeURIComponent(msgId) + '/view-once', { method: 'POST' });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Could not open View Once media');
+    const m = (chatMessagesCache || []).find(x => x.id === msgId);
+    if (m) { m.viewOnceOpened = true; m.mediaUrl = null; }
+    renderChatMessages();
+    if (typeof openChatMediaLightbox === 'function') {
+      openChatMediaLightbox(d.mediaUrl, d.mediaType === 'video' ? 'video' : 'photo');
+    }
+    if (typeof showToast === 'function') showToast('1️⃣ Opened — this media will disappear after closing');
+  } catch (e) { if (typeof showToast === 'function') showToast(e.message); }
+}
+
+let _gifSearchTimer = null;
+function toggleCommentGifPicker(target){
+  const box = document.getElementById('gifPicker_' + target);
+  if (!box) return;
+  const opening = box.classList.contains('hidden');
+  box.classList.toggle('hidden');
+  if (!opening) return;
+  const chips = [['', '🔥 Trending'], ['funny', '😂 Funny'], ['love', '❤️ Love'], ['clap', '👏 Clap'], ['wow', '🤯 Wow'], ['party', '🎉 Party']];
+  box.innerHTML = `
+    <div style="display:flex;gap:6px;align-items:center;">
+      <input type="text" id="gifSearchInput_${target}" placeholder="Search GIFs..." oninput="debouncedSearchCommentGifs('${target}', this.value)" style="flex:1;padding:7px 10px;border-radius:8px;border:1px solid var(--gold-line);background:var(--field);color:var(--cream);font-size:13px;">
+      <button type="button" onclick="toggleCommentGifPicker('${target}')" style="background:none;border:none;color:var(--cream-dim);font-size:18px;cursor:pointer;padding:2px 6px;">×</button>
+    </div>
+    <div style="display:flex;gap:5px;overflow-x:auto;margin-top:6px;white-space:nowrap;">
+      ${chips.map(([q, lbl]) => `<button type="button" onclick="loadCommentGifs('${target}','${q}')" style="flex-shrink:0;padding:3px 9px;border-radius:999px;border:1px solid var(--gold-line);background:var(--field);color:var(--cream);font-size:11.5px;cursor:pointer;">${lbl}</button>`).join('')}
+    </div>
+    <div class="comment-gif-grid" id="gifGrid_${target}"><div style="grid-column:1/-1;text-align:center;color:var(--cream-dim);font-size:12px;padding:16px;">Loading GIFs...</div></div>
+  `;
+  loadCommentGifs(target, '');
+}
+
+function debouncedSearchCommentGifs(target, q){
+  clearTimeout(_gifSearchTimer);
+  _gifSearchTimer = setTimeout(() => loadCommentGifs(target, q), 320);
+}
+
+async function loadCommentGifs(target, q){
+  const grid = document.getElementById('gifGrid_' + target);
+  if (!grid) return;
+  grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--cream-dim);font-size:12px;padding:14px;">Searching GIFs...</div>';
+  try {
+    const res = await fetch('/api/gifs/search?q=' + encodeURIComponent(q || ''));
+    const d = await res.json();
+    const gifs = Array.isArray(d.gifs) ? d.gifs : [];
+    if (!gifs.length) {
+      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--cream-dim);font-size:12px;padding:14px;">No GIFs found.</div>';
+      return;
+    }
+    grid.innerHTML = gifs.map(g => `<img src="${escapeAttr(g.url)}" alt="${escapeAttr(g.title || 'GIF')}" loading="lazy" onclick="postGifComment('${target}','${escapeAttr(g.url)}')">`).join('');
+  } catch (e) {
+    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#fb7185;font-size:12px;padding:14px;">Could not load GIFs.</div>';
+  }
+}
+
+async function postGifComment(target, gifUrl){
+  if (!currentUser) { window.location.href = '/login'; return; }
+  const filmId = target === 'sheet' ? currentShortId : (currentFilm && currentFilm.id);
+  if (!filmId || !gifUrl) return;
+  const textEl = document.getElementById(target === 'sheet' ? 'sheetCommentText' : 'commentText');
+  const text = textEl ? textEl.value.trim() : '';
+  try {
+    const res = await fetch('/api/films/' + encodeURIComponent(filmId) + '/comments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, gifUrl })
+    });
+    const comment = await res.json();
+    if (!res.ok) throw new Error(comment.error || 'Could not post GIF comment');
+    if (textEl) textEl.value = '';
+    const box = document.getElementById('gifPicker_' + target);
+    if (box) box.classList.add('hidden');
+    const film = (allFilms || []).find(f => f.id === filmId);
+    if (film) {
+      if (!Array.isArray(film.comments)) film.comments = [];
+      film.comments.push(comment);
+      const scEl = document.getElementById('short-comment-' + filmId);
+      if (scEl) scEl.textContent = film.comments.length;
+    }
+    if (currentFilm && currentFilm.id === filmId) {
+      if (!Array.isArray(currentFilm.comments)) currentFilm.comments = [];
+      if (!currentFilm.comments.some(x => x.id === comment.id)) currentFilm.comments.push(comment);
+      renderCommentListInto('commentList', currentFilm.comments, filmId);
+      const yc = document.getElementById('ytCmtCount');
+      if (yc) yc.textContent = currentFilm.comments.length;
+    }
+    if (target === 'sheet' && film) {
+      renderCommentListInto('sheetCommentList', film.comments, filmId);
+    }
+    if (typeof showToast === 'function') showToast('GIF posted! 🎉');
+  } catch (e) { if (typeof showToast === 'function') showToast(e.message); }
+}
+</script>
+
+<script>
+// ==================== BATCH 3 PRO FEATURES: REELS AUDIO PAGE, SMART STORY CARD, INTERACTIVE STICKERS, DM REACTIONS, HIGHLIGHT COVERS ====================
+window.pendingUploadAudio = null;
+window.storyChosenInteractiveSticker = null;
+
+async function openOriginalAudioSheet(sourceId, titleHint){
+  let ov = document.getElementById('originalAudioOverlay');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'originalAudioOverlay';
+    ov.className = 'sheet-overlay';
+    ov.style.zIndex = '430';
+    ov.onclick = (e) => { if (e.target === ov) ov.classList.remove('open'); };
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML = `<div class="sheet" style="max-height:82vh;overflow-y:auto;padding:18px;">
+    <div class="sheet-header"><h3>🎵 Audio</h3><button class="sheet-close" onclick="document.getElementById('originalAudioOverlay').classList.remove('open')">×</button></div>
+    <p class="comment-empty">Loading audio details...</p>
+  </div>`;
+  ov.classList.add('open');
+  try {
+    const res = await fetch('/api/audio/' + encodeURIComponent(sourceId));
+    const d = await res.json();
+    const title = d.audioTitle || titleHint || 'Original Audio';
+    const reels = Array.isArray(d.reels) ? d.reels : [];
+    ov.innerHTML = `<div class="sheet" style="max-height:82vh;overflow-y:auto;padding:18px;">
+      <div class="sheet-header"><h3>🎵 ${escapeHtml(title)}</h3><button class="sheet-close" onclick="document.getElementById('originalAudioOverlay').classList.remove('open')">×</button></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0 14px;border-bottom:1px solid var(--gold-line);">
+        <div>
+          <div style="font-size:13px;font-weight:700;color:var(--cream);">@${escapeHtml(d.ownerUsername || 'creator')}</div>
+          <div style="font-size:12px;color:var(--cream-dim);">🎬 <b>${d.reelCount || reels.length}</b> Reel${(d.reelCount || reels.length) === 1 ? '' : 's'} using this audio</div>
+        </div>
+        <button type="button" class="profile-btn primary" style="padding:8px 14px;font-size:12.5px;flex:0 0 auto;" onclick="useThisAudioForReel('${escapeAttr(sourceId)}','${escapeAttr(title)}')">🎬 Use This Audio</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px;">
+        ${reels.map(r => `<div onclick="document.getElementById('originalAudioOverlay').classList.remove('open');if(typeof openShortAt==='function')openShortAt('${escapeAttr(r.id)}');" style="position:relative;aspect-ratio:9/14;border-radius:10px;overflow:hidden;background:#111;cursor:pointer;">
+          <img src="${escapeAttr(r.posterUrl)}" style="width:100%;height:100%;object-fit:cover;" loading="lazy">
+          <div style="position:absolute;bottom:4px;left:5px;font-size:10.5px;color:#fff;font-weight:700;text-shadow:0 1px 4px #000;">▶ ${r.views || 0}</div>
+        </div>`).join('')}
+      </div>
+    </div>`;
+  } catch (e) {
+    if (typeof showToast === 'function') showToast('Could not load audio page');
+  }
+}
+
+function useThisAudioForReel(sourceId, title){
+  const ov = document.getElementById('originalAudioOverlay');
+  if (ov) ov.classList.remove('open');
+  window.pendingUploadAudio = { sourceId, title };
+  if (typeof openUploadModal === 'function') openUploadModal();
+  if (typeof showToast === 'function') showToast('🎵 Audio attached: ' + title + ' — select your video to upload!');
+}
+
+// Smart Story Share Card (blurred backdrop + framed card + @creator tag + Watch Post pill)
+async function generateSmartStoryShareCard(){
+  const sp = window.storySharedPost;
+  if (!sp || !sp.id) { if (typeof showToast === 'function') showToast('No shared post linked'); return; }
+  const f = (allFilms || []).find(x => x.id === sp.id);
+  const imgUrl = (f && f.posterUrl) || ('/media/poster/' + encodeURIComponent(sp.id));
+  if (typeof showToast === 'function') showToast('Generating Smart Story Card ✨...');
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 720;
+    canvas.height = 1280;
+    const ctx = canvas.getContext('2d');
+    const bgGrad = ctx.createLinearGradient(0, 0, 720, 1280);
+    bgGrad.addColorStop(0, '#1e1038');
+    bgGrad.addColorStop(0.5, '#3b154d');
+    bgGrad.addColorStop(1, '#0f0c1c');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 720, 1280);
+
+    const img = await new Promise((resolve) => {
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = () => resolve(im);
+      im.onerror = () => resolve(null);
+      im.src = imgUrl;
+    });
+
+    if (img) {
+      ctx.save();
+      ctx.filter = 'blur(26px) brightness(0.52)';
+      ctx.drawImage(img, -40, -40, 800, 1360);
+      ctx.restore();
+    }
+
+    // Center framed card
+    const cx = 70, cy = 220, cw = 580, ch = 720;
+    ctx.save();
+    ctx.fillStyle = 'rgba(15,12,28,0.85)';
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(cx, cy, cw, ch, 32) : ctx.rect(cx, cy, cw, ch);
+    ctx.fill();
+    ctx.clip();
+    if (img) {
+      const scale = Math.max(cw / img.width, (ch - 140) / img.height);
+      const dw = img.width * scale, dh = img.height * scale;
+      ctx.drawImage(img, cx + (cw - dw) / 2, cy + ((ch - 140) - dh) / 2, dw, dh);
+    }
+    ctx.fillStyle = 'rgba(15,12,28,0.92)';
+    ctx.fillRect(cx, cy + ch - 140, cw, 140);
+    ctx.fillStyle = '#ffd166';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText('@' + (sp.ownerUsername || 'creator'), cx + 28, cy + ch - 84);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 30px sans-serif';
+    ctx.fillText((sp.title || 'Watch on YouSeries').slice(0, 32), cx + 28, cy + ch - 38);
+    ctx.restore();
+
+    // Watch Post pill
+    ctx.fillStyle = '#7C5CFF';
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(185, 985, 350, 74, 37) : ctx.rect(185, 985, 350, 74);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('▶ Watch Post on YouSeries', 360, 1032);
+
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.9));
+    if (!blob) throw new Error('Could not render card');
+    const file = new File([blob], 'smart-story-card.jpg', { type: 'image/jpeg' });
+    storyPickedFile = file;
+    storyPickedType = 'photo';
+    storyIsTextMode = false;
+    const prevImg = document.getElementById('storyPreviewImg');
+    const prevVid = document.getElementById('storyPreviewVideo');
+    if (prevVid) { prevVid.pause(); prevVid.style.display = 'none'; }
+    if (prevImg) { prevImg.src = URL.createObjectURL(blob); prevImg.style.display = 'block'; }
+    if (typeof showToast === 'function') showToast('✨ Smart Story Share Card ready! Tap Post Story.');
+  } catch (e) {
+    if (typeof showToast === 'function') showToast('Could not build Smart Card: ' + e.message);
+  }
+}
+
+// Story Interactive Stickers Picker (Question Box, Quiz, Emoji Slider)
+function openStoryInteractiveStickerPicker(){
+  let ov = document.getElementById('storyInterPickerModal');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'storyInterPickerModal';
+    ov.className = 'sheet-overlay';
+    ov.style.zIndex = '440';
+    ov.onclick = (e) => { if (e.target === ov) ov.classList.remove('open'); };
+    document.body.appendChild(ov);
+  }
+  const inpStyle = 'width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--gold-line);background:var(--field);color:var(--cream);font-size:13px;margin-top:6px;box-sizing:border-box;';
+  ov.innerHTML = `<div class="sheet" style="max-height:84vh;overflow-y:auto;padding:18px;">
+    <div class="sheet-header"><h3>🧩 Interactive Story Sticker</h3><button class="sheet-close" onclick="document.getElementById('storyInterPickerModal').classList.remove('open')">×</button></div>
+    <div style="display:flex;gap:6px;margin:10px 0;">
+      <button type="button" class="profile-btn" onclick="renderStoryInterForm('question')" style="font-size:12px;padding:7px 10px;">❓ Question Box</button>
+      <button type="button" class="profile-btn" onclick="renderStoryInterForm('quiz')" style="font-size:12px;padding:7px 10px;">🧠 Quiz</button>
+      <button type="button" class="profile-btn" onclick="renderStoryInterForm('slider')" style="font-size:12px;padding:7px 10px;">🔥 Emoji Slider</button>
+    </div>
+    <div id="storyInterFormBody" data-inp="${escapeAttr(inpStyle)}"></div>
+  </div>`;
+  ov.classList.add('open');
+  renderStoryInterForm('question');
+}
+
+function renderStoryInterForm(type){
+  const body = document.getElementById('storyInterFormBody');
+  if (!body) return;
+  const inp = body.dataset.inp || '';
+  if (type === 'question') {
+    body.innerHTML = `
+      <label style="font-size:12px;color:var(--cream-dim);">Ask viewers anything</label>
+      <input id="siPrompt" style="${inp}" placeholder="Ask me a question..." value="Ask me anything! 💬">
+      <button type="button" class="profile-btn primary" style="width:100%;margin-top:12px;" onclick="saveStoryInteractiveSticker('question')">✔ Add Question Box</button>`;
+  } else if (type === 'quiz') {
+    body.innerHTML = `
+      <label style="font-size:12px;color:var(--cream-dim);">Quiz Question</label>
+      <input id="siQuizQ" style="${inp}" placeholder="Guess my favorite movie?">
+      <input id="siQuizA" style="${inp}" placeholder="Option A">
+      <input id="siQuizB" style="${inp}" placeholder="Option B">
+      <input id="siQuizC" style="${inp}" placeholder="Option C (optional)">
+      <label style="font-size:12px;color:var(--cream-dim);display:block;margin-top:8px;">Correct Answer</label>
+      <select id="siQuizCorrect" style="${inp}"><option value="0">Option A</option><option value="1">Option B</option><option value="2">Option C</option></select>
+      <button type="button" class="profile-btn primary" style="width:100%;margin-top:12px;" onclick="saveStoryInteractiveSticker('quiz')">✔ Add Quiz Sticker</button>`;
+  } else {
+    body.innerHTML = `
+      <label style="font-size:12px;color:var(--cream-dim);">Slider Prompt</label>
+      <input id="siSliderPrompt" style="${inp}" placeholder="Rate this vibe!" value="How much do you love this?">
+      <label style="font-size:12px;color:var(--cream-dim);display:block;margin-top:8px;">Emoji</label>
+      <select id="siSliderEmoji" style="${inp}"><option value="🔥">🔥 Fire</option><option value="😍">😍 Love</option><option value="😂">😂 Funny</option><option value="💯">💯 100</option><option value="🎉">🎉 Party</option></select>
+      <button type="button" class="profile-btn primary" style="width:100%;margin-top:12px;" onclick="saveStoryInteractiveSticker('slider')">✔ Add Emoji Slider</button>`;
+  }
+}
+
+function saveStoryInteractiveSticker(type){
+  if (type === 'question') {
+    const prompt = (document.getElementById('siPrompt')?.value || '').trim();
+    if (!prompt) return;
+    window.storyChosenInteractiveSticker = { type: 'question', prompt };
+  } else if (type === 'quiz') {
+    const question = (document.getElementById('siQuizQ')?.value || '').trim();
+    const options = [document.getElementById('siQuizA')?.value, document.getElementById('siQuizB')?.value, document.getElementById('siQuizC')?.value].map(x => String(x || '').trim()).filter(Boolean);
+    if (!question || options.length < 2) { if (typeof showToast === 'function') showToast('Enter question & at least 2 options'); return; }
+    const correctIndex = Math.min(options.length - 1, parseInt(document.getElementById('siQuizCorrect')?.value, 10) || 0);
+    window.storyChosenInteractiveSticker = { type: 'quiz', question, options, correctIndex };
+  } else {
+    const prompt = (document.getElementById('siSliderPrompt')?.value || '').trim() || 'Rate this!';
+    const emoji = document.getElementById('siSliderEmoji')?.value || '🔥';
+    window.storyChosenInteractiveSticker = { type: 'slider', prompt, emoji };
+  }
+  const ov = document.getElementById('storyInterPickerModal');
+  if (ov) ov.classList.remove('open');
+  if (typeof showToast === 'function') showToast('🧩 Interactive sticker added to your Story!');
+}
+
+function renderStoryInteractiveStickerHtml(story){
+  if (!story || !story.interactiveSticker) return '';
+  const st = story.interactiveSticker;
+  const resps = Array.isArray(story.stickerResponses) ? story.stickerResponses : [];
+  const myId = currentUser ? currentUser.id : '';
+  const isOwner = myId && story.ownerId === myId;
+  if (st.type === 'question') {
+    const ownerAns = isOwner && resps.length
+      ? `<div style="margin-top:8px;max-height:90px;overflow-y:auto;font-size:11.5px;border-top:1px solid rgba(255,255,255,0.14);padding-top:6px;">${resps.slice(-4).map(r => `<div style="margin-bottom:3px;"><b style="color:#ffd166;">@${escapeHtml(r.username)}:</b> ${escapeHtml(r.answer)}</div>`).join('')}</div>`
+      : '';
+    return `<div class="story-inter-card" onclick="event.stopPropagation()">
+      <div style="font-size:12.5px;font-weight:800;color:#ffd166;margin-bottom:6px;">❓ ${escapeHtml(st.prompt)}</div>
+      <div style="display:flex;gap:6px;">
+        <input id="storyQInput_${escapeAttr(story.id)}" type="text" placeholder="Type your reply..." style="flex:1;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.1);color:#fff;font-size:12px;" onclick="event.stopPropagation()">
+        <button type="button" onclick="event.stopPropagation();submitStoryStickerResp('${escapeAttr(story.id)}','question')" style="padding:7px 11px;border-radius:8px;border:none;background:var(--marigold);color:#fff;font-weight:700;font-size:12px;cursor:pointer;">Send</button>
+      </div>
+      ${ownerAns}
+    </div>`;
+  }
+  if (st.type === 'quiz') {
+    const myVote = resps.find(r => r.userId === myId);
+    const total = resps.length;
+    return `<div class="story-inter-card" onclick="event.stopPropagation()">
+      <div style="font-size:13px;font-weight:800;color:#c4b5fd;margin-bottom:4px;">🧠 ${escapeHtml(st.question)}</div>
+      ${(st.options || []).map((opt, idx) => {
+        const cnt = resps.filter(r => r.optionIndex === idx).length;
+        const pct = total ? Math.round((cnt / total) * 100) : 0;
+        const cls = myVote ? (idx === st.correctIndex ? 'correct' : (myVote.optionIndex === idx ? 'wrong' : '')) : '';
+        return `<button type="button" class="story-quiz-opt ${cls}" onclick="event.stopPropagation();submitStoryStickerResp('${escapeAttr(story.id)}','quiz',${idx})"><span>${escapeHtml(opt)}</span><span>${myVote ? pct + '%' : ''}</span></button>`;
+      }).join('')}
+    </div>`;
+  }
+  if (st.type === 'slider') {
+    const avg = resps.length ? Math.round(resps.reduce((a, b) => a + (Number(b.value) || 0), 0) / resps.length) : 50;
+    return `<div class="story-inter-card" onclick="event.stopPropagation()">
+      <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;">${escapeHtml(st.emoji || '🔥')} ${escapeHtml(st.prompt)} <span style="float:right;color:#ffd166;">${avg}% (${resps.length})</span></div>
+      <input type="range" min="0" max="100" value="${avg}" style="width:100%;accent-color:var(--marigold);" onchange="event.stopPropagation();submitStoryStickerResp('${escapeAttr(story.id)}','slider',this.value)" onclick="event.stopPropagation()">
+    </div>`;
+  }
+  return '';
+}
+
+async function submitStoryStickerResp(storyId, type, val){
+  if (!currentUser) { window.location.href = '/login'; return; }
+  const body = type === 'question'
+    ? { answer: (document.getElementById('storyQInput_' + storyId)?.value || '').trim() }
+    : (type === 'quiz' ? { optionIndex: Number(val) } : { value: Number(val) });
+  if (type === 'question' && !body.answer) return;
+  try {
+    const res = await fetch('/api/stories/' + encodeURIComponent(storyId) + '/sticker-respond', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Could not submit');
+    const group = currentStoryUserQueue && currentStoryUserQueue[currentStoryGroupIndex];
+    const story = group && group.stories && group.stories[currentStoryIndex];
+    if (story && story.id === storyId) {
+      story.stickerResponses = d.stickerResponses || [];
+      renderStoryViewerStickers(story);
+    }
+    if (typeof showToast === 'function') showToast(type === 'quiz' ? (d.response && d.response.correct ? '🎉 Correct answer!' : '❌ Not quite!') : 'Response sent! ✔');
+  } catch (e) { if (typeof showToast === 'function') showToast(e.message); }
+}
+
+function renderStoryDmReactBarHtml(story){
+  if (!story || !currentUser || story.ownerId === currentUser.id) return '';
+  const emojis = ['🔥', '😍', '😂', '😮', '👏', '❤️'];
+  return `<div class="story-dm-react-bar" onclick="event.stopPropagation()">
+    ${emojis.map(em => `<button type="button" class="story-dm-react-btn" onclick="event.stopPropagation();sendStoryDmReaction('${escapeAttr(story.id)}','${em}')">${em}</button>`).join('')}
+  </div>`;
+}
+
+async function sendStoryDmReaction(storyId, emoji){
+  const fl = document.createElement('div');
+  fl.className = 'story-float-emoji';
+  fl.textContent = emoji;
+  document.body.appendChild(fl);
+  setTimeout(() => fl.remove(), 950);
+  try {
+    const res = await fetch('/api/stories/' + encodeURIComponent(storyId) + '/react-dm', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emoji })
+    });
+    if (res.ok && typeof showToast === 'function') showToast('Sent ' + emoji + ' reaction to DM!');
+  } catch (e) {}
+}
+
+// Highlight Options Sheet (Custom Cover Upload + Delete)
+function openHighlightOptionsSheet(highlightId){
+  let ov = document.getElementById('highlightOptSheet');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'highlightOptSheet';
+    ov.className = 'sheet-overlay';
+    ov.style.zIndex = '440';
+    ov.onclick = (e) => { if (e.target === ov) ov.classList.remove('open'); };
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML = `<div class="sheet" style="padding:18px;">
+    <div class="sheet-header"><h3>⭐ Highlight Options</h3><button class="sheet-close" onclick="document.getElementById('highlightOptSheet').classList.remove('open')">×</button></div>
+    <input type="file" id="hlCoverFileInput" accept="image/*" style="display:none;" onchange="uploadHighlightCover('${escapeAttr(highlightId)}', this)">
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px;">
+      <button type="button" class="profile-btn primary" onclick="document.getElementById('hlCoverFileInput').click()">🖼️ Set Custom Cover Image</button>
+      <button type="button" class="profile-btn" style="color:#fb7185;border-color:rgba(251,113,133,0.45);" onclick="document.getElementById('highlightOptSheet').classList.remove('open');deleteHighlight('${escapeAttr(highlightId)}')">🗑️ Delete Highlight</button>
+    </div>
+  </div>`;
+  ov.classList.add('open');
+}
+
+async function uploadHighlightCover(highlightId, input){
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  const ov = document.getElementById('highlightOptSheet');
+  if (ov) ov.classList.remove('open');
+  const fd = new FormData();
+  fd.append('cover', file);
+  try {
+    const res = await fetch('/api/highlights/' + encodeURIComponent(highlightId) + '/cover', { method: 'POST', body: fd });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Cover upload failed');
+    if (typeof showToast === 'function') showToast('Highlight cover updated 🖼️✨');
+    if (currentUser && typeof loadUserHighlights === 'function') {
+      loadUserHighlights(currentUser.id, 'ownHighlightsBar', true);
+    }
+  } catch (e) { if (typeof showToast === 'function') showToast(e.message); }
 }
 </script>
 </body>
