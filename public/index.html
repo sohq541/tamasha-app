@@ -6645,41 +6645,8 @@ async function loadFilms() {
     initialDeepLinkHandled = true;
     const rawSearch = location.search || INITIAL_URL_SEARCH || '';
     INITIAL_URL_SEARCH = '';
-    const params = new URLSearchParams(rawSearch);
-    const sharedId = params.get('film');
-    const shortId = params.get('short');
-    const profileId = params.get('profile');
-    const chatUserId = params.get('chat');
-    const convoId = params.get('convo');
-    const fromNameParam = params.get('fromName');
-    const storyId = params.get('story');
-    const openNotifsParam = params.get('notifs');
-
-    if (sharedId) {
-      const sf = allFilms.find(x => x.id === sharedId);
-      if (sf && sf.type === 'photo') openProfilePhotoFeed(sf.ownerId, sf.id);
-      else if (sf && sf.type === 'short') openShortAt(sf.id);
-      else playFilm(sharedId);
-    }
-    if (shortId) openShortAt(shortId);
-    if (profileId) {
-      const f = allFilms.find(x => x.ownerId === profileId);
-      goToProfileDirect(profileId, fromNameParam || (f ? f.ownerUsername : 'user'));
-    }
-    if (convoId && currentUser && typeof openConvoById === 'function') {
-      setTimeout(() => openConvoById(convoId), 120);
-    } else if (chatUserId && currentUser) {
-      const f = allFilms.find(x => x.ownerId === chatUserId);
-      setTimeout(() => openChatConvo(chatUserId, fromNameParam || (f ? f.ownerUsername : null)), 120);
-    }
-    if (storyId) {
-      openStoryViewer(null, storyId);
-    }
-    if (openNotifsParam && currentUser && typeof openNotifications === 'function') {
-      setTimeout(() => openNotifications(), 120);
-    }
-    if (sharedId || shortId || profileId || chatUserId || convoId || storyId || openNotifsParam) {
-      try { history.replaceState(null, '', '/'); } catch (e) {}
+    if (rawSearch && typeof window.handleAppDeepLink === 'function') {
+      window.handleAppDeepLink(rawSearch);
     }
   }
 }
@@ -19750,6 +19717,83 @@ async function uploadHighlightCover(highlightId, input){
     }
   } catch (e) { if (typeof showToast === 'function') showToast(e.message); }
 }
+</script>
+
+<script>
+// ==================== GLOBAL PUSH / DEEP-LINK ROUTER (WEB + ANDROID WEBVIEW) ====================
+window.handleAppDeepLink = async function(rawUrlOrSearch){
+  try {
+    let searchStr = '';
+    let pathname = '';
+    const raw = String(rawUrlOrSearch || '').trim();
+    if (!raw) return false;
+    if (raw.startsWith('?')) {
+      searchStr = raw;
+    } else if (/^https?:\/\//i.test(raw) || raw.startsWith('/')) {
+      const u = new URL(raw, window.location.origin);
+      searchStr = u.search || '';
+      pathname = u.pathname || '';
+    } else {
+      searchStr = '?' + raw.replace(/^\?+/, '');
+    }
+    const params = new URLSearchParams(searchStr);
+    let sharedId = params.get('film');
+    const shortId = params.get('short');
+    const profileId = params.get('profile');
+    const chatUserId = params.get('chat');
+    const convoId = params.get('convo');
+    const fromNameParam = params.get('fromName');
+    const storyId = params.get('story');
+    const openNotifsParam = params.get('notifs');
+
+    if (!sharedId && /^\/v\/([^/]+)/.test(pathname)) {
+      sharedId = decodeURIComponent(pathname.match(/^\/v\/([^/]+)/)[1]);
+    }
+
+    const handled = !!(sharedId || shortId || profileId || chatUserId || convoId || storyId || openNotifsParam);
+    if (!handled) return false;
+
+    if (sharedId) {
+      let sf = (allFilms || []).find(x => x.id === sharedId);
+      if (!sf) {
+        try {
+          const r = await fetch('/api/films/' + encodeURIComponent(sharedId));
+          if (r.ok) { sf = await r.json(); if (sf && sf.id && !allFilms.some(x => x.id === sf.id)) allFilms.unshift(sf); }
+        } catch (e) {}
+      }
+      if (sf && sf.type === 'photo') openProfilePhotoFeed(sf.ownerId, sf.id);
+      else if (sf && sf.type === 'short') openShortAt(sf.id);
+      else playFilm(sharedId);
+    } else if (shortId) {
+      openShortAt(shortId);
+    } else if (storyId) {
+      if (typeof loadStories === 'function' && (!Array.isArray(storyGroups) || !storyGroups.some(g => (g.stories || []).some(s => s.id === storyId)))) {
+        try { await loadStories(); } catch (e) {}
+      }
+      const grp = (storyGroups || []).find(g => (g.stories || []).some(s => s.id === storyId));
+      openStoryViewer(grp ? grp.ownerId : null, storyId);
+    } else if (convoId || chatUserId) {
+      const isGroupOrChannel = convoId && /^(grp_|ch_)/.test(convoId);
+      if (chatUserId && !isGroupOrChannel && typeof openChatConvo === 'function') {
+        const f = (allFilms || []).find(x => x.ownerId === chatUserId);
+        setTimeout(() => openChatConvo(chatUserId, fromNameParam || (f ? f.ownerUsername : null)), 120);
+      } else if (convoId && typeof openConvoById === 'function') {
+        setTimeout(() => openConvoById(convoId), 120);
+      }
+    } else if (profileId) {
+      const f = (allFilms || []).find(x => x.ownerId === profileId);
+      goToProfileDirect(profileId, fromNameParam || (f ? f.ownerUsername : 'user'));
+    } else if (openNotifsParam && typeof openNotifications === 'function') {
+      setTimeout(() => openNotifications(), 120);
+    }
+
+    try { history.replaceState(null, '', '/'); } catch (e) {}
+    return true;
+  } catch (e) {
+    console.error('handleAppDeepLink err:', e);
+    return false;
+  }
+};
 </script>
 </body>
 </html>
