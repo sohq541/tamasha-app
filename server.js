@@ -2170,8 +2170,6 @@ app.get('/api/accounts', async (req, res) => {
   try {
     const cur = getUserFromReq(req);
     const users = await readUsers();
-    const meUser = users.find(u => u.id === currentUser.id);
-    const pinnedSet = new Set(Array.isArray(meUser && meUser.pinnedConvoIds) ? meUser.pinnedConvoIds : []);
     const directUrl = makeDirectUrlCache();
     const buildAcc = async (id, fallbackUsername, isCurrent) => {
       const u = users.find(x => x.id === id);
@@ -5929,6 +5927,8 @@ app.get('/api/conversations', async (req, res) => {
     await ensureAiConversation(currentUser.id);
     const list = (await readConversations()).filter(c => c.participants.includes(currentUser.id));
     const users = await readUsers();
+    const meUser = users.find(u => u.id === currentUser.id);
+    const pinnedSet = new Set(Array.isArray(meUser && meUser.pinnedConvoIds) ? meUser.pinnedConvoIds : []);
     const directUrl = makeDirectUrlCache();
 
     const outRaw = await Promise.all(list
