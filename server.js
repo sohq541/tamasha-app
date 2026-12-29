@@ -639,34 +639,41 @@ async function sendOneSignalPush({ externalUserIds, all, title, body, url, data 
 }
 
 async function sendPushToUser(userId, payload) {
-  // 1. Native Android/iOS Median App Push via OneSignal (use APK's internal domain so Median opens in-app, never Chrome)
-  const appBase = String(process.env.APP_BASE_URL || 'https://tamasha-app-it2l.onrender.com').replace(/\/+$/, '');
+  // 1. Native Android App Push via OneSignal (always send exact deep-link targetUrl + relative path)
+  const appBase = String(process.env.APP_BASE_URL || 'https://www.tamasha.qd.je').replace(/\/+$/, '');
   const p = payload || {};
-  let tapUrl = `${appBase}/?notifs=1`;
+  let tapPath = '/?notifs=1';
   if (p.conversationId || p.type === 'message' || p.type === 'message_reaction') {
     const qs = [];
     if (p.conversationId) qs.push('convo=' + encodeURIComponent(p.conversationId));
     if (p.fromUserId && p.fromUserId !== 'system') qs.push('chat=' + encodeURIComponent(p.fromUserId));
     if (p.fromUsername) qs.push('fromName=' + encodeURIComponent(p.fromUsername));
-    tapUrl = `${appBase}/?${qs.length ? qs.join('&') : 'notifs=1'}`;
+    tapPath = `/?${qs.length ? qs.join('&') : 'notifs=1'}`;
   } else if (p.filmId) {
-    tapUrl = `${appBase}/?film=${encodeURIComponent(p.filmId)}`;
+    tapPath = `/?film=${encodeURIComponent(p.filmId)}`;
   } else if (p.storyId) {
-    tapUrl = `${appBase}/?story=${encodeURIComponent(p.storyId)}`;
+    tapPath = `/?story=${encodeURIComponent(p.storyId)}`;
   } else if (p.type === 'follow_request') {
-    tapUrl = `${appBase}/?notifs=1`;
+    tapPath = '/?notifs=1';
   } else if (p.type === 'follow' && p.fromUserId && p.fromUserId !== 'system') {
-    tapUrl = `${appBase}/?profile=${encodeURIComponent(p.fromUserId)}${p.fromUsername ? '&fromName=' + encodeURIComponent(p.fromUsername) : ''}`;
+    tapPath = `/?profile=${encodeURIComponent(p.fromUserId)}${p.fromUsername ? '&fromName=' + encodeURIComponent(p.fromUsername) : ''}`;
   }
+  const tapUrl = `${appBase}${tapPath}`;
   sendOneSignalPush({
     externalUserIds: [String(userId)],
     title: (payload && payload.title) || 'YouSeries (TAMASHA)',
     body: (payload && payload.body) || 'You have a new notification',
     url: tapUrl,
     data: {
-      filmId: (payload && payload.filmId) || null,
-      storyId: (payload && payload.storyId) || null,
-      conversationId: (payload && payload.conversationId) || null
+      targetUrl: tapUrl,
+      url: tapUrl,
+      path: tapPath,
+      type: p.type || null,
+      filmId: p.filmId || null,
+      storyId: p.storyId || null,
+      conversationId: p.conversationId || null,
+      fromUserId: p.fromUserId || null,
+      fromUsername: p.fromUsername || null
     }
   }).catch(() => {});
 
