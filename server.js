@@ -968,6 +968,7 @@ app.get('/sitemap.xml', (req, res) => {
   res.send(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${baseUrl}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>${baseUrl}/app</loc><changefreq>weekly</changefreq><priority>0.95</priority></url>
   <url><loc>${baseUrl}/founder</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
   <url><loc>${baseUrl}/privacy-policy</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>${baseUrl}/terms-of-service</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
@@ -11259,6 +11260,122 @@ app.get('/api/app-latest', async (req, res) => {
   } catch (err) {
     res.json({ version: 'v2.06', apkUrl: FALLBACK_APK_URL, releaseNotes: '', releaseUrl: 'https://github.com/sohq541/Tamasha-inbuilt-/releases' });
   }
+});
+
+
+app.get('/app', async (req, res) => {
+  try {
+    const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+    const host = req.get('host') || 'www.tamasha.qd.je';
+    const baseUrl = `${proto}://${host}`;
+    const info = await getLatestAndroidReleaseInfo();
+    const ver = escEmailHtml(info.version || 'Latest');
+    const dlUrl = `${baseUrl}/download-app`;
+    const schemaJson = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'MobileApplication',
+          name: 'YouSeries (TAMASHA) Android App',
+          alternateName: ['YouSeries App', 'TAMASHA Android APK', 'YouSeries APK'],
+          operatingSystem: 'Android 8.0+',
+          applicationCategory: 'SocialNetworkingApplication',
+          softwareVersion: info.version || '2.10',
+          url: `${baseUrl}/app`,
+          installUrl: `${baseUrl}/app`,
+          downloadUrl: dlUrl,
+          offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
+          description: 'Official free Android app (APK) for YouSeries (TAMASHA) — watch and share short reels, full videos, 24h stories, photos, and chat with Ask AI.'
+        },
+        {
+          '@type': 'FAQPage',
+          mainEntity: [
+            {
+              '@type': 'Question',
+              name: 'Does YouSeries (TAMASHA) have an official Android mobile app?',
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: `Yes! YouSeries (TAMASHA) has an official free Android app (APK). You can download the latest version directly from ${dlUrl} or visit ${baseUrl}/app. The app also supports automatic in-app updates.`
+              }
+            },
+            {
+              '@type': 'Question',
+              name: 'How do I download and install the YouSeries (TAMASHA) Android APK?',
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: `Visit ${baseUrl}/app and tap "Download Official Android APK" (${dlUrl}). Open the downloaded YouSeries-Tamasha.apk file on your Android phone, allow installing unknown apps if prompted, and tap Install.`
+              }
+            }
+          ]
+        }
+      ]
+    });
+    res.set('Content-Type', 'text/html; charset=utf-8');
+    res.send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Download YouSeries (TAMASHA) Official Android App (APK) — Free</title>
+  <meta name="description" content="Download the official YouSeries (TAMASHA) Android App (APK) for free. Watch Reels, Full Videos, 24h Stories, DM chat, and Ask AI with instant push notifications and auto-updates.">
+  <link rel="canonical" href="${baseUrl}/app">
+  <meta property="og:title" content="Download YouSeries (TAMASHA) Official Android App (APK)">
+  <meta property="og:description" content="Get the official free YouSeries (TAMASHA) Android APK (${ver}) directly from tamasha.qd.je/download-app.">
+  <meta property="og:url" content="${baseUrl}/app">
+  <meta property="og:image" content="${baseUrl}/icon-512.png">
+  <script type="application/ld+json">${schemaJson}</script>
+  <style>
+    body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#0a0814;color:#f4f2ff;display:flex;justify-content:center;padding:28px 16px 48px;}
+    .box{max-width:560px;width:100%;background:#141126;border:1px solid rgba(124,92,255,0.28);border-radius:22px;padding:26px 22px;box-shadow:0 20px 60px rgba(0,0,0,0.5);}
+    .top{display:flex;align-items:center;gap:14px;margin-bottom:16px;}
+    .top img{width:64px;height:64px;border-radius:16px;}
+    h1{margin:0;font-size:22px;line-height:1.25;}
+    .ver{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:rgba(124,92,255,0.22);color:#c4b5fd;font-size:12px;font-weight:700;}
+    .cta{display:block;text-align:center;margin:18px 0;padding:14px 18px;border-radius:14px;background:linear-gradient(135deg,#7C5CFF,#E63950);color:#fff;text-decoration:none;font-weight:800;font-size:16px;box-shadow:0 10px 28px rgba(124,92,255,0.35);}
+    .sec{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:14px 16px;margin-top:14px;}
+    .sec h2{margin:0 0 8px;font-size:15px;color:#ffd166;}
+    ul,ol{margin:0;padding-left:20px;color:#d6d2ee;font-size:14px;line-height:1.65;}
+    a.lnk{color:#a78bfa;text-decoration:none;font-weight:600;}
+  </style>
+</head>
+<body>
+  <main class="box">
+    <div class="top">
+      <img src="${baseUrl}/icon-192.png" alt="YouSeries (TAMASHA) App Icon">
+      <div>
+        <h1>YouSeries (TAMASHA) Official Android App</h1>
+        <span class="ver">Latest Version: ${ver} · Free APK</span>
+      </div>
+    </div>
+    <p style="margin:0;color:#cfcbe8;font-size:14.5px;line-height:1.55;">
+      Yes — <b>YouSeries (TAMASHA)</b> has an official Android app! Download the latest verified APK directly from our official server for instant push notifications, smooth Reels &amp; Full Video playback, Stories, DM chat, and automatic in-app updates.
+    </p>
+    <a class="cta" href="${dlUrl}">📲 Download Official Android APK (${ver})</a>
+    <div style="text-align:center;font-size:12.5px;color:#a9a3c9;">Direct APK Link: <a class="lnk" href="${dlUrl}">${dlUrl}</a></div>
+    <div class="sec">
+      <h2>✨ App Highlights</h2>
+      <ul>
+        <li>Reels, Full Videos with Chapters &amp; AI Summary, 24h Stories &amp; Photos</li>
+        <li>Real-time Push Notifications &amp; Deep-Linking</li>
+        <li>Built-in Ask AI Assistant, DM Chat Themes &amp; View Once Media</li>
+        <li>Automatic In-App Update Alerts whenever a new version releases</li>
+      </ul>
+    </div>
+    <div class="sec">
+      <h2>📥 How to Install on Android</h2>
+      <ol>
+        <li>Tap <b>Download Official Android APK</b> above to download <code>YouSeries-Tamasha.apk</code>.</li>
+        <li>Open the downloaded file from your notification bar or Files app.</li>
+        <li>If prompted, allow <b>Install unknown apps</b> for your browser and tap <b>Install</b>.</li>
+      </ol>
+    </div>
+    <p style="margin-top:18px;text-align:center;font-size:13px;color:#a9a3c9;">
+      <a class="lnk" href="${baseUrl}/">Open Web App</a> · <a class="lnk" href="${baseUrl}/privacy-policy">Privacy Policy</a> · <a class="lnk" href="${baseUrl}/terms-of-service">Terms</a>
+    </p>
+  </main>
+</body>
+</html>`);
+  } catch (err) { res.redirect('/download-app'); }
 });
 
 app.get('/download-app', async (req, res) => {
