@@ -2041,7 +2041,7 @@ app.get('/api/me', async (req, res) => {
           daysRemaining: Math.max(1, Math.ceil((Number(me.deletionExecuteAt) - Date.now()) / (24 * 60 * 60 * 1000)))
         } : null;
         const isCotw = !!(extras.creatorOfWeek && extras.creatorOfWeek.userId === me.id);
-        u = { ...u, verified: active, isAdmin: !!(me.isAdmin || isFounder), vipRing: me.vipRing || 'none', creatorPro: !!me.creatorPro, blueFree: !!me.blueFree, blueUntil: me.blueUntil || null, dob: me.dob || null, nominee: me.nominee || null, bioLinks: Array.isArray(me.bioLinks) ? me.bioLinks : [], closeFriendsCount: Array.isArray(me.closeFriends) ? me.closeFriends.length : 0, isCreatorOfWeek: isCotw, isPrivate: !!me.isPrivate, followRequestsCount: Array.isArray(me.followRequests) ? me.followRequests.length : 0, pendingDeletion };
+        u = { ...u, verified: active, isAdmin: !!(me.isAdmin || isFounder), vipRing: me.vipRing || 'none', creatorPro: !!me.creatorPro, adVideoImpressions: Number(me.adVideoImpressions || 0), blueFree: !!me.blueFree, blueUntil: me.blueUntil || null, dob: me.dob || null, nominee: me.nominee || null, bioLinks: Array.isArray(me.bioLinks) ? me.bioLinks : [], closeFriendsCount: Array.isArray(me.closeFriends) ? me.closeFriends.length : 0, isCreatorOfWeek: isCotw, isPrivate: !!me.isPrivate, followRequestsCount: Array.isArray(me.followRequests) ? me.followRequests.length : 0, pendingDeletion };
       }
     } catch (e) { /* keep the token data */ }
   }
@@ -9797,12 +9797,26 @@ app.get('/api/ads/settings', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+async function sendAdCompletionReportEmail(ad, owner) {
+  if (!ad || ad.reportEmailed || !owner || !owner.email || typeof sendBrevoEmail !== 'function') return;
+  ad.reportEmailed = true;
+  const imps = Number(ad.impressions || 0);
+  const clicks = Number(ad.clicks || 0);
+  const ctr = imps ? ((clicks / imps) * 100).toFixed(1) : '0.0';
+  const cpc = clicks ? (Number(ad.amount || 0) / clicks).toFixed(2) : '—';
+  const subj = `📊 Ad Campaign Summary: "${ad.title || 'Your Ad'}" — YouSeries`;
+  const html = `<p>Hi @${escEmailHtml(owner.username || 'Creator')},</p><p>Your YouSeries ad campaign <b>${escEmailHtml(ad.title || 'Sponsored Post')}</b> has completed!</p><ul><li><b>Total Views:</b> ${imps}</li><li><b>Total Clicks:</b> ${clicks}</li><li><b>CTR:</b> ${ctr}%</li><li><b>Cost Per Click (CPC):</b> ₹${cpc}</li></ul><p>Open <b>Ads &amp; Boost Studio → My Ads</b> to tap <b>Boost Again</b> anytime!</p>`;
+  const txt = `Hi @${owner.username || 'Creator'}, your ad "${ad.title || 'Sponsored Post'}" completed! Views: ${imps}, Clicks: ${clicks}, CTR: ${ctr}%, CPC: ₹${cpc}.`;
+  sendBrevoEmail(owner.email, subj, html, txt).catch(() => {});
+}
+
 app.get('/api/ads/active', async (req, res) => {
   try {
-    const [ads, films] = await Promise.all([readAdsList(), readFilms().catch(() => [])]);
+    const [ads, films, allUsers] = await Promise.all([readAdsList(), readFilms().catch(() => []), readUsers().catch(() => [])]);
     const now = Date.now();
     let dirty = false;
     const filmMap = new Map(films.map(f => [f.id, f]));
+    const userMap = new Map(allUsers.map(u => [u.id, u]));
     const directUrl = makeDirectUrlCache();
     const active = [];
     for (const ad of ads) {
@@ -9810,6 +9824,7 @@ app.get('/api/ads/active', async (req, res) => {
       if ((ad.expiresAt && now >= Number(ad.expiresAt)) || (ad.targetViews > 0 && (ad.impressions || 0) >= Number(ad.targetViews))) {
         ad.status = 'completed';
         ad.completedAt = new Date().toISOString();
+        sendAdCompletionReportEmail(ad, userMap.get(ad.userId));
         dirty = true;
         continue;
       }
@@ -9834,10 +9849,15 @@ app.get('/api/ads/active', async (req, res) => {
         }
       }
       if (!mediaUrl) continue;
+      const adOwner = userMap.get(ad.userId);
+      const userAvatar = (adOwner && adOwner.profileImage) ? await directUrl(adOwner.profileImage, adOwner.avatarStorageProvider) : null;
       active.push({
         id: ad.id,
         kind: ad.kind,
-        username: ad.username || 'Sponsored',
+        userId: ad.userId || null,
+        username: (adOwner && adOwner.username) || ad.username || 'Sponsored',
+        userAvatar,
+        userVerified: !!(adOwner && adOwner.verified),
         title,
         description,
         ctaText: ad.ctaText || (ad.filmId ? 'View Post' : 'Learn More'),
@@ -9880,8 +9900,33 @@ app.get('/api/ads/mine', async (req, res) => {
   try {
     const u = getUserFromReq(req);
     if (!u) return res.status(401).json({ error: 'Login required' });
-    const ads = await readAdsList();
-    const mine = ads.filter(a => a.userId === u.id).slice().reverse();
+    const [ads, films] = await Promise.all([readAdsList(), readFilms().catch(() => [])]);
+    const filmMap = new Map(films.map(f => [f.id, f]));
+    const directUrl = makeDirectUrlCache();
+    const mineRaw = ads.filter(a => a.userId === u.id).slice().reverse();
+    const mine = await Promise.all(mineRaw.map(async ad => {
+      let mediaUrl = ad.mediaKey ? await directUrl(ad.mediaKey, ad.storageProvider || 'r2') : null;
+      let mediaType = ad.mediaType || 'image';
+      let title = ad.title || '';
+      if ((ad.kind === 'boost_photo' || ad.kind === 'boost_video') && ad.filmId) {
+        const f = filmMap.get(ad.filmId);
+        if (f) {
+          title = title || f.title || '';
+          if (f.type === 'photo') {
+            mediaType = 'image';
+            const slide0 = Array.isArray(f.slides) && f.slides[0] ? f.slides[0] : null;
+            const k = f.posterFile || (slide0 && slide0.key);
+            if (k) mediaUrl = await directUrl(k, f.storageProvider);
+          } else {
+            mediaType = 'video';
+            const k = f.posterFile || f.videoFile;
+            if (k) mediaUrl = await directUrl(k, f.storageProvider);
+            if (f.posterFile) mediaType = 'image';
+          }
+        }
+      }
+      return { ...ad, title, mediaUrl, mediaType };
+    }));
     res.json({ ads: mine });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -10009,6 +10054,17 @@ app.post('/api/ads/:id/track', async (req, res) => {
       }
     }
     await writeAdsList(ads);
+    if (ev !== 'click' && req.body && req.body.hostFilmId) {
+      try {
+        const [films, users] = await Promise.all([readFilms(), readUsers()]);
+        const hf = films.find(x => x.id === req.body.hostFilmId);
+        const owner = hf && users.find(u => u.id === hf.ownerId);
+        if (owner) {
+          owner.adVideoImpressions = Number(owner.adVideoImpressions || 0) + 1;
+          await writeUsers(users);
+        }
+      } catch (e) {}
+    }
     res.json({ ok: true });
   } catch (err) { res.json({ ok: false }); }
 });
