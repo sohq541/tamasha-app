@@ -4422,7 +4422,7 @@ async function loadProfile(){
     } else {
       headerRight.innerHTML = `
         <a href="/login" style="margin-right:14px;">Login</a>
-        ${gotApp ? '' : `<a href="/download-app" onclick="localStorage.setItem('appDownloaded','1')" style="margin-right:14px;">📲 Get App</a>`}
+        ${(gotApp || isRunningInsideAndroidApp()) ? '' : `<a href="/download-app" onclick="localStorage.setItem('appDownloaded','1')" style="margin-right:14px;">📲 Get App</a>`}
         <a href="#" onclick="openUploadModal();return false;">+ Upload</a>
       `;
     }
@@ -5398,14 +5398,25 @@ function setMenuTitle(title, showBack, backFn){
     : title;
 }
 
+function isRunningInsideAndroidApp(){
+  try {
+    const ua = navigator.userAgent || '';
+    if (window.median || window.gonative || window.Android || window.YouSeriesApp) return true;
+    if (/;\s*wv\)|YouSeriesApp|TamashaApp/i.test(ua)) return true;
+    if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+  } catch (e) {}
+  return false;
+}
+
 function renderProfileMenuMain(){
   setMenuTitle('Menu', false);
+  const inApp = isRunningInsideAndroidApp();
   document.getElementById('profileMenuBody').innerHTML =
     menuRow('⭐', 'Close Friends List', 'closeProfileMenu();openCloseFriendsModal()') +
     menuRow('⚙️', 'Settings and Privacy', 'renderSettingsPrivacyMenu()') +
     menuRow('📊', 'Your Activity', 'renderActivityMenu()') +
     menuRow('🗂️', 'Manage uploads', 'closeProfileMenu();openMyUploadsManager()') +
-    menuRow('📲', 'Get App', "window.open('/download-app','_blank')") +
+    (inApp ? '' : menuRow('📲', 'Get App', "window.open('/download-app','_blank')")) +
     menuRow('🚪', 'Log Out', 'confirmLogoutFromMenu()', true);
 }
 
