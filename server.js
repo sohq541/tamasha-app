@@ -10339,7 +10339,7 @@ app.get('/v/:id', async (req, res) => {
     const posterUrl = f.posterFile ? await directUrl(f.posterFile, f.storageProvider) : null;
     const baseUrl = String(process.env.PUBLIC_URL || 'https://www.tamasha.qd.je').replace(/\/+$/, '');
     const shareUrl = `${baseUrl}/v/${encodeURIComponent(f.id)}`;
-    const appApkUrl = 'https://github.com/sohq541/tamasha-app/releases/download/v2.06/YouSeries.Tamasha.apk';
+    const appApkUrl = '/download-app';
     const openInWebUrl = `${baseUrl}/?${f.type === 'short' ? 'short=' : 'film='}${encodeURIComponent(f.id)}`;
     const safeTitle = escMetaAttr(f.title || 'Watch on YouSeries (TAMASHA)');
     const safeUser = escMetaAttr((owner && owner.username) || f.ownerUsername || 'creator');
@@ -11156,6 +11156,62 @@ Viewer Comments: ${topComments.slice(0, 250)}`;
     } catch (e) {}
     res.json(fallback);
   } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+
+// ==================== AUTO-LATEST ANDROID APK REDIRECT (/download-app & /api/app-latest) ====================
+const FALLBACK_APK_URL = 'https://github.com/sohq541/tamasha-app/releases/download/v2.06/YouSeries.Tamasha.apk';
+let latestApkCache = { fetchedAt: 0, data: null };
+
+async function getLatestAndroidReleaseInfo() {
+  if (latestApkCache.data && (Date.now() - latestApkCache.fetchedAt) < 5 * 60 * 1000) {
+    return latestApkCache.data;
+  }
+  const fallback = { version: 'v2.06', apkUrl: FALLBACK_APK_URL, releaseNotes: '', releaseUrl: 'https://github.com/sohq541/Tamasha-inbuilt-/releases' };
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 4500);
+    const r = await fetch('https://api.github.com/repos/sohq541/Tamasha-inbuilt-/releases/latest', {
+      headers: { 'Accept': 'application/vnd.github+json', 'User-Agent': 'YouSeries-Server' },
+      signal: ctrl.signal
+    });
+    clearTimeout(t);
+    if (r.ok) {
+      const rel = await r.json();
+      const assets = Array.isArray(rel.assets) ? rel.assets : [];
+      const apkAsset = assets.find(a => /\.apk$/i.test(String(a.name || ''))) || assets[0];
+      if (apkAsset && apkAsset.browser_download_url) {
+        const info = {
+          version: String(rel.tag_name || rel.name || 'latest'),
+          apkUrl: String(apkAsset.browser_download_url),
+          releaseNotes: String(rel.body || '').slice(0, 600),
+          releaseUrl: String(rel.html_url || fallback.releaseUrl)
+        };
+        latestApkCache = { fetchedAt: Date.now(), data: info };
+        return info;
+      }
+    }
+  } catch (e) {}
+  latestApkCache = { fetchedAt: Date.now(), data: fallback };
+  return fallback;
+}
+
+app.get('/api/app-latest', async (req, res) => {
+  try {
+    const info = await getLatestAndroidReleaseInfo();
+    res.json(info);
+  } catch (err) {
+    res.json({ version: 'v2.06', apkUrl: FALLBACK_APK_URL, releaseNotes: '', releaseUrl: 'https://github.com/sohq541/Tamasha-inbuilt-/releases' });
+  }
+});
+
+app.get('/download-app', async (req, res) => {
+  try {
+    const info = await getLatestAndroidReleaseInfo();
+    res.redirect(302, info.apkUrl || FALLBACK_APK_URL);
+  } catch (err) {
+    res.redirect(302, FALLBACK_APK_URL);
+  }
 });
 
 app.listen(PORT, () => { console.log(`YouSeries server running on port ${PORT}`); });
