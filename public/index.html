@@ -7017,10 +7017,10 @@ function tryPlayHomeVideo(video){
     try { video.pause(); } catch (e) {}
     return;
   }
-  // Enforce strictly ONE playing video on the Home feed at any time
-  document.querySelectorAll('#grid .card-media-box video').forEach(other => {
-    if (other !== video && !other.paused) {
-      try { other.pause(); } catch (e) {}
+  // Enforce strictly ONE playing video across Home & Shorts at any time (prevents background ad voice leak)
+  document.querySelectorAll('#grid video, #shortsView video').forEach(other => {
+    if (other !== video) {
+      try { other.pause(); other.muted = true; } catch (e) {}
       const oBox = other.closest('.card-media-box');
       if (oBox && oBox.dataset.id) watchTimeFlush(oBox.dataset.id);
     }
@@ -18644,7 +18644,7 @@ function renderSponsoredFeedCardHtml(ad){
       </div>
       <div class="card-media-box" onclick="handleSponsoredAdClick('${escapeAttr(ad.id)}','${escapeAttr(ad.targetUrl || '')}','${escapeAttr(ad.filmId || '')}')" style="cursor:pointer;position:relative;">
         ${ad.mediaType === 'video'
-          ? `<video src="${escapeAttr(ad.mediaUrl)}" autoplay muted loop playsinline preload="metadata" onloadedmetadata="fitSponsoredMedia(this,'home')" style="width:100%;height:auto;max-height:76vh;object-fit:cover;display:block;"></video><button type="button" onclick="event.stopPropagation();const v=this.previousElementSibling;if(v){v.muted=!v.muted;this.textContent=v.muted?'🔇':'🔊';}" style="position:absolute;bottom:10px;right:10px;background:rgba(0,0,0,0.65);border:1px solid rgba(255,255,255,0.25);color:#fff;border-radius:999px;padding:5px 9px;font-size:12px;cursor:pointer;z-index:3;">🔇</button>`
+          ? `<video src="${escapeAttr(ad.mediaUrl)}" muted loop playsinline preload="none" onloadedmetadata="fitSponsoredMedia(this,'home')" style="width:100%;height:auto;max-height:76vh;object-fit:cover;display:block;"></video><button type="button" onclick="event.stopPropagation();const v=this.previousElementSibling;if(v){v.muted=!v.muted;this.textContent=v.muted?'🔇':'🔊';}" style="position:absolute;bottom:10px;right:10px;background:rgba(0,0,0,0.65);border:1px solid rgba(255,255,255,0.25);color:#fff;border-radius:999px;padding:5px 9px;font-size:12px;cursor:pointer;z-index:3;">🔇</button>`
           : `<img src="${escapeAttr(ad.mediaUrl)}" alt="${escapeAttr(ad.title)}" loading="lazy" onload="fitSponsoredMedia(this,'home')" style="width:100%;height:auto;max-height:76vh;object-fit:cover;display:block;">`}
       </div>
       <div class="card-caption-area" style="padding-top:10px;">
@@ -18662,7 +18662,7 @@ function renderSponsoredShortHtml(ad){
     <div class="short-item sponsored-short-ad" data-ad-id="${escapeAttr(ad.id)}" style="position:relative;background:#080712;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;">
       <div style="flex:1;min-height:0;width:100%;padding:60px 0 10px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden;">
         ${ad.mediaType === 'video'
-          ? `<video data-src="${escapeAttr(ad.mediaUrl)}" src="${escapeAttr(ad.mediaUrl)}" muted loop playsinline preload="metadata" onloadedmetadata="fitSponsoredMedia(this,'shorts')" style="width:100%;height:auto;max-height:100%;object-fit:contain;display:block;background:#000;"></video>`
+          ? `<video data-src="${escapeAttr(ad.mediaUrl)}" muted loop playsinline preload="none" onloadedmetadata="fitSponsoredMedia(this,'shorts')" style="width:100%;height:auto;max-height:100%;object-fit:contain;display:block;background:#000;"></video>`
           : `<img src="${escapeAttr(ad.mediaUrl)}" alt="${escapeAttr(ad.title)}" onload="fitSponsoredMedia(this,'shorts')" style="width:100%;height:auto;max-height:100%;object-fit:contain;display:block;">`}
       </div>
       <div style="position:relative;width:100%;padding:12px 16px 26px;box-sizing:border-box;background:linear-gradient(to top, rgba(8,7,18,0.96) 72%, rgba(8,7,18,0) 100%);z-index:4;">
