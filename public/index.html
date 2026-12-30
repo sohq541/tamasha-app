@@ -2733,6 +2733,24 @@ html[data-theme="light"] .mu-kebab-menu{
   object-fit: cover;
   background: transparent;
 }
+
+/* === ADS PRO UI: UPLOAD STATUS RING/TICK/X, VISUAL BOOST PICKER, STORY ADS === */
+@keyframes asSpin { to { transform: rotate(360deg); } }
+.as-file-row { display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid var(--gold-line);background:var(--field);margin-bottom:8px; }
+.as-file-status { width:22px;height:22px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900; }
+.as-file-status.idle { border:1.5px dashed var(--cream-dim);opacity:0.45; }
+.as-file-status.loading { border:2.5px solid rgba(124,92,255,0.25);border-top-color:#3b82f6;animation:asSpin 0.75s linear infinite; }
+.as-file-status.ok { background:#2563eb;color:#fff;box-shadow:0 0 10px rgba(37,99,235,0.5); }
+.as-file-status.fail { background:#ef4444;color:#fff;box-shadow:0 0 10px rgba(239,68,68,0.5); }
+.as-boost-list { max-height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:7px;margin-bottom:10px;padding-right:2px; }
+.as-boost-card { display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:12px;border:1.5px solid var(--gold-line);background:var(--field);cursor:pointer;transition:border-color 0.15s,background 0.15s; }
+.as-boost-card.selected { border-color:#7C5CFF;background:rgba(124,92,255,0.16); }
+.as-boost-thumb { width:48px;height:48px;border-radius:8px;object-fit:cover;background:#111;flex-shrink:0;display:block; }
+.as-boost-radio { width:18px;height:18px;border-radius:50%;border:2px solid var(--cream-dim);flex-shrink:0;display:flex;align-items:center;justify-content:center; }
+.as-boost-card.selected .as-boost-radio { border-color:#7C5CFF;background:#7C5CFF; }
+.as-boost-card.selected .as-boost-radio::after { content:'';width:6px;height:6px;border-radius:50%;background:#fff; }
+.ad-sponsor-av { width:34px;height:34px;border-radius:50%;object-fit:cover;flex-shrink:0;border:1.5px solid rgba(124,92,255,0.6);cursor:pointer; }
+.ad-hide-btn { background:rgba(255,255,255,0.08);border:1px solid var(--gold-line);color:var(--cream-dim);border-radius:999px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0; }
 </style>
 <script type="application/ld+json">
 {
@@ -6047,6 +6065,15 @@ function renderSettingsPrivacyMenu(){
     ${menuRow('👤', 'Follow Requests' + (currentUser && currentUser.followRequestsCount ? ' (' + currentUser.followRequestsCount + ')' : ''), 'openFollowRequestsSheet()')}
     ${menuRow('🔔', 'Notifications', 'openNotifPrefs()')}
     ${menuRow('✔', 'Blue tick', 'openBlueTick()')}
+    <div style="margin:6px 0 10px;padding:12px 14px;border-radius:14px;border:1px solid rgba(16,185,129,0.4);background:linear-gradient(135deg,rgba(16,185,129,0.12),rgba(124,92,255,0.1));">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <b style="font-size:13.5px;color:var(--cream);">💰 Full Video Ad Monetization</b>
+        <span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.22);color:#34d399;">PREVIEW</span>
+      </div>
+      <div style="font-size:12.5px;color:var(--cream-dim);margin-top:6px;">
+        📺 Ad Views on Your Full Videos: <b style="color:var(--cream);">${(currentUser && currentUser.adVideoImpressions) || 0}</b> · Est. Share: <b style="color:#34d399;">₹${(((currentUser && currentUser.adVideoImpressions) || 0) * 0.05).toFixed(2)}</b>
+      </div>
+    </div>
     ${menuRow('📢', 'Ads & Boost Post', 'openAdsStudioModal()')}
     ${menuRow('🆘', 'Help Desk', 'renderHelpDesk()')}
     <div onclick="openNomineeModal()" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:14px 4px;border-bottom:1px solid var(--gold-line);">
@@ -6865,7 +6892,7 @@ function renderHome(films) {
     grid.innerHTML = '<div class="empty">No posts yet. <a href="#" onclick="openUploadModal();return false;">Upload your first post</a></div>';
     return;
   }
-  const _activeFeedAds = (window.ACTIVE_ADS || []).filter(a => a && a.mediaUrl);
+  const _activeFeedAds = typeof getEligibleActiveAds === 'function' ? getEligibleActiveAds() : (window.ACTIVE_ADS || []).filter(a => a && a.mediaUrl);
   grid.innerHTML = films.map((f, _fIdx) => {
     const isLiked = isFilmLikedByMe(f);
     const isPhoto = f.type === 'photo';
@@ -7114,7 +7141,7 @@ document.addEventListener('ended', function(e){
 function renderShorts(shorts){
   const container = document.getElementById('shortsContainer');
   if (shorts.length === 0) { container.innerHTML = '<div class="short-empty">No Shorts yet.<br><a href="#" onclick="openUploadModal();return false;" style="color:var(--marigold);">Upload your first Short</a></div>'; return; }
-  const _activeShortAds = (window.ACTIVE_ADS || []).filter(a => a && a.mediaUrl);
+  const _activeShortAds = typeof getEligibleActiveAds === 'function' ? getEligibleActiveAds() : (window.ACTIVE_ADS || []).filter(a => a && a.mediaUrl);
   container.innerHTML = shorts.map((f, _sIdx) => {
     const isLiked = isFilmLikedByMe(f);
     const isSaved = !!(currentUser && f.savedBy && f.savedBy.includes(currentUser.id));
@@ -11767,6 +11794,17 @@ function storyGoPrev(){
   }
 }
 function storyAdvanceUser(direction){
+  if (direction > 0 && typeof maybeShowStorySponsoredAd === 'function') {
+    window._storyGroupsSwiped = (window._storyGroupsSwiped || 0) + 1;
+    if (window._storyGroupsSwiped % 3 === 0 && maybeShowStorySponsoredAd(() => {
+      currentStoryGroupIndex += direction;
+      if (currentStoryGroupIndex < 0 || currentStoryGroupIndex >= currentStoryUserQueue.length) { closeStoryViewer(); return; }
+      currentStoryIndex = 0;
+      renderCurrentStory();
+    })) {
+      return;
+    }
+  }
   currentStoryGroupIndex += direction;
   if (currentStoryGroupIndex < 0 || currentStoryGroupIndex >= currentStoryUserQueue.length) {
     closeStoryViewer();
@@ -18462,7 +18500,7 @@ async function loadActiveAds(){
     window.ACTIVE_ADS = Array.isArray(data.ads) ? data.ads : [];
     if (window.ACTIVE_ADS.length && Array.isArray(allFilms) && allFilms.length) {
       const grid = document.getElementById('grid');
-      if (grid && !grid.querySelector('.sponsored-feed-card')) {
+      if (grid && !grid.querySelector('.sponsored-ad-card')) {
         if (typeof renderHome === 'function') renderHome(allFilms);
       }
       const sc = document.getElementById('shortsContainer');
@@ -18473,16 +18511,70 @@ async function loadActiveAds(){
   } catch (e) { window.ACTIVE_ADS = []; }
 }
 
-function trackAdEvent(adId, ev){
+function getHiddenAdIds(){
+  try { return new Set(JSON.parse(localStorage.getItem('ys_hidden_ads_v1') || '[]')); } catch (e) { return new Set(); }
+}
+function getAdFreqMap(){
+  const today = new Date().toISOString().slice(0, 10);
+  try {
+    const raw = JSON.parse(localStorage.getItem('ys_ad_freq_v1') || '{}');
+    if (raw.day === today && raw.counts) return raw;
+  } catch (e) {}
+  return { day: today, counts: {} };
+}
+function bumpAdFreq(adId){
+  try {
+    const f = getAdFreqMap();
+    f.counts[adId] = (f.counts[adId] || 0) + 1;
+    localStorage.setItem('ys_ad_freq_v1', JSON.stringify(f));
+  } catch (e) {}
+}
+function getEligibleActiveAds(){
+  const hidden = getHiddenAdIds();
+  const freq = getAdFreqMap().counts || {};
+  const list = (window.ACTIVE_ADS || []).filter(a => a && a.mediaUrl && !hidden.has(a.id));
+  const underCap = list.filter(a => (freq[a.id] || 0) < 3);
+  return underCap.length ? underCap : list;
+}
+function hideSponsoredAd(adId, btnEl){
+  if (!adId) return;
+  try {
+    const s = getHiddenAdIds();
+    s.add(adId);
+    localStorage.setItem('ys_hidden_ads_v1', JSON.stringify(Array.from(s).slice(-100)));
+  } catch (e) {}
+  const card = btnEl && btnEl.closest('.sponsored-ad-card, .sponsored-short-ad, #storySponsoredAdOverlay');
+  if (card) card.remove();
+  if (typeof showToast === 'function') showToast('Ad hidden 🙈 You won\'t see this ad again');
+}
+function openSponsorProfile(userId, username){
+  if (!userId) return;
+  const stAd = document.getElementById('storySponsoredAdOverlay');
+  if (stAd) stAd.remove();
+  if (typeof closeStoryViewer === 'function' && document.getElementById('storyViewerOverlay')?.classList.contains('open')) closeStoryViewer();
+  document.querySelectorAll('#shortsView video').forEach(v => { try { v.pause(); } catch (e) {} });
+  if (typeof goToProfileDirect === 'function') goToProfileDirect(userId, username || 'user');
+}
+function sponsorAvatarHtml(ad, sizePx){
+  const sz = sizePx || 34;
+  if (ad && ad.userAvatar) {
+    return `<img src="${escapeAttr(ad.userAvatar)}" alt="" class="ad-sponsor-av" style="width:${sz}px;height:${sz}px;" onclick="event.stopPropagation();openSponsorProfile('${escapeAttr(ad.userId || '')}','${escapeAttr(ad.username || '')}')">`;
+  }
+  const ch = escapeHtml(((ad && ad.username) || 'A')[0].toUpperCase());
+  return `<div class="ad-sponsor-av" style="width:${sz}px;height:${sz}px;background:linear-gradient(135deg,#7C5CFF,#FF4B8B);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:${Math.round(sz*0.42)}px;" onclick="event.stopPropagation();openSponsorProfile('${escapeAttr(ad.userId || '')}','${escapeAttr(ad.username || '')}')">${ch}</div>`;
+}
+
+function trackAdEvent(adId, ev, hostFilmId){
   if (!adId) return;
   if (ev === 'impression') {
-    if (window._trackedAdImps.has(adId)) return;
-    window._trackedAdImps.add(adId);
+    if (window._trackedAdImps.has(adId + ':' + (hostFilmId || ''))) return;
+    window._trackedAdImps.add(adId + ':' + (hostFilmId || ''));
+    bumpAdFreq(adId);
   }
   fetch('/api/ads/' + encodeURIComponent(adId) + '/track', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ event: ev })
+    body: JSON.stringify({ event: ev, hostFilmId: hostFilmId || null })
   }).catch(() => {});
 }
 
@@ -18540,14 +18632,15 @@ function renderSponsoredFeedCardHtml(ad){
   return `
     <div class="card sponsored-ad-card" style="border:1px solid rgba(124,92,255,0.28);">
       <div class="card-header-row">
-        <div class="card-avatar" style="background:linear-gradient(135deg,#7C5CFF,#FF4B8B);color:#fff;">📢</div>
-        <div style="min-width:0;flex:1;">
-          <div class="card-username" style="display:flex;align-items:center;gap:6px;">
-            <span>@${escapeHtml(ad.username || 'Sponsored')}</span>
+        ${sponsorAvatarHtml(ad, 36)}
+        <div style="min-width:0;flex:1;cursor:pointer;" onclick="event.stopPropagation();openSponsorProfile('${escapeAttr(ad.userId || '')}','${escapeAttr(ad.username || '')}')">
+          <div class="card-username" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+            <span>@${escapeHtml(ad.username || 'Sponsored')}</span>${ad.userVerified ? vb(true) : ''}
             <span style="font-size:10.5px;padding:2px 7px;border-radius:999px;background:rgba(124,92,255,0.22);color:#c4b5fd;font-weight:700;">Sponsored</span>
           </div>
-          <div style="font-size:11.5px;color:var(--cream-dim);">Promoted · Scroll to skip</div>
+          <div style="font-size:11.5px;color:var(--cream-dim);">Promoted · Tap name for profile</div>
         </div>
+        <button type="button" class="ad-hide-btn" onclick="event.stopPropagation();hideSponsoredAd('${escapeAttr(ad.id)}',this)" title="Hide this ad">🙈 Hide</button>
       </div>
       <div class="card-media-box" onclick="handleSponsoredAdClick('${escapeAttr(ad.id)}','${escapeAttr(ad.targetUrl || '')}','${escapeAttr(ad.filmId || '')}')" style="cursor:pointer;position:relative;">
         ${ad.mediaType === 'video'
@@ -18573,7 +18666,16 @@ function renderSponsoredShortHtml(ad){
           : `<img src="${escapeAttr(ad.mediaUrl)}" alt="${escapeAttr(ad.title)}" onload="fitSponsoredMedia(this,'shorts')" style="width:100%;height:auto;max-height:100%;object-fit:contain;display:block;">`}
       </div>
       <div style="position:relative;width:100%;padding:12px 16px 26px;box-sizing:border-box;background:linear-gradient(to top, rgba(8,7,18,0.96) 72%, rgba(8,7,18,0) 100%);z-index:4;">
-        <div style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:rgba(124,92,255,0.88);color:#fff;font-size:11.5px;font-weight:700;margin-bottom:6px;">📢 Sponsored · @${escapeHtml(ad.username || 'Ad')}</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+          <div style="display:flex;align-items:center;gap:8px;cursor:pointer;min-width:0;" onclick="event.stopPropagation();openSponsorProfile('${escapeAttr(ad.userId || '')}','${escapeAttr(ad.username || '')}')">
+            ${sponsorAvatarHtml(ad, 32)}
+            <div style="min-width:0;">
+              <div style="font-size:13.5px;font-weight:800;color:#fff;display:flex;align-items:center;gap:4px;">@${escapeHtml(ad.username || 'Ad')}${ad.userVerified ? vb(true) : ''}</div>
+              <div style="font-size:10.5px;color:#c4b5fd;font-weight:700;">Sponsored</div>
+            </div>
+          </div>
+          <button type="button" class="ad-hide-btn" style="background:rgba(0,0,0,0.55);color:#fff;" onclick="event.stopPropagation();hideSponsoredAd('${escapeAttr(ad.id)}',this)">🙈 Hide</button>
+        </div>
         <div style="font-size:15px;font-weight:800;color:#fff;margin:0 0 3px;">${escapeHtml(ad.title)}</div>
         ${ad.description ? `<div style="font-size:12.5px;color:rgba(255,255,255,0.85);margin:0 0 10px;line-height:1.35;">${escapeHtml(ad.description)}</div>` : ''}
         <button type="button" class="post-cta-btn" style="width:100%;justify-content:center;padding:10px 14px;font-size:13.5px;border:none;cursor:pointer;" onclick="event.stopPropagation();handleSponsoredAdClick('${escapeAttr(ad.id)}','${escapeAttr(ad.targetUrl || '')}','${escapeAttr(ad.filmId || '')}')">${escapeHtml(ad.ctaText || 'Visit Link')} ↗</button>
@@ -18635,7 +18737,7 @@ function runVideoAdSequence(queue, onDone){
     const stepNum = idx + 1;
     const total = queue.length;
     idx++;
-    trackAdEvent(ad.id, 'impression');
+    trackAdEvent(ad.id, 'impression', (typeof currentFilm !== 'undefined' && currentFilm && currentFilm.id) ? currentFilm.id : null);
 
     // Render YouTube-style Advertiser Companion Strip directly below the 16:9 video box (above video title)
     const oldComp = document.getElementById('ytAdCompanionBar');
@@ -18786,9 +18888,9 @@ async function openAdsStudioModal(initialTab, preselectFilmId){
         <button type="button" onclick="document.getElementById('adsStudioModal').remove()" style="background:none;border:none;color:var(--cream-dim);font-size:20px;cursor:pointer;">✕</button>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:14px;">
-        <button type="button" id="asTabBoost" class="profile-btn primary" style="font-size:12.5px;padding:8px 6px;" onclick="switchAdsStudioTab('boost')">🚀 Boost Post</button>
-        <button type="button" id="asTabAd" class="profile-btn" style="font-size:12.5px;padding:8px 6px;" onclick="switchAdsStudioTab('ad')">📢 Create Ad</button>
-        <button type="button" id="asTabMine" class="profile-btn" style="font-size:12.5px;padding:8px 6px;" onclick="switchAdsStudioTab('mine')">📊 My Ads</button>
+        <button type="button" id="asTabBoost" class="profile-btn primary" style="font-size:11.5px;padding:8px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" onclick="switchAdsStudioTab('boost')">🚀 Boost</button>
+        <button type="button" id="asTabAd" class="profile-btn" style="font-size:11.5px;padding:8px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" onclick="switchAdsStudioTab('ad')">📢 Create Ad</button>
+        <button type="button" id="asTabMine" class="profile-btn" style="font-size:11.5px;padding:8px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" onclick="switchAdsStudioTab('mine')">📊 My Ads</button>
       </div>
       <div id="adsStudioBody" style="font-size:13px;color:var(--cream-dim);">Loading...</div>
     </div>`;
@@ -18883,6 +18985,126 @@ function syncAdDaysFromInput(){
   updateInstagramBudgetPreview();
 }
 
+function setAsFileStatus(statusId, state){
+  const el = document.getElementById(statusId);
+  if (!el) return;
+  el.className = 'as-file-status ' + state;
+  el.innerHTML = state === 'ok' ? '✓' : (state === 'fail' ? '✕' : '');
+}
+
+function onAsFileSelected(input, statusId, previewId){
+  const file = input && input.files && input.files[0];
+  const prevEl = previewId ? document.getElementById(previewId) : null;
+  if (!file) {
+    setAsFileStatus(statusId, 'idle');
+    if (prevEl) prevEl.innerHTML = '';
+    return;
+  }
+  setAsFileStatus(statusId, 'loading');
+  setTimeout(() => {
+    if (file.size > 150 * 1024 * 1024) {
+      setAsFileStatus(statusId, 'fail');
+      if (typeof showToast === 'function') showToast('File too large (max 150MB)');
+      return;
+    }
+    setAsFileStatus(statusId, 'ok');
+    if (prevEl) {
+      const url = URL.createObjectURL(file);
+      const isVid = file.type && file.type.startsWith('video');
+      prevEl.innerHTML = isVid
+        ? `<video src="${url}" muted autoplay loop playsinline style="width:100%;max-height:150px;object-fit:cover;border-radius:10px;margin-bottom:8px;display:block;border:1px solid var(--gold-line);"></video>`
+        : `<img src="${url}" style="width:100%;max-height:150px;object-fit:cover;border-radius:10px;margin-bottom:8px;display:block;border:1px solid var(--gold-line);">`;
+    }
+  }, 320);
+}
+
+function selectBoostPostCard(filmId, type){
+  const hid = document.getElementById('asBoostPost');
+  if (hid) { hid.value = filmId; hid.dataset.type = type; }
+  document.querySelectorAll('.as-boost-card').forEach(c => c.classList.toggle('selected', c.dataset.fid === filmId));
+  onBoostPostChange();
+}
+
+function boostAdAgain(adId){
+  const a = (_adsStudioData && _adsStudioData.mine || []).find(x => x.id === adId);
+  if (!a) return;
+  if (a.filmId && (a.kind === 'boost_photo' || a.kind === 'boost_video')) {
+    window._adsPreselectFilmId = a.filmId;
+    switchAdsStudioTab('boost');
+    if (typeof showToast === 'function') showToast('Post pre-selected — set budget & UPI to boost again 🚀');
+  } else {
+    switchAdsStudioTab('ad');
+    setTimeout(() => {
+      const t = document.getElementById('asAdTitle'); if (t) t.value = a.title || '';
+      const d = document.getElementById('asAdDesc'); if (d) d.value = a.description || '';
+      const l = document.getElementById('asAdLink'); if (l) l.value = a.targetUrl || '';
+      const c = document.getElementById('asAdCta'); if (c) c.value = a.ctaText || 'Learn More';
+      const g = document.getElementById('asTargetGenre'); if (g && a.targetGenre) g.value = a.targetGenre;
+      const lg = document.getElementById('asTargetLang'); if (lg && a.targetLanguage) lg.value = a.targetLanguage;
+    }, 60);
+    if (typeof showToast === 'function') showToast('Campaign details loaded — select creative & launch again 🔄');
+  }
+}
+
+function maybeShowStorySponsoredAd(onAfterAd){
+  const pool = typeof getEligibleActiveAds === 'function' ? getEligibleActiveAds() : [];
+  if (!pool.length) return false;
+  try { if (typeof stopStoryTimer === 'function') stopStoryTimer(); } catch (e) {}
+  document.querySelectorAll('#storyViewerOverlay video, #storyViewerOverlay audio').forEach(m => { try { m.pause(); } catch (e) {} });
+  const ad = pool[Math.floor(Math.random() * pool.length)];
+  const old = document.getElementById('storySponsoredAdOverlay');
+  if (old) old.remove();
+  trackAdEvent(ad.id, 'impression');
+  const ov = document.createElement('div');
+  ov.id = 'storySponsoredAdOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:2600;background:#080712;color:#fff;display:flex;flex-direction:column;justify-content:space-between;';
+  ov.innerHTML = `
+    <div style="padding:12px 14px 8px;background:linear-gradient(to bottom,rgba(0,0,0,0.8),transparent);z-index:5;">
+      <div style="height:3px;background:rgba(255,255,255,0.25);border-radius:999px;overflow:hidden;margin-bottom:10px;">
+        <div id="storyAdProg" style="height:100%;width:0%;background:#fff;transition:width 5s linear;"></div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div style="display:flex;align-items:center;gap:8px;cursor:pointer;" onclick="openSponsorProfile('${escapeAttr(ad.userId || '')}','${escapeAttr(ad.username || '')}')">
+          ${sponsorAvatarHtml(ad, 34)}
+          <div>
+            <div style="font-size:13.5px;font-weight:800;display:flex;align-items:center;gap:4px;">@${escapeHtml(ad.username || 'Sponsored')}${ad.userVerified ? vb(true) : ''}</div>
+            <div style="font-size:11px;color:#c4b5fd;font-weight:700;">Sponsored Story</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" class="ad-hide-btn" style="background:rgba(0,0,0,0.55);color:#fff;" onclick="hideSponsoredAd('${escapeAttr(ad.id)}',this);if(window._storyAdDoneCb)window._storyAdDoneCb();">🙈 Hide</button>
+          <button type="button" id="storyAdSkipBtn" style="background:rgba(255,255,255,0.16);border:none;color:#fff;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">Skip ›</button>
+        </div>
+      </div>
+    </div>
+    <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+      ${ad.mediaType === 'video'
+        ? `<video src="${escapeAttr(ad.mediaUrl)}" autoplay muted loop playsinline style="width:100%;height:100%;object-fit:contain;background:#000;"></video>`
+        : `<img src="${escapeAttr(ad.mediaUrl)}" style="width:100%;height:100%;object-fit:contain;background:#000;">`}
+    </div>
+    <div style="padding:14px 16px 26px;background:linear-gradient(to top,rgba(8,7,18,0.98) 70%,transparent);z-index:5;">
+      <div style="font-size:15px;font-weight:800;margin-bottom:4px;">${escapeHtml(ad.title)}</div>
+      ${ad.description ? `<div style="font-size:12.5px;color:rgba(255,255,255,0.82);margin-bottom:10px;">${escapeHtml(ad.description)}</div>` : ''}
+      <button type="button" class="post-cta-btn" style="width:100%;justify-content:center;padding:11px;font-size:14px;border:none;cursor:pointer;" onclick="handleSponsoredAdClick('${escapeAttr(ad.id)}','${escapeAttr(ad.targetUrl || '')}','${escapeAttr(ad.filmId || '')}')">${escapeHtml(ad.ctaText || 'Learn More')} ↗</button>
+    </div>`;
+  document.body.appendChild(ov);
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(t);
+    window._storyAdDoneCb = null;
+    ov.remove();
+    if (onAfterAd) onAfterAd();
+  };
+  window._storyAdDoneCb = finish;
+  const skipBtn = document.getElementById('storyAdSkipBtn');
+  if (skipBtn) skipBtn.onclick = finish;
+  setTimeout(() => { const p = document.getElementById('storyAdProg'); if (p) p.style.width = '100%'; }, 40);
+  const t = setTimeout(finish, 5200);
+  return true;
+}
+
 function switchAdsStudioTab(t){
   _adsStudioTab = t;
   ['boost','ad','mine'].forEach(k => {
@@ -18904,7 +19126,11 @@ function switchAdsStudioTab(t){
     </div>
     <input type="text" id="asUtr" placeholder="Enter 12-digit UPI UTR / Transaction ID" style="${inp}">
     <label style="display:block;font-size:12px;margin-bottom:4px;color:var(--cream-dim);">Payment Receipt Screenshot (Required)</label>
-    <input type="file" id="asReceipt" accept="image/*" style="${inp}">`;
+    <div class="as-file-row">
+      <span id="asReceiptStatus" class="as-file-status idle"></span>
+      <input type="file" id="asReceipt" accept="image/*" onchange="onAsFileSelected(this,'asReceiptStatus','asReceiptPrev')" style="flex:1;min-width:0;color:var(--cream);font-size:12.5px;background:transparent;border:none;">
+    </div>
+    <div id="asReceiptPrev"></div>`;
 
   if (t === 'boost') {
     const uploads = Array.isArray(_adsStudioData.uploads) ? _adsStudioData.uploads : [];
@@ -18917,10 +19143,25 @@ function switchAdsStudioTab(t){
     const firstIsPhoto = picked.type === 'photo';
     const minD = firstIsPhoto ? (st.minPhotoDaily || 10) : (st.minVideoDaily || 25);
     body.innerHTML = `
-      <label style="display:block;font-size:12px;margin-bottom:4px;color:var(--cream);">1. Select Post to Boost</label>
-      <select id="asBoostPost" onchange="onBoostPostChange()" style="${inp}">
-        ${uploads.map(f => `<option value="${escapeAttr(f.id)}" data-type="${f.type === 'photo' ? 'photo' : 'video'}" ${f.id === picked.id ? 'selected' : ''}>${f.type === 'photo' ? '🖼️' : '🎬'} ${escapeHtml((f.title || 'Untitled').slice(0, 48))}</option>`).join('')}
-      </select>
+      <label style="display:block;font-size:12px;margin-bottom:6px;color:var(--cream);">1. Select Post to Boost (with Preview)</label>
+      <input type="hidden" id="asBoostPost" value="${escapeAttr(picked.id)}" data-type="${firstIsPhoto ? 'photo' : 'video'}">
+      <div class="as-boost-list">
+        ${uploads.map(f => {
+          const isPh = f.type === 'photo';
+          const thumb = f.posterUrl || ('/media/poster/' + encodeURIComponent(f.id));
+          const sel = f.id === picked.id;
+          return `<div class="as-boost-card ${sel ? 'selected' : ''}" data-fid="${escapeAttr(f.id)}" onclick="selectBoostPostCard('${escapeAttr(f.id)}','${isPh ? 'photo' : 'video'}')">
+            ${(!isPh && !f.posterUrl && f.videoUrl)
+              ? `<video src="${escapeAttr(f.videoUrl)}#t=0.5" muted playsinline preload="metadata" class="as-boost-thumb"></video>`
+              : `<img src="${escapeAttr(thumb)}" class="as-boost-thumb" loading="lazy" onerror="this.style.display='none'">`}
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:13px;font-weight:700;color:var(--cream);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(f.title || 'Untitled')}</div>
+              <div style="font-size:11px;color:var(--cream-dim);margin-top:2px;">${isPh ? '🖼️ Photo' : (f.type === 'short' ? '⚡ Short' : '🎬 Full Video')} · 👁 ${f.views || 0} · ❤️ ${f.likes || 0}</div>
+            </div>
+            <span class="as-boost-radio"></span>
+          </div>`;
+        }).join('')}
+      </div>
       <label style="display:block;font-size:12px;margin-bottom:4px;color:var(--cream);">2. Goal</label>
       <select id="asGoal" style="${inp}">
         <option value="profile">Visit your profile (Best for followers)</option>
@@ -18935,7 +19176,11 @@ function switchAdsStudioTab(t){
   } else if (t === 'ad') {
     body.innerHTML = `
       <label style="display:block;font-size:12px;margin-bottom:4px;color:var(--cream);">1. Upload Ad Poster (Photo) or Video</label>
-      <input type="file" id="asAdMedia" accept="image/*,video/*" style="${inp}">
+      <div class="as-file-row">
+        <span id="asAdMediaStatus" class="as-file-status idle"></span>
+        <input type="file" id="asAdMedia" accept="image/*,video/*" onchange="onAsFileSelected(this,'asAdMediaStatus','asAdMediaPrev')" style="flex:1;min-width:0;color:var(--cream);font-size:12.5px;background:transparent;border:none;">
+      </div>
+      <div id="asAdMediaPrev"></div>
       <input type="text" id="asAdTitle" placeholder="Ad Title (e.g. Summer Sale 50% OFF)" style="${inp}">
       <textarea id="asAdDesc" rows="2" placeholder="Ad Description..." style="${inp}"></textarea>
       <input type="text" id="asAdLink" placeholder="Target Link (https://...)" style="${inp}">
@@ -18973,18 +19218,37 @@ function switchAdsStudioTab(t){
       return;
     }
     body.innerHTML = mine.map(a => {
-      const ctr = a.impressions ? ((a.clicks / a.impressions) * 100).toFixed(1) : '0.0';
+      const imps = Number(a.impressions || 0);
+      const clicks = Number(a.clicks || 0);
+      const amt = Number(a.amount || 0);
+      const ctr = imps ? ((clicks / imps) * 100).toFixed(1) : '0.0';
+      const cpc = clicks ? ('₹' + (amt / clicks).toFixed(1)) : '—';
+      const cpm = imps ? ('₹' + ((amt / imps) * 1000).toFixed(0)) : '—';
       const daysLeft = a.expiresAt ? Math.max(0, Math.ceil((Number(a.expiresAt) - Date.now()) / 86400000)) : null;
+      const prevHtml = a.mediaUrl
+        ? (a.mediaType === 'video'
+          ? `<video src="${escapeAttr(a.mediaUrl)}" muted playsinline preload="metadata" onclick="if(typeof openChatMediaLightbox==='function')openChatMediaLightbox('${escapeAttr(a.mediaUrl)}','video')" style="width:62px;height:62px;border-radius:10px;object-fit:cover;background:#000;flex-shrink:0;cursor:pointer;border:1px solid var(--gold-line);"></video>`
+          : `<img src="${escapeAttr(a.mediaUrl)}" loading="lazy" onclick="if(typeof openChatMediaLightbox==='function')openChatMediaLightbox('${escapeAttr(a.mediaUrl)}','photo')" style="width:62px;height:62px;border-radius:10px;object-fit:cover;background:#111;flex-shrink:0;cursor:pointer;border:1px solid var(--gold-line);">`)
+        : '';
       return `
       <div style="padding:12px;border-radius:12px;border:1px solid var(--gold-line);background:var(--field);margin-bottom:10px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-          <b style="color:var(--cream);font-size:13.5px;">${escapeHtml(a.title)}</b>
-          <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:${a.status==='active'?'rgba(46,204,113,0.2)':(a.status==='pending'?'rgba(255,191,105,0.2)':'rgba(251,113,133,0.2)')};color:${a.status==='active'?'#34d399':(a.status==='pending'?'#fbbf24':'#fb7185')};">${escapeHtml(a.status).toUpperCase()}</span>
+        <div style="display:flex;gap:10px;align-items:flex-start;">
+          ${prevHtml}
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <b style="color:var(--cream);font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(a.title || 'Sponsored Post')}</b>
+              <span style="flex-shrink:0;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:${a.status==='active'?'rgba(46,204,113,0.2)':(a.status==='pending'?'rgba(255,191,105,0.2)':'rgba(251,113,133,0.2)')};color:${a.status==='active'?'#34d399':(a.status==='pending'?'#fbbf24':'#fb7185')};">${escapeHtml(a.status).toUpperCase()}</span>
+            </div>
+            <div style="font-size:12px;margin-top:4px;">${a.dailyBudget ? ('₹' + a.dailyBudget + '/day × ' + a.days + 'd = ') : ''}<b>₹${escapeHtml(a.amount)}</b>${daysLeft !== null && a.status === 'active' ? (' · ⏳ ' + daysLeft + 'd left') : ''}</div>
+            <div style="font-size:11.5px;margin-top:4px;color:var(--cream);">👁 <b>${imps}</b> · 👆 <b>${clicks}</b> · 📈 <b>${ctr}%</b> CTR</div>
+            <div style="font-size:11px;margin-top:2px;color:var(--cream-dim);">CPC: <b>${cpc}</b> · CPM: <b>${cpm}</b></div>
+            ${(a.targetGenre && a.targetGenre !== 'all') || (a.targetLanguage && a.targetLanguage !== 'all') ? `<div style="font-size:11px;color:#c4b5fd;margin-top:2px;">🎯 ${escapeHtml(a.targetGenre || 'all')} · ${escapeHtml(a.targetLanguage || 'all')}</div>` : ''}
+          </div>
         </div>
-        <div style="font-size:12px;margin-top:4px;">${a.dailyBudget ? ('₹' + a.dailyBudget + '/day × ' + a.days + 'd = ') : ''}<b>₹${escapeHtml(a.amount)}</b>${daysLeft !== null && a.status === 'active' ? (' · ⏳ ' + daysLeft + 'd left') : ''}</div>
-        <div style="font-size:12px;margin-top:4px;color:var(--cream);">👁 <b>${a.impressions || 0}</b> views · 👆 <b>${a.clicks || 0}</b> clicks · 📈 <b>${ctr}%</b> CTR</div>
-        ${(a.targetGenre && a.targetGenre !== 'all') || (a.targetLanguage && a.targetLanguage !== 'all') ? `<div style="font-size:11.5px;color:#c4b5fd;margin-top:3px;">🎯 Target: ${escapeHtml(a.targetGenre || 'all')} · ${escapeHtml(a.targetLanguage || 'all')}</div>` : ''}
-        ${(a.status === 'active' || a.status === 'paused') ? `<div style="margin-top:8px;"><button type="button" class="profile-btn" style="padding:6px 12px;font-size:12px;" onclick="toggleMyAdStatus('${escapeAttr(a.id)}')">${a.status === 'active' ? '⏸ Pause Ad' : '▶ Resume Ad'}</button></div>` : ''}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:9px;">
+          ${(a.status === 'active' || a.status === 'paused') ? `<button type="button" class="profile-btn" style="padding:6px 12px;font-size:12px;flex:0 0 auto;" onclick="toggleMyAdStatus('${escapeAttr(a.id)}')">${a.status === 'active' ? '⏸ Pause Ad' : '▶ Resume Ad'}</button>` : ''}
+          <button type="button" class="profile-btn" style="padding:6px 12px;font-size:12px;flex:0 0 auto;border-color:rgba(124,92,255,0.45);color:#c4b5fd;" onclick="boostAdAgain('${escapeAttr(a.id)}')">🔄 Boost Again</button>
+        </div>
         ${a.reason ? `<div style="font-size:12px;color:#fb7185;margin-top:4px;">Reason: ${escapeHtml(a.reason)}</div>` : ''}
       </div>`;
     }).join('');
@@ -18997,7 +19261,7 @@ function onBoostPostChange(){
   const ip = document.getElementById('asDailyInput');
   if (!sel || !sl || !ip || !_adsStudioData) return;
   const st = (_adsStudioData.cfg && _adsStudioData.cfg.settings) || {};
-  const isPhoto = sel.options[sel.selectedIndex]?.dataset?.type === 'photo';
+  const isPhoto = sel.dataset.type === 'photo';
   const minD = isPhoto ? (st.minPhotoDaily || 10) : (st.minVideoDaily || 25);
   sl.min = minD; ip.min = minD;
   if (parseInt(ip.value, 10) < minD) { ip.value = minD; sl.value = minD; }
@@ -19013,6 +19277,7 @@ async function submitAdsStudioForm(mode){
   const dailyBudget = parseInt(document.getElementById('asDailyInput')?.value, 10) || 0;
   const days = parseInt(document.getElementById('asDaysInput')?.value, 10) || 1;
   if (!utr || !receipt) {
+    if (!receipt) setAsFileStatus('asReceiptStatus', 'fail');
     if (errEl) { errEl.textContent = 'Please enter UPI UTR and upload payment screenshot.'; errEl.style.display = 'block'; }
     return;
   }
@@ -19024,13 +19289,14 @@ async function submitAdsStudioForm(mode){
   fd.append('days', String(days));
   if (mode === 'boost') {
     const postSel = document.getElementById('asBoostPost');
-    const isPhoto = postSel.options[postSel.selectedIndex]?.dataset?.type === 'photo';
+    const isPhoto = postSel && postSel.dataset.type === 'photo';
     fd.append('kind', isPhoto ? 'boost_photo' : 'boost_video');
-    fd.append('filmId', postSel.value);
+    fd.append('filmId', postSel ? postSel.value : '');
     fd.append('goal', document.getElementById('asGoal')?.value || 'profile');
   } else {
     const media = document.getElementById('asAdMedia')?.files?.[0];
     if (!media) {
+      setAsFileStatus('asAdMediaStatus', 'fail');
       if (errEl) { errEl.textContent = 'Please select an ad poster or video.'; errEl.style.display = 'block'; }
       return;
     }
@@ -19042,16 +19308,24 @@ async function submitAdsStudioForm(mode){
     fd.append('ctaText', (document.getElementById('asAdCta').value || 'Learn More').trim());
     fd.append('targetGenre', document.getElementById('asTargetGenre')?.value || 'all');
     fd.append('targetLanguage', document.getElementById('asTargetLang')?.value || 'all');
+    setAsFileStatus('asAdMediaStatus', 'loading');
   }
-  if (btn) { btn.disabled = true; btn.textContent = 'Submitting...'; }
+  setAsFileStatus('asReceiptStatus', 'loading');
+  if (btn) { btn.disabled = true; btn.textContent = 'Uploading...'; }
   try {
     const res = await fetch('/api/ads/create', { method: 'POST', body: fd });
     const d = await res.json();
     if (!res.ok) throw new Error(d.error || 'Submission failed');
-    if (typeof showToast === 'function') showToast('Submitted! Waiting for admin approval ✔');
-    _adsStudioData.mine.unshift(d.ad);
+    setAsFileStatus('asReceiptStatus', 'ok');
+    if (mode === 'ad') setAsFileStatus('asAdMediaStatus', 'ok');
+    if (typeof showToast === 'function') showToast('Uploaded & submitted! Waiting for admin approval ✔');
+    const mRes = await fetch('/api/ads/mine').catch(() => null);
+    if (mRes && mRes.ok) { const md = await mRes.json(); _adsStudioData.mine = md.ads || _adsStudioData.mine; }
+    else if (d.ad) _adsStudioData.mine.unshift(d.ad);
     switchAdsStudioTab('mine');
   } catch (e) {
+    setAsFileStatus('asReceiptStatus', 'fail');
+    if (mode === 'ad') setAsFileStatus('asAdMediaStatus', 'fail');
     if (errEl) { errEl.textContent = e.message; errEl.style.display = 'block'; }
     if (btn) { btn.disabled = false; btn.textContent = mode === 'boost' ? '🚀 Boost Post' : '📢 Launch Ad Campaign'; }
   }
