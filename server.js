@@ -2041,7 +2041,7 @@ app.get('/api/me', async (req, res) => {
           daysRemaining: Math.max(1, Math.ceil((Number(me.deletionExecuteAt) - Date.now()) / (24 * 60 * 60 * 1000)))
         } : null;
         const isCotw = !!(extras.creatorOfWeek && extras.creatorOfWeek.userId === me.id);
-        u = { ...u, verified: active, isAdmin: !!(me.isAdmin || isFounder), vipRing: me.vipRing || 'none', blueFree: !!me.blueFree, blueUntil: me.blueUntil || null, dob: me.dob || null, nominee: me.nominee || null, bioLinks: Array.isArray(me.bioLinks) ? me.bioLinks : [], closeFriendsCount: Array.isArray(me.closeFriends) ? me.closeFriends.length : 0, isCreatorOfWeek: isCotw, isPrivate: !!me.isPrivate, followRequestsCount: Array.isArray(me.followRequests) ? me.followRequests.length : 0, pendingDeletion };
+        u = { ...u, verified: active, isAdmin: !!(me.isAdmin || isFounder), vipRing: me.vipRing || 'none', creatorPro: !!me.creatorPro, blueFree: !!me.blueFree, blueUntil: me.blueUntil || null, dob: me.dob || null, nominee: me.nominee || null, bioLinks: Array.isArray(me.bioLinks) ? me.bioLinks : [], closeFriendsCount: Array.isArray(me.closeFriends) ? me.closeFriends.length : 0, isCreatorOfWeek: isCotw, isPrivate: !!me.isPrivate, followRequestsCount: Array.isArray(me.followRequests) ? me.followRequests.length : 0, pendingDeletion };
       }
     } catch (e) { /* keep the token data */ }
   }
@@ -9105,7 +9105,7 @@ app.post('/api/admin/bluetick/:id/decide', requireAdmin, async (req, res) => {
       } else {
         const days = parseInt(duration, 10) || 30;
         u.blueUntil = Date.now() + days * 24 * 60 * 60 * 1000;
-        if (r && r.plan === 'creator_pro') u.vipRing = 'gold';
+        if (r && r.plan === 'creator_pro') { u.vipRing = 'gold'; u.creatorPro = true; }
       }
       await writeUsers(users);
     }
@@ -9855,7 +9855,7 @@ app.get('/api/ads/active', async (req, res) => {
     if (viewer && active.length > 0) {
       const users = await readUsers().catch(() => []);
       const me = users.find(u => u.id === viewer.id);
-      if (me && me.verified && me.vipRing && me.vipRing !== 'none') {
+      if (me && me.verified && me.creatorPro) {
         return res.json({ ads: [] });
       }
       const ip = me && me.interestProfile;
