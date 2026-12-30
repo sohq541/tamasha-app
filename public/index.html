@@ -14941,8 +14941,8 @@ async function init(){
     if (currentUser) { startHeartbeat(); syncMedianOneSignal(currentUser, false); }
   } catch (e) {}
   if (!currentUser || currentUser.pendingDeletion) return;
+  await loadActiveAds().catch(() => {});
   await Promise.allSettled([
-    loadActiveAds(),
     loadStories(),
     loadFilms()
   ]);
@@ -18432,7 +18432,7 @@ window._trackedAdImps = new Set();
 window._midRollDoneForFilm = null;
 
 async function loadActiveAds(){
-  if (currentUser && currentUser.vipRing && currentUser.vipRing !== 'none') {
+  if (currentUser && currentUser.creatorPro) {
     window.ACTIVE_ADS = [];
     return;
   }
@@ -18440,6 +18440,16 @@ async function loadActiveAds(){
     const res = await fetch('/api/ads/active');
     const data = await res.json();
     window.ACTIVE_ADS = Array.isArray(data.ads) ? data.ads : [];
+    if (window.ACTIVE_ADS.length && Array.isArray(allFilms) && allFilms.length) {
+      const grid = document.getElementById('grid');
+      if (grid && !grid.querySelector('.sponsored-feed-card')) {
+        if (typeof renderHome === 'function') renderHome(allFilms);
+      }
+      const sc = document.getElementById('shortsContainer');
+      if (sc && !sc.querySelector('.sponsored-short-ad')) {
+        if (typeof renderShorts === 'function') renderShorts(allFilms.filter(f => f.type === 'short'));
+      }
+    }
   } catch (e) { window.ACTIVE_ADS = []; }
 }
 
