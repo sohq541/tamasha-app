@@ -2715,6 +2715,24 @@ html[data-theme="light"] .mu-kebab-menu{
   height: 62vh !important;
   max-height: 64vh !important;
 }
+
+/* === ADAPTIVE SPONSORED AD SIZING (ZERO BLACK BARS: SHORT = VERTICAL, FILM = NATURAL 16:9) === */
+.sponsored-ad-card .card-media-box {
+  height: auto !important;
+  min-height: 0 !important;
+  aspect-ratio: auto !important;
+  background: transparent !important;
+  overflow: hidden;
+}
+.sponsored-ad-card .card-media-box video,
+.sponsored-ad-card .card-media-box img {
+  width: 100%;
+  height: auto;
+  max-height: 76vh;
+  display: block;
+  object-fit: cover;
+  background: transparent;
+}
 </style>
 <script type="application/ld+json">
 {
@@ -8370,10 +8388,7 @@ function renderUpNext(cur){
 
 async function playFilm(id, _skipPreRoll){
   stopSong();
-  if (!_skipPreRoll && typeof maybeRunFullVideoPreRoll === 'function') {
-    const startedAd = maybeRunFullVideoPreRoll(id);
-    if (startedAd) return;
-  }
+
   document.querySelectorAll('video').forEach(v => {
     if (v.id !== 'player') {
       try { v.pause(); } catch (e) {}
@@ -8395,7 +8410,11 @@ async function playFilm(id, _skipPreRoll){
     document.getElementById('playerCarousel').style.display = 'none';
     playerElInit.style.display = 'block';
     document.getElementById('overlay').classList.add('open');
-    playerElInit.play().catch(() => {});
+    if (!_skipPreRoll && typeof maybeRunFullVideoPreRoll === 'function' && maybeRunFullVideoPreRoll(id)) {
+      try { playerElInit.pause(); } catch (e) {}
+    } else {
+      playerElInit.play().catch(() => {});
+    }
   }
   const res = await fetch('/api/films/' + id);
   const f = await res.json();
@@ -8461,7 +8480,7 @@ async function playFilm(id, _skipPreRoll){
     playerEl.addEventListener('playing', clearBufUi);
     playerEl.addEventListener('canplay', clearBufUi);
     playerEl.addEventListener('pause', () => { if (ytSpin) ytSpin.classList.remove('show'); });
-    playerEl.addEventListener('play', () => { if (currentFilm) watchTimeStart(currentFilm.id); });
+    playerEl.addEventListener('play', () => { if (document.getElementById('ytVideoAdOverlay')) { try { playerEl.pause(); } catch (e) {} return; } if (currentFilm) watchTimeStart(currentFilm.id); });
     playerEl.addEventListener('playing', () => { if (currentFilm) watchTimeStart(currentFilm.id); });
     playerEl.addEventListener('pause', () => { if (currentFilm) { watchTimeFlush(currentFilm.id, false); saveVideoResume(currentFilm.id, playerEl.currentTime, playerEl.duration); } });
     playerEl.addEventListener('timeupdate', () => {
@@ -9540,6 +9559,7 @@ function handleYtBackBtn(ev){
 }
 
 function closeModal(){
+  if (typeof stopActiveVideoAd === 'function') stopActiveVideoAd();
   stopSong();
   if (currentFilm) watchTimeFlush(currentFilm.id);
   ytManualLandscape = false;
@@ -18472,11 +18492,53 @@ function handleSponsoredAdClick(adId, url, filmId){
   if (filmId && typeof playFilm === 'function') { playFilm(filmId); }
 }
 
+function fitSponsoredMedia(el, surface){
+  if (!el) return;
+  const w = el.videoWidth || el.naturalWidth || 0;
+  const h = el.videoHeight || el.naturalHeight || 0;
+  if (!w || !h) return;
+  const isVertical = h > w;
+  if (surface === 'home') {
+    if (isVertical) {
+      el.style.width = '100%';
+      el.style.height = 'auto';
+      el.style.maxHeight = '76vh';
+      el.style.objectFit = 'cover';
+    } else {
+      el.style.width = '100%';
+      el.style.height = 'auto';
+      el.style.maxHeight = '62vh';
+      el.style.objectFit = 'cover';
+    }
+  } else if (surface === 'shorts') {
+    const wrap = el.parentElement;
+    if (isVertical) {
+      if (wrap) { wrap.style.padding = '0'; }
+      el.style.position = 'absolute';
+      el.style.inset = '0';
+      el.style.width = '100%';
+      el.style.height = '100%';
+      el.style.maxWidth = '100%';
+      el.style.maxHeight = '100%';
+      el.style.objectFit = 'cover';
+      el.style.borderRadius = '0';
+    } else {
+      if (wrap) { wrap.style.padding = '60px 0 10px'; }
+      el.style.position = 'relative';
+      el.style.width = '100%';
+      el.style.height = 'auto';
+      el.style.maxHeight = '100%';
+      el.style.objectFit = 'contain';
+      el.style.borderRadius = '0';
+    }
+  }
+}
+
 function renderSponsoredFeedCardHtml(ad){
   if (!ad) return '';
   setTimeout(() => trackAdEvent(ad.id, 'impression'), 400);
   return `
-    <div class="card ${ad.mediaType === 'image' ? 'photo-card' : 'film-card'} sponsored-ad-card" style="border:1px solid rgba(124,92,255,0.28);">
+    <div class="card sponsored-ad-card" style="border:1px solid rgba(124,92,255,0.28);">
       <div class="card-header-row">
         <div class="card-avatar" style="background:linear-gradient(135deg,#7C5CFF,#FF4B8B);color:#fff;">📢</div>
         <div style="min-width:0;flex:1;">
@@ -18487,10 +18549,10 @@ function renderSponsoredFeedCardHtml(ad){
           <div style="font-size:11.5px;color:var(--cream-dim);">Promoted · Scroll to skip</div>
         </div>
       </div>
-      <div class="card-media-box" onclick="handleSponsoredAdClick('${escapeAttr(ad.id)}','${escapeAttr(ad.targetUrl || '')}','${escapeAttr(ad.filmId || '')}')" style="cursor:pointer;">
+      <div class="card-media-box" onclick="handleSponsoredAdClick('${escapeAttr(ad.id)}','${escapeAttr(ad.targetUrl || '')}','${escapeAttr(ad.filmId || '')}')" style="cursor:pointer;position:relative;">
         ${ad.mediaType === 'video'
-          ? `<video src="${escapeAttr(ad.mediaUrl)}" autoplay muted loop playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;display:block;"></video>`
-          : `<img src="${escapeAttr(ad.mediaUrl)}" alt="${escapeAttr(ad.title)}" loading="lazy" style="width:100%;max-height:72vh;object-fit:cover;display:block;">`}
+          ? `<video src="${escapeAttr(ad.mediaUrl)}" autoplay muted loop playsinline preload="metadata" onloadedmetadata="fitSponsoredMedia(this,'home')" style="width:100%;height:auto;max-height:76vh;object-fit:cover;display:block;"></video><button type="button" onclick="event.stopPropagation();const v=this.previousElementSibling;if(v){v.muted=!v.muted;this.textContent=v.muted?'🔇':'🔊';}" style="position:absolute;bottom:10px;right:10px;background:rgba(0,0,0,0.65);border:1px solid rgba(255,255,255,0.25);color:#fff;border-radius:999px;padding:5px 9px;font-size:12px;cursor:pointer;z-index:3;">🔇</button>`
+          : `<img src="${escapeAttr(ad.mediaUrl)}" alt="${escapeAttr(ad.title)}" loading="lazy" onload="fitSponsoredMedia(this,'home')" style="width:100%;height:auto;max-height:76vh;object-fit:cover;display:block;">`}
       </div>
       <div class="card-caption-area" style="padding-top:10px;">
         <div style="font-weight:700;font-size:14.5px;color:var(--cream);">${escapeHtml(ad.title)}</div>
@@ -18504,16 +18566,16 @@ function renderSponsoredShortHtml(ad){
   if (!ad) return '';
   setTimeout(() => trackAdEvent(ad.id, 'impression'), 400);
   return `
-    <div class="short-item sponsored-short-ad" data-ad-id="${escapeAttr(ad.id)}" style="background:#080712;display:flex;flex-direction:column;justify-content:space-between;">
-      <div style="flex:1;min-height:0;width:100%;padding:60px 14px 10px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+    <div class="short-item sponsored-short-ad" data-ad-id="${escapeAttr(ad.id)}" style="position:relative;background:#080712;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;">
+      <div style="flex:1;min-height:0;width:100%;padding:60px 0 10px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden;">
         ${ad.mediaType === 'video'
-          ? `<video data-src="${escapeAttr(ad.mediaUrl)}" src="${escapeAttr(ad.mediaUrl)}" muted loop playsinline preload="metadata" style="max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:14px;background:#000;"></video>`
-          : `<img src="${escapeAttr(ad.mediaUrl)}" alt="${escapeAttr(ad.title)}" style="max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:14px;display:block;box-shadow:0 10px 30px rgba(0,0,0,0.55);">`}
+          ? `<video data-src="${escapeAttr(ad.mediaUrl)}" src="${escapeAttr(ad.mediaUrl)}" muted loop playsinline preload="metadata" onloadedmetadata="fitSponsoredMedia(this,'shorts')" style="width:100%;height:auto;max-height:100%;object-fit:contain;display:block;background:#000;"></video>`
+          : `<img src="${escapeAttr(ad.mediaUrl)}" alt="${escapeAttr(ad.title)}" onload="fitSponsoredMedia(this,'shorts')" style="width:100%;height:auto;max-height:100%;object-fit:contain;display:block;">`}
       </div>
-      <div style="width:100%;padding:12px 16px 26px;box-sizing:border-box;background:linear-gradient(to top, rgba(8,7,18,0.98) 78%, rgba(8,7,18,0.2) 100%);z-index:4;">
+      <div style="position:relative;width:100%;padding:12px 16px 26px;box-sizing:border-box;background:linear-gradient(to top, rgba(8,7,18,0.96) 72%, rgba(8,7,18,0) 100%);z-index:4;">
         <div style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:rgba(124,92,255,0.88);color:#fff;font-size:11.5px;font-weight:700;margin-bottom:6px;">📢 Sponsored · @${escapeHtml(ad.username || 'Ad')}</div>
         <div style="font-size:15px;font-weight:800;color:#fff;margin:0 0 3px;">${escapeHtml(ad.title)}</div>
-        ${ad.description ? `<div style="font-size:12.5px;color:rgba(255,255,255,0.82);margin:0 0 10px;line-height:1.35;">${escapeHtml(ad.description)}</div>` : ''}
+        ${ad.description ? `<div style="font-size:12.5px;color:rgba(255,255,255,0.85);margin:0 0 10px;line-height:1.35;">${escapeHtml(ad.description)}</div>` : ''}
         <button type="button" class="post-cta-btn" style="width:100%;justify-content:center;padding:10px 14px;font-size:13.5px;border:none;cursor:pointer;" onclick="event.stopPropagation();handleSponsoredAdClick('${escapeAttr(ad.id)}','${escapeAttr(ad.targetUrl || '')}','${escapeAttr(ad.filmId || '')}')">${escapeHtml(ad.ctaText || 'Visit Link')} ↗</button>
       </div>
     </div>`;
@@ -18524,21 +18586,46 @@ function getActiveVideoAds(){
   return (window.ACTIVE_ADS || []).filter(a => a && a.mediaType === 'video' && a.mediaUrl);
 }
 
+let _ytAdTimer = null;
+
+function stopActiveVideoAd(){
+  if (_ytAdTimer) { clearInterval(_ytAdTimer); _ytAdTimer = null; }
+  const ov = document.getElementById('ytVideoAdOverlay');
+  if (ov) {
+    const v = ov.querySelector('video');
+    if (v) { try { v.pause(); v.src = ''; } catch (e) {} }
+    ov.remove();
+  }
+  const comp = document.getElementById('ytAdCompanionBar');
+  if (comp) comp.remove();
+  const hud = document.getElementById('ytCustomHud');
+  if (hud) hud.style.display = '';
+}
+
 function runVideoAdSequence(queue, onDone){
   if (!queue || !queue.length) { if (onDone) onDone(); return; }
-  const old = document.getElementById('ytVideoAdOverlay');
-  if (old) old.remove();
+  stopActiveVideoAd();
+  const stage = document.getElementById('ytVideoStage');
+  const mainPlayer = document.getElementById('player');
+  if (mainPlayer) { try { mainPlayer.pause(); } catch (e) {} }
+  const hud = document.getElementById('ytCustomHud');
+  if (hud) hud.style.display = 'none';
+
   const wrap = document.createElement('div');
   wrap.id = 'ytVideoAdOverlay';
-  wrap.style.cssText = 'position:fixed;inset:0;z-index:99995;background:#000;display:flex;flex-direction:column;justify-content:center;align-items:center;color:#fff;';
-  document.body.appendChild(wrap);
+  if (stage) {
+    wrap.style.cssText = 'position:absolute;inset:0;z-index:85;background:#000;display:flex;flex-direction:column;justify-content:center;align-items:center;color:#fff;overflow:hidden;';
+    stage.appendChild(wrap);
+  } else {
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:99995;background:#000;display:flex;flex-direction:column;justify-content:center;align-items:center;color:#fff;';
+    document.body.appendChild(wrap);
+  }
 
   let idx = 0;
-  let timer = null;
   function playNext(){
-    if (timer) { clearInterval(timer); timer = null; }
+    if (_ytAdTimer) { clearInterval(_ytAdTimer); _ytAdTimer = null; }
     if (idx >= queue.length) {
-      wrap.remove();
+      stopActiveVideoAd();
       if (onDone) onDone();
       return;
     }
@@ -18550,57 +18637,86 @@ function runVideoAdSequence(queue, onDone){
     idx++;
     trackAdEvent(ad.id, 'impression');
 
-    wrap.innerHTML = `
-      <div style="position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;">
-        <video id="ytAdVidEl" src="${escapeAttr(ad.mediaUrl)}" autoplay playsinline style="width:100%;height:100%;object-fit:contain;background:#000;"></video>
-        <div style="position:absolute;top:16px;left:14px;display:flex;align-items:center;gap:8px;background:rgba(0,0,0,0.68);padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;">
-          <span style="color:#ffd166;">Ad ${stepNum} of ${total}</span>
-          <span>· ${escapeHtml(ad.title || 'Sponsored')}</span>
+    // Render YouTube-style Advertiser Companion Strip directly below the 16:9 video box (above video title)
+    const oldComp = document.getElementById('ytAdCompanionBar');
+    if (oldComp) oldComp.remove();
+    const modalBody = document.querySelector('#overlay .modal-body');
+    if (modalBody) {
+      let hostLabel = 'Sponsored';
+      try { if (ad.targetUrl) hostLabel = new URL(ad.targetUrl).hostname.replace(/^www\./, ''); } catch (e) {}
+      const comp = document.createElement('div');
+      comp.id = 'ytAdCompanionBar';
+      comp.style.cssText = 'display:flex;align-items:center;gap:10px;padding:10px 12px;margin:-4px 0 10px;border-radius:12px;background:rgba(124,92,255,0.12);border:1px solid var(--gold-line);';
+      comp.innerHTML = `
+        <div style="width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#7C5CFF,#E63950);color:#fff;font-weight:900;font-size:16px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">📢</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:13.5px;font-weight:800;color:var(--cream);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(ad.title || 'Sponsored')}</div>
+          <div style="font-size:11.5px;color:var(--cream-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(hostLabel)}</div>
         </div>
-        <button type="button" id="ytAdMuteBtn" style="position:absolute;top:16px;right:14px;background:rgba(0,0,0,0.68);border:1px solid rgba(255,255,255,0.25);color:#fff;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;">🔊</button>
-        <div style="position:absolute;bottom:28px;left:14px;right:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
-          <button type="button" onclick="handleSponsoredAdClick('${escapeAttr(ad.id)}','${escapeAttr(ad.targetUrl || '')}','${escapeAttr(ad.filmId || '')}')" style="background:linear-gradient(135deg,#7C5CFF,#5B3FE0);border:none;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">${escapeHtml(ad.ctaText || 'Learn More')} ↗</button>
-          <button type="button" id="ytAdSkipBtn" disabled style="background:rgba(0,0,0,0.78);border:1px solid rgba(255,255,255,0.3);color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:700;cursor:not-allowed;">${skippable ? 'Skip in 5s' : 'Ad playing...'}</button>
+        <button type="button" onclick="handleSponsoredAdClick('${escapeAttr(ad.id)}','${escapeAttr(ad.targetUrl || '')}','${escapeAttr(ad.filmId || '')}')" style="flex-shrink:0;background:#fff;color:#0f0f0f;border:none;border-radius:999px;padding:8px 14px;font-size:12.5px;font-weight:800;cursor:pointer;">${escapeHtml(ad.ctaText || 'Learn More')}</button>
+      `;
+      modalBody.insertBefore(comp, modalBody.firstChild);
+    }
+
+    wrap.innerHTML = `
+      <div style="position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#000;" onclick="event.stopPropagation()">
+        <video id="ytAdVidEl" src="${escapeAttr(ad.mediaUrl)}" autoplay playsinline style="width:100%;height:100%;object-fit:contain;background:#000;"></video>
+        <div style="position:absolute;top:8px;left:10px;display:flex;align-items:center;gap:6px;">
+          <button type="button" id="ytAdMuteBtn" style="background:rgba(0,0,0,0.65);border:1px solid rgba(255,255,255,0.25);color:#fff;border-radius:999px;padding:4px 9px;font-size:12px;cursor:pointer;">🔊</button>
+          <span style="background:rgba(0,0,0,0.65);padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;color:#facc15;">Ad ${stepNum} of ${total}</span>
+        </div>
+        <button type="button" onclick="handleSponsoredAdClick('${escapeAttr(ad.id)}','${escapeAttr(ad.targetUrl || '')}','${escapeAttr(ad.filmId || '')}')" style="position:absolute;top:8px;right:10px;background:rgba(0,0,0,0.65);border:none;color:#fff;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:700;cursor:pointer;">Visit advertiser ↗</button>
+        <div style="position:absolute;bottom:10px;left:10px;right:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <span style="font-size:11.5px;font-weight:700;color:#fff;text-shadow:0 1px 4px #000;">Sponsored ⓘ</span>
+          <button type="button" id="ytAdSkipBtn" disabled style="background:rgba(0,0,0,0.78);border:1px solid rgba(255,255,255,0.35);color:#fff;padding:6px 13px;border-radius:999px;font-size:12px;font-weight:800;cursor:not-allowed;">${skippable ? 'Skip in 5s' : 'Ad playing...'}</button>
+        </div>
+        <div style="position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,0.22);">
+          <div id="ytAdProgFill" style="height:100%;width:0%;background:#facc15;transition:width 0.25s linear;"></div>
         </div>
       </div>`;
 
     const vid = document.getElementById('ytAdVidEl');
     const skipBtn = document.getElementById('ytAdSkipBtn');
     const muteBtn = document.getElementById('ytAdMuteBtn');
+    const progFill = document.getElementById('ytAdProgFill');
     if (muteBtn && vid) {
-      muteBtn.onclick = () => { vid.muted = !vid.muted; muteBtn.textContent = vid.muted ? '🔇' : '🔊'; };
+      muteBtn.onclick = (e) => { e.stopPropagation(); vid.muted = !vid.muted; muteBtn.textContent = vid.muted ? '🔇' : '🔊'; };
     }
     if (vid) {
+      vid.ontimeupdate = () => {
+        if (progFill && vid.duration && isFinite(vid.duration)) {
+          progFill.style.width = Math.min(100, (vid.currentTime / vid.duration) * 100) + '%';
+        }
+      };
       vid.play().catch(() => { vid.muted = true; if (muteBtn) muteBtn.textContent = '🔇'; vid.play().catch(() => {}); });
       vid.onended = () => playNext();
       vid.onerror = () => playNext();
     }
     if (skippable && skipBtn) {
       let left = 5;
-      timer = setInterval(() => {
+      _ytAdTimer = setInterval(() => {
         left--;
         if (left <= 0) {
-          clearInterval(timer); timer = null;
+          clearInterval(_ytAdTimer); _ytAdTimer = null;
           skipBtn.disabled = false;
           skipBtn.style.cursor = 'pointer';
           skipBtn.style.background = '#fff';
           skipBtn.style.color = '#000';
           skipBtn.textContent = 'Skip Ad ⏭';
-          skipBtn.onclick = () => { try { vid.pause(); } catch (e) {} playNext(); };
+          skipBtn.onclick = (e) => { e.stopPropagation(); try { vid.pause(); } catch (x) {} playNext(); };
         } else {
           skipBtn.textContent = 'Skip in ' + left + 's';
         }
       }, 1000);
     } else if (skipBtn) {
-      // Non-skippable ad: cap max wait at 15s so user is never stuck
       let left = 15;
-      timer = setInterval(() => {
+      _ytAdTimer = setInterval(() => {
         if (vid && vid.duration && isFinite(vid.duration)) {
           const rem = Math.max(0, Math.ceil(vid.duration - vid.currentTime));
           skipBtn.textContent = 'Ad ends in ' + rem + 's';
         }
         left--;
-        if (left <= 0) { clearInterval(timer); timer = null; playNext(); }
+        if (left <= 0) { clearInterval(_ytAdTimer); _ytAdTimer = null; playNext(); }
       }, 1000);
     }
   }
@@ -18615,7 +18731,8 @@ function maybeRunFullVideoPreRoll(filmId){
   window._midRollDoneForFilm = null;
   const ad1 = vAds[Math.floor(Math.random() * vAds.length)];
   runVideoAdSequence([{ ad: ad1, skippable: true }], () => {
-    playFilm(filmId, true);
+    const p = document.getElementById('player');
+    if (p) p.play().catch(() => {});
   });
   return true;
 }
