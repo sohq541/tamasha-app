@@ -4150,6 +4150,7 @@ function shuffleArray(arr){
   }
 function getViewedList(){ return JSON.parse(localStorage.getItem('viewedFilms') || '[]'); }
 function markViewed(id){
+  if (!id) return false;
   const list = getViewedList();
   if (!list.includes(id)) { list.push(id); localStorage.setItem('viewedFilms', JSON.stringify(list)); return true; }
   return false;
@@ -7279,6 +7280,7 @@ function setupShortsHoldSpeed(){
     video.addEventListener('pointerleave', releaseHold);
   });
 }
+window.shortsSoundMuted = false;
 function toggleShortMute(e, btn){
   e.stopPropagation();
   const item = btn.closest('.short-item');
@@ -7286,13 +7288,15 @@ function toggleShortMute(e, btn){
   const f = id ? (allFilms || []).find(x => x.id === id) : null;
   if (f && f.song) {
     toggleSongMute();
+    window.shortsSoundMuted = !!songMutedPref;
     btn.textContent = songMutedPref ? '🔇' : '🔊';
     return;
   }
   const video = item ? item.querySelector('video') : null;
   if (!video) return;
   video.muted = !video.muted;
-  btn.textContent = video.muted ? '🔇' : '🔊';
+  window.shortsSoundMuted = !!video.muted;
+  document.querySelectorAll('#shortsView .short-mute-btn').forEach(b => { b.textContent = window.shortsSoundMuted ? '🔇' : '🔊'; });
 }
 
 let shortsObserver = null;
@@ -7847,6 +7851,12 @@ function setupShortsObserver(){
       if (entry.isIntersecting && entry.intersectionRatio > 0.6) {
         video.preload = 'auto';
         if (!video.src && video.dataset.src) video.src = video.dataset.src;
+        const sfPre = allFilms.find(x => x.id === id);
+        if (!(sfPre && sfPre.song)) {
+          video.muted = !!window.shortsSoundMuted;
+          const mBtn = video.closest('.short-item') && video.closest('.short-item').querySelector('.short-mute-btn');
+          if (mBtn) mBtn.textContent = video.muted ? '🔇' : '🔊';
+        }
         video.play().catch(() => {
           video.muted = true;
           const btn = video.closest('.short-item').querySelector('.short-mute-btn');
@@ -7855,8 +7865,8 @@ function setupShortsObserver(){
         });
         const sf = allFilms.find(x => x.id === id);
         if (sf && sf.song) playSong(sf.song, video); else stopSong();
-        if (markViewed(id)) fetch('/api/films/' + id + '/view', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'shorts' }) }).catch(() => {});
-        watchTimeStart(id);
+        if (id && markViewed(id)) fetch('/api/films/' + id + '/view', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'shorts' }) }).catch(() => {});
+        if (id) watchTimeStart(id);
         // Preload next 2 Shorts with full buffer & release distant Shorts (>3 away) to free mobile RAM
         const idx = videos.indexOf(video);
         for (let offset = 1; offset <= 2; offset++) {
@@ -7875,7 +7885,7 @@ function setupShortsObserver(){
         video.pause();
         const sp = video.closest('.short-item') && video.closest('.short-item').querySelector('.yt-buffer-spinner');
         if (sp) sp.classList.remove('show');
-        watchTimeFlush(id);
+        if (id) watchTimeFlush(id);
       }
     });
   }, { threshold: [0.6] });
