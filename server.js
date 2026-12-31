@@ -853,7 +853,8 @@ app.get(['/founder', '/founder.html', '/about'], async (req, res) => {
         "name": "Sohail Parvez",
         "alternateName": ["sohail_parvezofficial", "Sohail Parvez TAMASHA", "Sohail Parvez YouSeries"],
         "jobTitle": "Founder & CEO",
-        "description": "Sohail Parvez (born 2003, age 23) is an Indian entrepreneur and the Founder & CEO of YouSeries (TAMASHA), a video, shorts, stories, and photo streaming social platform. He holds an MBA in Data Analytics.",
+        "birthDate": "2003-06-19",
+        "description": "Sohail Parvez (born 19 June 2003) is an Indian entrepreneur and the Founder & CEO of YouSeries (TAMASHA), a video, shorts, stories, and photo streaming social platform. He holds an MBA in Data Analytics.",
         "image": founderImg,
         "url": `${baseUrl}/founder`,
         "email": "mailto:sohailp541@gmail.com",
@@ -882,7 +883,7 @@ app.get(['/founder', '/founder.html', '/about'], async (req, res) => {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sohail Parvez – Founder &amp; CEO of YouSeries (TAMASHA) | Biography &amp; Social Links</title>
-  <meta name="description" content="Sohail Parvez (Age 23, MBA in Data Analytics) is the Founder &amp; CEO of YouSeries (TAMASHA). Official biography, photo, Instagram @sohail_parvezofficial, and Facebook.">
+  <meta name="description" content="Sohail Parvez (DOB: 19/06/2003, MBA in Data Analytics) is the Founder &amp; CEO of YouSeries (TAMASHA). Official biography, photo, Android App download link, Instagram @sohail_parvezofficial, and Facebook.">
   <meta name="author" content="Sohail Parvez">
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
   <link rel="canonical" href="${baseUrl}/founder">
@@ -927,12 +928,13 @@ app.get(['/founder', '/founder.html', '/about'], async (req, res) => {
           <span class="badge">✔ Verified Founder Profile</span>
         </div>
       </div>
-      <p><strong>Sohail Parvez</strong> is an Indian technology entrepreneur and the <strong>Founder &amp; CEO of YouSeries (TAMASHA)</strong> (<a href="${baseUrl}/" style="color:#a996ff;">www.tamasha.qd.je</a>), an Indian short-video, full-length film, story, and photo social streaming platform. At age 23, with an <strong>MBA in Data Analytics</strong>, he built and launched YouSeries (TAMASHA) with an integrated AI assistant (Ask AI), creator monetization &amp; verification, and real-time social messaging.</p>
+      <p><strong>Sohail Parvez</strong> is an Indian technology entrepreneur and the <strong>Founder &amp; CEO of YouSeries (TAMASHA)</strong> (<a href="${baseUrl}/" style="color:#a996ff;">www.tamasha.qd.je</a>), an Indian short-video, full-length film, story, and photo social streaming platform. Born on <strong>19/06/2003</strong>, with an <strong>MBA in Data Analytics</strong>, he built and launched YouSeries (TAMASHA) with an integrated AI assistant (Ask AI), creator monetization &amp; verification, and real-time social messaging.</p>
       <table>
         <tr><th>Full Name</th><td>Sohail Parvez</td></tr>
         <tr><th>Role / Title</th><td>Founder &amp; Chief Executive Officer (CEO)</td></tr>
         <tr><th>Company / Platform</th><td><a href="${baseUrl}/" style="color:#a996ff;">YouSeries (TAMASHA)</a></td></tr>
-        <tr><th>Age</th><td>23 years</td></tr>
+        <tr><th>Date of Birth</th><td>19/06/2003</td></tr>
+        <tr><th>Official Android App</th><td><a href="${baseUrl}/app" style="color:#a996ff;">Download YouSeries APK</a></td></tr>
         <tr><th>Qualification</th><td>MBA in Data Analytics</td></tr>
         <tr><th>Country</th><td>India</td></tr>
         <tr><th>Official Instagram</th><td><a href="https://www.instagram.com/sohail_parvezofficial/" rel="me noopener" target="_blank" style="color:#a996ff;">@sohail_parvezofficial</a></td></tr>
@@ -947,6 +949,9 @@ app.get(['/founder', '/founder.html', '/about'], async (req, res) => {
         <a class="btn fb" href="https://www.facebook.com/share/1CKJdD67rj/" rel="me noopener" target="_blank">
           <svg class="btn-logo" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M22.675 0H1.325C.593 0 0 .593 0 1.325v21.351C0 23.407.593 24 1.325 24H12.82v-9.294H9.692v-3.622h3.128V8.413c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12V24h6.116c.73 0 1.323-.593 1.323-1.325V1.325C24 .593 23.407 0 22.675 0z"/></svg>
           <span>Facebook Profile</span>
+        </a>
+        <a class="btn" href="${baseUrl}/download-app">
+          <span>📲 Download Android App</span>
         </a>
         <a class="btn sec" href="${baseUrl}/">
           <img class="btn-logo-img" src="${baseUrl}/icon-192.png" alt="YouSeries">
