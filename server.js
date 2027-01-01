@@ -4229,10 +4229,14 @@ app.post('/api/stories', (req, res, next) => {
       textOverlay: (req.body.textOverlay || '').slice(0, 200),
       closeFriendsOnly: toBool(req.body && req.body.closeFriendsOnly),
       durationHours: (() => {
+        const isPlus = !!(req.currentUser && (req.currentUser.creatorPro || req.currentUser.isAdmin));
+        if (!isPlus) return 24;
         const reqHrs = parseInt(req.body && req.body.durationHours, 10) || 24;
         return [24, 48, 96, 168].includes(reqHrs) ? reqHrs : 24;
       })(),
       scheduledFor: (() => {
+        const isPlus = !!(req.currentUser && (req.currentUser.creatorPro || req.currentUser.isAdmin));
+        if (!isPlus) return null;
         const rawSched = req.body && req.body.scheduledFor ? String(req.body.scheduledFor).trim() : '';
         if (!rawSched) return null;
         const ts = new Date(rawSched).getTime();
@@ -9153,7 +9157,7 @@ app.post('/api/admin/bluetick/:id/decide', requireAdmin, async (req, res) => {
       } else {
         const days = parseInt(duration, 10) || 30;
         u.blueUntil = Date.now() + days * 24 * 60 * 60 * 1000;
-        if (r && r.plan === 'creator_pro') { u.vipRing = 'gold'; u.creatorPro = true; }
+        if (r && r.plan === 'creator_pro') { u.verified = true; u.vipRing = 'gold'; u.creatorPro = true; u.creatorProUntil = Date.now() + 30 * 24 * 60 * 60 * 1000; u.blueUntil = u.creatorProUntil; delete u.creatorProExpiredEmailedFor; }
       }
       await writeUsers(users);
     }
@@ -10888,6 +10892,33 @@ async function checkBlueTickExpiryReminders() {
     const threeDaysMs = 3 * 24 * 60 * 60 * 1000;
     let dirty = false;
     for (const u of users) {
+      // YouSeries+ 1-month auto-expiry + email notification
+      if (u.creatorPro && u.creatorProUntil && now >= Number(u.creatorProUntil)) {
+        const expKey = String(u.creatorProUntil);
+        u.creatorPro = false;
+        u.ghostStoryView = false;
+        u.appTheme = 'default';
+        u.appTextStyle = 'default';
+        u.profileBg = 'default';
+        if (!u.blueFree && u.blueUntil && now >= Number(u.blueUntil)) {
+          u.verified = false;
+          delete u.blueUntil;
+        }
+        dirty = true;
+        if (u.creatorProExpiredEmailedFor !== expKey) {
+          u.creatorProExpiredEmailedFor = expKey;
+          const expMsg = 'Your YouSeries+ has been expired. Renew anytime for ₹99/month to restore your Blue Tick, ad-free experience, custom themes, and Ghost Story View!';
+          notify(u.id, { type: 'bluetick', fromUserId: 'system', fromUsername: 'YouSeries+', message: '⚠️ ' + expMsg }).catch(() => {});
+          if (u.email && typeof sendBrevoEmail === 'function') {
+            sendBrevoEmail(
+              u.email,
+              'Your YouSeries+ has been expired — YouSeries (TAMASHA)',
+              `<p>Hi @${escEmailHtml(u.username || 'Creator')},</p><p><b>Your YouSeries+ has been expired.</b></p><p>${escEmailHtml(expMsg)}</p><p><a href="https://www.tamasha.qd.je/" style="display:inline-block;padding:10px 18px;background:#7C5CFF;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;">Renew YouSeries+</a></p>`,
+              `Hi @${u.username || 'Creator'}, Your YouSeries+ has been expired. ${expMsg}`
+            ).catch(() => {});
+          }
+        }
+      }
       if (!u.verified || u.blueFree || !u.blueUntil) continue;
       const untilTs = Number(u.blueUntil);
       const leftMs = untilTs - now;
@@ -11443,6 +11474,9 @@ app.put('/api/me/youseries-plus-prefs', async (req, res) => {
     const users = await readUsers();
     const me = users.find(u => u.id === cu.id);
     if (!me) return res.status(404).json({ error: 'User not found' });
+    if (!me.creatorPro && !me.isAdmin) {
+      return res.status(403).json({ error: 'YouSeries+ membership required for customization.' });
+    }
     const b = req.body || {};
     const allowedBg = ['default', 'purple', 'rose', 'ocean', 'emerald', 'sunset', 'midnight', 'gold'];
     const allowedTxt = ['default', 'bold', 'serif', 'mono', 'clean'];
