@@ -8963,6 +8963,8 @@ async function readBlueSettings() {
   const d = await storeTryReadJSON('bluetick-settings.json');
   return {
     price: 49,
+    plusPrice: 99,
+    plusDays: 30,
     upi: '',
     qrUrl: null,
     minFollowers: 10,
@@ -9046,7 +9048,8 @@ app.post('/api/bluetick/request', upload.single('screenshot'), async (req, res) 
       userId: me.id,
       username: me.username,
       plan: reqPlan,
-      amount: reqPlan === 'creator_pro' ? 99 : Number(st.price || 49),
+      amount: reqPlan === 'creator_pro' ? Number(st.plusPrice || 99) : Number(st.price || 49),
+      tenureDays: reqPlan === 'creator_pro' ? Number(st.plusDays || 30) : 30,
       utr,
       amount: st.price,
       screenshotKey,
@@ -9149,24 +9152,41 @@ app.post('/api/admin/bluetick/:id/decide', requireAdmin, async (req, res) => {
     r.decidedAt = new Date().toISOString();
     r.duration = duration;
     if (!approve) r.reason = reason || null;
+    const isPlusReq = !!(r && r.plan === 'creator_pro');
+    const stForDecide = await readBlueSettings();
+    const effectivePlusDays = Math.max(1, parseInt(r.tenureDays || stForDecide.plusDays || 30, 10));
     if (approve && u) {
-      u.verified = true;
-      if (duration === 'permanent') {
-        u.blueFree = true;
-        delete u.blueUntil;
+      if (isPlusReq) {
+        // Keep YouSeries+ strictly separate from Blue Tick (do NOT grant verified badge!)
+        u.creatorPro = true;
+        u.vipRing = 'gold';
+        if (duration === 'permanent') {
+          delete u.creatorProUntil;
+        } else {
+          const days = parseInt(duration, 10) || effectivePlusDays;
+          u.creatorProUntil = Date.now() + days * 24 * 60 * 60 * 1000;
+          delete u.creatorProExpiredEmailedFor;
+        }
       } else {
-        const days = parseInt(duration, 10) || 30;
-        u.blueUntil = Date.now() + days * 24 * 60 * 60 * 1000;
-        if (r && r.plan === 'creator_pro') { u.verified = true; u.vipRing = 'gold'; u.creatorPro = true; u.creatorProUntil = Date.now() + 30 * 24 * 60 * 60 * 1000; u.blueUntil = u.creatorProUntil; delete u.creatorProExpiredEmailedFor; }
+        u.verified = true;
+        if (duration === 'permanent') {
+          u.blueFree = true;
+          delete u.blueUntil;
+        } else {
+          const days = parseInt(duration, 10) || 30;
+          u.blueUntil = Date.now() + days * 24 * 60 * 60 * 1000;
+        }
       }
       await writeUsers(users);
     }
     await writeBlueRequests(reqs);
     if (u) {
-      const durText = duration === 'permanent' ? 'Permanent' : `${duration} days`;
+      const durText = duration === 'permanent' ? 'Permanent' : `${isPlusReq ? (parseInt(duration, 10) || effectivePlusDays) : duration} days`;
       notify(u.id, {
-        type: 'bluetick', fromUserId: 'system', fromUsername: 'Blue tick',
-        message: approve ? `✔ Blue tick granted! Active for ${durText}` : ('❌ Blue tick request rejected' + (reason ? ': ' + reason : ''))
+        type: 'bluetick', fromUserId: 'system', fromUsername: isPlusReq ? 'YouSeries+' : 'Blue tick',
+        message: approve
+          ? (isPlusReq ? `⭐ YouSeries+ activated! Active for ${durText}` : `✔ Blue tick granted! Active for ${durText}`)
+          : ((isPlusReq ? '❌ YouSeries+ request rejected' : '❌ Blue tick request rejected') + (reason ? ': ' + reason : ''))
       }).catch(() => {});
     }
     res.json({ success: true });
@@ -9197,6 +9217,14 @@ app.post('/api/admin/bluetick/settings', requireAdmin, async (req, res) => {
     if (req.body.minFollowers !== undefined) st.minFollowers = Math.max(0, parseInt(req.body.minFollowers, 10) || 0);
     if (req.body.minViews !== undefined) st.minViews = Math.max(0, parseInt(req.body.minViews, 10) || 0);
     if (req.body.freeEnabled !== undefined) st.freeEnabled = !!req.body.freeEnabled;
+    if (req.body.plusPrice !== undefined) {
+      const pp = Math.round(Number(req.body.plusPrice));
+      if (pp >= 1 && pp <= 99999) st.plusPrice = pp;
+    }
+    if (req.body.plusDays !== undefined) {
+      const pd = Math.round(Number(req.body.plusDays));
+      if (pd >= 1 && pd <= 3650) st.plusDays = pd;
+    }
     await writeBlueSettings(st);
     res.json(st);
   } catch (err) { res.status(500).json({ error: err.message }); }
