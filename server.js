@@ -411,6 +411,9 @@ async function decorateNewFilm(newFilm, body, currentUser) {
   newFilm.mentions = findMentionedUsers((newFilm.title || '') + ' ' + (newFilm.description || ''), users);
   if (body && body.audioSourceId) newFilm.audioSourceId = String(body.audioSourceId).trim().slice(0, 64);
   if (body && body.audioTitle) newFilm.audioTitle = String(body.audioTitle).trim().slice(0, 90);
+  if (body && (body.isPrivate === true || body.isPrivate === 'true' || body.isPrivate === '1')) {
+    newFilm.isPrivate = true;
+  }
   const raw = String((body && body.collabUsername) || '').trim().replace(/^@/, '');
   if (raw && currentUser) {
     const target = users.find(u => (u.username || '').toLowerCase() === raw.toLowerCase());
@@ -2047,7 +2050,7 @@ app.get('/api/me', async (req, res) => {
           daysRemaining: Math.max(1, Math.ceil((Number(me.deletionExecuteAt) - Date.now()) / (24 * 60 * 60 * 1000)))
         } : null;
         const isCotw = !!(extras.creatorOfWeek && extras.creatorOfWeek.userId === me.id);
-        u = { ...u, verified: active, isAdmin: !!(me.isAdmin || isFounder), vipRing: me.vipRing || 'none', creatorPro: !!me.creatorPro, adVideoImpressions: Number(me.adVideoImpressions || 0), blueFree: !!me.blueFree, blueUntil: me.blueUntil || null, dob: me.dob || null, nominee: me.nominee || null, bioLinks: Array.isArray(me.bioLinks) ? me.bioLinks : [], closeFriendsCount: Array.isArray(me.closeFriends) ? me.closeFriends.length : 0, isCreatorOfWeek: isCotw, isPrivate: !!me.isPrivate, followRequestsCount: Array.isArray(me.followRequests) ? me.followRequests.length : 0, pendingDeletion };
+        u = { ...u, verified: active, isAdmin: !!(me.isAdmin || isFounder), vipRing: me.vipRing || 'none', creatorPro: !!me.creatorPro, adVideoImpressions: Number(me.adVideoImpressions || 0), ghostStoryView: !!me.ghostStoryView, profileBg: me.profileBg || 'default', appTextStyle: me.appTextStyle || 'default', appTheme: me.appTheme || 'default', blueFree: !!me.blueFree, blueUntil: me.blueUntil || null, dob: me.dob || null, nominee: me.nominee || null, bioLinks: Array.isArray(me.bioLinks) ? me.bioLinks : [], closeFriendsCount: Array.isArray(me.closeFriends) ? me.closeFriends.length : 0, isCreatorOfWeek: isCotw, isPrivate: !!me.isPrivate, followRequestsCount: Array.isArray(me.followRequests) ? me.followRequests.length : 0, pendingDeletion };
       }
     } catch (e) { /* keep the token data */ }
   }
@@ -2272,6 +2275,8 @@ app.get('/api/users/:id/public', async (req, res) => {
       isCloseFriend: !!(me && Array.isArray(me.closeFriends) && me.closeFriends.includes(user.id)),
       verified: !!user.verified,
       vipRing: user.vipRing || 'none',
+      profileBg: user.profileBg || 'default',
+      creatorPro: !!user.creatorPro,
       channelId: userChan ? userChan.id : null,
       channelTitle: userChan ? userChan.title : null,
       channelMembersCount: userChan ? (userChan.participants || []).length : 0,
@@ -2762,6 +2767,7 @@ app.get('/api/films', async (req, res) => {
     const out = await Promise.all(films
       .filter(f => !(f.pendingReview && !(currentUser && f.ownerId === currentUser.id)))
       .filter(f => !(f.publishAt && new Date(f.publishAt).getTime() > nowMs))
+      .filter(f => !(f.isPrivate && !(currentUser && f.ownerId === currentUser.id)))
       .filter(f => !(hideSensitive && f.isSensitive))
       .filter(f => !myBlocked.includes(f.ownerId))
       .filter(f => {
@@ -3783,7 +3789,7 @@ app.get('/api/films/:id/insights', async (req, res) => {
         ['feed', 'Home Feed'],
         ['shorts', 'Shorts Feed'],
         ['explore', 'Explore'],
-        ['profile', 'Creator Profile'],
+        ['profile', 'YouSeries+file'],
         ['direct', 'Direct & Search']
       ];
       sourceRows = mapLabels.map(([k, label]) => {
@@ -3795,13 +3801,13 @@ app.get('/api/films/:id/insights', async (req, res) => {
         ? [
             { label: 'Shorts Feed', count: Math.round(views * 0.58), pct: 58 },
             { label: 'Home Feed', count: Math.round(views * 0.24), pct: 24 },
-            { label: 'Creator Profile', count: Math.round(views * 0.12), pct: 12 },
+            { label: 'YouSeries+file', count: Math.round(views * 0.12), pct: 12 },
             { label: 'Direct & Search', count: Math.max(0, views - Math.round(views * 0.94)), pct: 6 }
           ]
         : [
             { label: 'Home Feed', count: Math.round(views * 0.52), pct: 52 },
             { label: 'Explore', count: Math.round(views * 0.23), pct: 23 },
-            { label: 'Creator Profile', count: Math.round(views * 0.17), pct: 17 },
+            { label: 'YouSeries+file', count: Math.round(views * 0.17), pct: 17 },
             { label: 'Direct & Search', count: Math.max(0, views - Math.round(views * 0.92)), pct: 8 }
           ];
     } else {
@@ -4153,7 +4159,11 @@ async function writeStories(stories) {
 }
 
 function isStoryActive(s) {
-  return (Date.now() - new Date(s.createdAt).getTime()) < STORY_TTL_MS;
+  const now = Date.now();
+  const startMs = s.scheduledFor ? new Date(s.scheduledFor).getTime() : new Date(s.createdAt).getTime();
+  if (isFinite(startMs) && startMs > now) return false;
+  const hrs = [24, 48, 96, 168].includes(Number(s.durationHours)) ? Number(s.durationHours) : 24;
+  return (now - (isFinite(startMs) ? startMs : new Date(s.createdAt).getTime())) < (hrs * 60 * 60 * 1000);
 }
 const STORY_ARCHIVE_MS = 90 * 24 * 60 * 60 * 1000;
 function isStoryArchivable(s) {
@@ -4218,6 +4228,16 @@ app.post('/api/stories', (req, res, next) => {
       storageProvider: 'gdrive',
       textOverlay: (req.body.textOverlay || '').slice(0, 200),
       closeFriendsOnly: toBool(req.body && req.body.closeFriendsOnly),
+      durationHours: (() => {
+        const reqHrs = parseInt(req.body && req.body.durationHours, 10) || 24;
+        return [24, 48, 96, 168].includes(reqHrs) ? reqHrs : 24;
+      })(),
+      scheduledFor: (() => {
+        const rawSched = req.body && req.body.scheduledFor ? String(req.body.scheduledFor).trim() : '';
+        if (!rawSched) return null;
+        const ts = new Date(rawSched).getTime();
+        return (isFinite(ts) && ts > Date.now() + 60000) ? new Date(ts).toISOString() : null;
+      })(),
       createdAt: new Date().toISOString(),
       views: [],
       comments: []
@@ -4545,9 +4565,30 @@ app.post('/api/stories/:id/view', async (req, res) => {
     const stories = await readStories();
     const s = stories.find(x => x.id === req.params.id);
     if (!s) return res.status(404).json({ error: 'Story not found' });
-    if (currentUser && !(s.views || []).some(v => v.userId === currentUser.id)) {
+    if (currentUser && s.ownerId !== currentUser.id) {
+      const users = await readUsers().catch(() => []);
+      const viewer = users.find(u => u.id === currentUser.id);
+      if (viewer && viewer.creatorPro && viewer.ghostStoryView) {
+        return res.json({ viewCount: (s.views || []).length, ghost: true });
+      }
+    }
+    if (currentUser && s.ownerId !== currentUser.id) {
       if (!s.views) s.views = [];
-      s.views.push({ userId: currentUser.id, username: currentUser.username, viewedAt: new Date().toISOString() });
+      const existing = s.views.find(v => v.userId === currentUser.id);
+      if (existing) {
+        existing.rewatchCount = Number(existing.rewatchCount || 1) + 1;
+        existing.lastViewedAt = new Date().toISOString();
+      } else {
+        s.views.push({ userId: currentUser.id, username: currentUser.username, viewedAt: new Date().toISOString(), lastViewedAt: new Date().toISOString(), rewatchCount: 1 });
+        // Notify story owner if they subscribed to watch alerts for this viewer (YouSeries+)
+        try {
+          const allU = await readUsers();
+          const owner = allU.find(u => u.id === s.ownerId);
+          if (owner && Array.isArray(owner.storyWatchAlerts) && (owner.storyWatchAlerts.includes(currentUser.id) || owner.storyWatchAlerts.includes(String(currentUser.username || '').toLowerCase()))) {
+            notify(owner.id, { type: 'story_view', fromUserId: currentUser.id, fromUsername: currentUser.username, storyId: s.id, message: `👀 @${currentUser.username} just viewed your story!` }).catch(() => {});
+          }
+        } catch (e) {}
+      }
       await writeStories(stories);
     }
     res.json({ viewCount: (s.views || []).length });
@@ -7819,6 +7860,7 @@ app.get('/api/me/uploads', async (req, res) => {
         pendingReview: !!f.pendingReview,
         isSensitive: !!f.isSensitive,
         pinned: pinnedIds.includes(f.id),
+        isPrivate: !!f.isPrivate,
         slidesCount: Array.isArray(f.slides) ? f.slides.length : 0,
         posterUrl: posterKey ? await directUrl(posterKey, f.storageProvider) : null,
         videoUrl: videoKey ? await directUrl(videoKey, f.storageProvider) : null
@@ -9876,7 +9918,7 @@ app.get('/api/ads/active', async (req, res) => {
       });
     }
     if (dirty) await writeAdsList(ads);
-    // Ad-Free for Creator Pro (verified + VIP Ring) & Smart Targeting via For You interestProfile
+    // Ad-Free for YouSeries+ (verified + VIP Ring) & Smart Targeting via For You interestProfile
     const viewer = getUserFromReq(req);
     if (viewer && active.length > 0) {
       const users = await readUsers().catch(() => []);
@@ -11390,6 +11432,93 @@ app.get('/download-app', async (req, res) => {
   } catch (err) {
     res.redirect(302, FALLBACK_APK_URL);
   }
+});
+
+
+// ==================== YOUSERIES+ ROUTES (PREFS, PRIVATE/PUBLIC POST TOGGLE) ====================
+app.put('/api/me/youseries-plus-prefs', async (req, res) => {
+  try {
+    const cu = getUserFromReq(req);
+    if (!cu) return res.status(401).json({ error: 'Login required' });
+    const users = await readUsers();
+    const me = users.find(u => u.id === cu.id);
+    if (!me) return res.status(404).json({ error: 'User not found' });
+    const b = req.body || {};
+    const allowedBg = ['default', 'purple', 'rose', 'ocean', 'emerald', 'sunset', 'midnight', 'gold'];
+    const allowedTxt = ['default', 'bold', 'serif', 'mono', 'clean'];
+    const allowedTheme = ['default', 'light', 'rose', 'ocean', 'emerald', 'sunset'];
+    if (b.profileBg && allowedBg.includes(b.profileBg)) me.profileBg = b.profileBg;
+    if (b.appTextStyle && allowedTxt.includes(b.appTextStyle)) me.appTextStyle = b.appTextStyle;
+    if (b.appTheme && allowedTheme.includes(b.appTheme)) me.appTheme = b.appTheme;
+    if (typeof b.ghostStoryView === 'boolean') me.ghostStoryView = b.ghostStoryView;
+    await writeUsers(users);
+    res.json({
+      ok: true,
+      profileBg: me.profileBg || 'default',
+      appTextStyle: me.appTextStyle || 'default',
+      appTheme: me.appTheme || 'default',
+      ghostStoryView: !!me.ghostStoryView
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/films/:id/toggle-private', async (req, res) => {
+  try {
+    const cu = getUserFromReq(req);
+    if (!cu) return res.status(401).json({ error: 'Login required' });
+    const films = await readFilms();
+    const f = films.find(x => x.id === req.params.id);
+    if (!f) return res.status(404).json({ error: 'Post not found' });
+    if (f.ownerId !== cu.id) return res.status(403).json({ error: 'Only the owner can change visibility' });
+    f.isPrivate = !f.isPrivate;
+    await writeFilms(films);
+    feedVer++;
+    res.json({ ok: true, isPrivate: !!f.isPrivate });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+
+// ==================== YOUSERIES+ EXTRA: DM UNREAD PEEK & STORY WATCH ALERTS ====================
+app.get('/api/conversations/:id/peek', async (req, res) => {
+  try {
+    const cu = getUserFromReq(req);
+    if (!cu) return res.status(401).json({ error: 'Login required' });
+    const convos = await readConversations();
+    const c = convos.find(x => x.id === req.params.id && x.participants.includes(cu.id));
+    if (!c) return res.status(403).json({ error: 'Not allowed' });
+    const raw = (await readChatMessages(c.id)).filter(m => !(m.deletedFor || []).includes(cu.id) && !m.unsent);
+    const users = await readUsers();
+    const last5 = raw.slice(-5).map(m => {
+      const sender = users.find(u => u.id === m.senderId);
+      return {
+        id: m.id,
+        sender: sender ? sender.username : (m.senderId === AI_ASSISTANT_ID ? 'Ask AI' : 'User'),
+        isMine: m.senderId === cu.id,
+        text: m.type === 'text' ? String(m.text || '').slice(0, 220) : ('[' + String(m.type || 'media').toUpperCase() + ']'),
+        createdAt: m.createdAt
+      };
+    });
+    res.json({ ok: true, messages: last5 });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/me/story-watch-alerts', async (req, res) => {
+  try {
+    const cu = getUserFromReq(req);
+    if (!cu) return res.status(401).json({ error: 'Login required' });
+    const target = String((req.body && req.body.username) || '').trim().replace(/^@/, '').toLowerCase();
+    if (!target) return res.status(400).json({ error: 'Username required' });
+    const users = await readUsers();
+    const me = users.find(u => u.id === cu.id);
+    if (!me) return res.status(404).json({ error: 'User not found' });
+    if (!Array.isArray(me.storyWatchAlerts)) me.storyWatchAlerts = [];
+    const idx = me.storyWatchAlerts.indexOf(target);
+    let enabled = false;
+    if (idx >= 0) { me.storyWatchAlerts.splice(idx, 1); enabled = false; }
+    else { me.storyWatchAlerts.push(target); enabled = true; }
+    await writeUsers(users);
+    res.json({ ok: true, enabled, storyWatchAlerts: me.storyWatchAlerts });
+  } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 app.listen(PORT, () => { console.log(`YouSeries server running on port ${PORT}`); });
