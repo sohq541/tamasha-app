@@ -1473,6 +1473,14 @@ async function renderBluetickAdmin(){
           <label class="meta" style="display:block;margin-bottom:4px;">Receiving UPI ID</label>
           <input id="btUpi" type="text" value="${esc(st.upi || '')}" placeholder="yourname@upi" style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--gold-line);background:var(--field);color:var(--cream);box-sizing:border-box;">
         </div>
+        <div>
+          <label class="meta" style="display:block;margin-bottom:4px;">⭐ YouSeries+ Price (₹)</label>
+          <input id="btPlusPrice" type="number" min="1" max="99999" value="${esc(st.plusPrice || 99)}" style="width:100%;padding:10px;border-radius:8px;border:1px solid rgba(245,158,11,0.5);background:var(--field);color:var(--cream);box-sizing:border-box;">
+        </div>
+        <div>
+          <label class="meta" style="display:block;margin-bottom:4px;">⭐ YouSeries+ Tenure (Days)</label>
+          <input id="btPlusDays" type="number" min="1" max="3650" value="${esc(st.plusDays || 30)}" style="width:100%;padding:10px;border-radius:8px;border:1px solid rgba(245,158,11,0.5);background:var(--field);color:var(--cream);box-sizing:border-box;">
+        </div>
       </div>
 
       <div style="margin-top:14px;padding:12px;border:1px solid var(--gold-line);border-radius:10px;background:rgba(124,92,255,0.06);">
@@ -1555,7 +1563,7 @@ function drawBluetickRows(){
         ${badgeHtml}
         <span class="meta push" style="margin:0;">${ago(r.createdAt)}</span>
       </div>
-      <div class="meta" style="margin-top:6px;">UTR: <b>${esc(r.utr)}</b> · Amount: ₹<b>${esc(r.amount)}</b> ${r.duration ? '· Plan: ' + esc(r.duration === 'permanent' ? 'Permanent' : r.duration + ' days') : ''}${liveDetail}</div>
+      <div class="meta" style="margin-top:6px;">${r.plan === 'creator_pro' ? '<b style="color:#f59e0b;">👑 YouSeries+ Member</b> · ' : '✔ Blue Tick · '}UTR: <b>${esc(r.utr)}</b> · Amount: ₹<b>${esc(r.amount || (r.plan === 'creator_pro' ? (st.plusPrice || 99) : (st.price || 49)))}</b> ${r.duration ? '· Plan: ' + esc(r.duration === 'permanent' ? 'Permanent' : (r.duration || r.tenureDays || 30) + ' days') : (r.tenureDays ? '· Plan: ' + esc(r.tenureDays) + ' days' : '')}${r.plan === 'creator_pro' ? '' : liveDetail}</div>
       ${r.screenshotUrl ? `<div style="margin-top:8px;">
         <span class="meta" style="display:block;margin-bottom:4px;">Payment Receipt:</span>
         <a href="${esc(r.screenshotUrl)}" target="_blank"><img src="${esc(r.screenshotUrl)}" style="max-width:180px;max-height:220px;border-radius:8px;border:1px solid var(--gold-line);object-fit:contain;background:#000;" loading="lazy"></a>
@@ -1621,7 +1629,9 @@ async function saveBluetickSettings(){
         upi: document.getElementById('btUpi').value,
         minFollowers: document.getElementById('btMinFollowers').value,
         minViews: document.getElementById('btMinViews').value,
-        freeEnabled: document.getElementById('btFreeToggle').checked
+        freeEnabled: document.getElementById('btFreeToggle').checked,
+        plusPrice: document.getElementById('btPlusPrice') ? document.getElementById('btPlusPrice').value : 99,
+        plusDays: document.getElementById('btPlusDays') ? document.getElementById('btPlusDays').value : 30
       })
     });
     const data = await res.json();
