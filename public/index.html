@@ -15059,6 +15059,10 @@ async function init(){
       syncMedianOneSignal(currentUser, false);
       if (typeof applyYouSeriesPlusVisualPrefs === 'function') applyYouSeriesPlusVisualPrefs(currentUser);
       if (typeof applyProfileBgClass === 'function') applyProfileBgClass('profileView', currentUser.profileBg || 'default');
+      try {
+        const _ab = (window.YouSeriesApp && typeof window.YouSeriesApp.setYouSeriesPlusStatus === 'function') ? window.YouSeriesApp : ((window.Android && typeof window.Android.setYouSeriesPlusStatus === 'function') ? window.Android : null);
+        if (_ab) _ab.setYouSeriesPlusStatus(!!currentUser.creatorPro);
+      } catch (e) {}
     }
   } catch (e) {}
   if (!currentUser || currentUser.pendingDeletion) return;
@@ -20461,7 +20465,7 @@ function openYouSeriesPlusCustomizeModal(){
       <option value="gold" ${curBg==='gold'?'selected':''}>Gold VIP</option>
       <option value="midnight" ${curBg==='midnight'?'selected':''}>Pure Midnight</option>
     </select>
-    <label style="font-size:12.5px;color:var(--cream-dim);display:block;margin-bottom:6px;">📱 Custom App Icon (Android App)</label>
+    ${(typeof isRunningInsideAndroidApp === 'function' && isRunningInsideAndroidApp() && currentUser && currentUser.creatorPro) ? `<label style="font-size:12.5px;color:var(--cream-dim);display:block;margin-bottom:6px;">📱 Custom App Icon (YouSeries+)</label>
     <div id="yspIconGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
       ${[
         ['default', 'Default', 'linear-gradient(135deg,#f59e0b,#ec4899,#7C5CFF)', '#fff'],
@@ -20481,7 +20485,7 @@ function openYouSeriesPlusCustomizeModal(){
           <span style="font-size:11px;font-weight:700;">${lbl}</span>
         </button>`;
       }).join('')}
-    </div>
+    </div>` : ''}
     <label style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:12px;border:1px solid var(--gold-line);background:var(--field);margin-bottom:14px;cursor:pointer;">
       <span style="font-size:13.5px;font-weight:700;color:var(--cream);">👻 Anonymous / Ghost Story View</span>
       <input type="checkbox" id="yspGhostChk" ${curGhost?'checked':''} style="width:18px;height:18px;accent-color:var(--marigold);">
@@ -20492,6 +20496,11 @@ function openYouSeriesPlusCustomizeModal(){
 }
 
 function pickYspAppIcon(iconKey){
+  if (!(currentUser && currentUser.creatorPro) && iconKey !== 'default') {
+    document.getElementById('yspCustomModal')?.classList.remove('open');
+    if (typeof openYouSeriesPlusSheet === 'function') openYouSeriesPlusSheet();
+    return;
+  }
   try { localStorage.setItem('ys_app_icon', iconKey); } catch (e) {}
   document.querySelectorAll('#yspIconGrid button').forEach(b => {
     const sel = b.dataset.iconkey === iconKey;
