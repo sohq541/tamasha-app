@@ -6112,7 +6112,6 @@ function renderSettingsPrivacyMenu(){
         📺 Ad Views on Your Full Videos: <b style="color:var(--cream);">${(currentUser && currentUser.adVideoImpressions) || 0}</b> · Est. Share: <b style="color:#34d399;">₹${(((currentUser && currentUser.adVideoImpressions) || 0) * 0.05).toFixed(2)}</b>
       </div>
     </div>
-    ${menuRow('⭐', 'YouSeries+ Membership & Themes', 'openYouSeriesPlusSheet()')}
     ${menuRow('🎨', 'YouSeries+ Customization (Theme/Font/BG/Ghost)', 'openYouSeriesPlusCustomizeModal()')}
     ${menuRow('📢', 'Ads & Boost Post', 'openAdsStudioModal()')}
     ${menuRow('🆘', 'Help Desk', 'renderHelpDesk()')}
@@ -15057,7 +15056,15 @@ async function init(){
     if (currentUser) {
       startHeartbeat();
       syncMedianOneSignal(currentUser, false);
-      if (typeof applyYouSeriesPlusVisualPrefs === 'function') applyYouSeriesPlusVisualPrefs(currentUser);
+      if (typeof applyYouSeriesPlusVisualPrefs === 'function') {
+        if (currentUser.creatorPro || currentUser.isAdmin) {
+          applyYouSeriesPlusVisualPrefs(currentUser);
+        } else {
+          localStorage.removeItem('ys_app_theme');
+          localStorage.removeItem('ys_app_text');
+          applyYouSeriesPlusVisualPrefs({ appTheme: 'default', appTextStyle: 'default' });
+        }
+      }
       if (typeof applyProfileBgClass === 'function') applyProfileBgClass('profileView', currentUser.profileBg || 'default');
       try {
         const _ab = (window.YouSeriesApp && typeof window.YouSeriesApp.setYouSeriesPlusStatus === 'function') ? window.YouSeriesApp : ((window.Android && typeof window.Android.setYouSeriesPlusStatus === 'function') ? window.Android : null);
@@ -20421,6 +20428,11 @@ async function submitYspPayment(){
 // YouSeries+ Customization Modal (Theme, Text Style, Profile BG, Ghost Story View)
 function openYouSeriesPlusCustomizeModal(){
   if (!currentUser) { window.location.href = '/login'; return; }
+  if (!currentUser.creatorPro && !currentUser.isAdmin) {
+    if (typeof showToast === 'function') showToast('⭐ YouSeries+ required for customization');
+    if (typeof openYouSeriesPlusSheet === 'function') openYouSeriesPlusSheet();
+    return;
+  }
   let ov = document.getElementById('yspCustomModal');
   if (!ov) {
     ov = document.createElement('div');
@@ -20543,6 +20555,11 @@ async function saveYouSeriesPlusPrefs(){
 
 // Story Duration (24h, 48h, 4d, 1w) & Schedule modal
 function openStoryScheduleDurationModal(){
+  if (!(currentUser && (currentUser.creatorPro || currentUser.isAdmin))) {
+    if (typeof showToast === 'function') showToast('⭐ Story Schedule & Extended Duration requires YouSeries+');
+    if (typeof openYouSeriesPlusSheet === 'function') openYouSeriesPlusSheet();
+    return;
+  }
   let ov = document.getElementById('storySchedDurModal');
   if (!ov) {
     ov = document.createElement('div');
