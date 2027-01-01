@@ -2751,6 +2751,38 @@ html[data-theme="light"] .mu-kebab-menu{
 .as-boost-card.selected .as-boost-radio::after { content:'';width:6px;height:6px;border-radius:50%;background:#fff; }
 .ad-sponsor-av { width:34px;height:34px;border-radius:50%;object-fit:cover;flex-shrink:0;border:1.5px solid rgba(124,92,255,0.6);cursor:pointer; }
 .ad-hide-btn { background:rgba(255,255,255,0.08);border:1px solid var(--gold-line);color:var(--cream-dim);border-radius:999px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0; }
+
+/* === YOUSERIES+ (12 FEATURES: THEMES, FONTS, PROFILE BG, DM HEART BURST, FULLSCREEN SHEET) === */
+html[data-ys-theme="rose"] { --ink:#190a14; --panel:#26101e; --field:#331528; --marigold:#ff4b8b; --gold-line:rgba(255,75,139,0.28); }
+html[data-ys-theme="ocean"] { --ink:#071320; --panel:#0d1f33; --field:#132b45; --marigold:#0ea5e9; --gold-line:rgba(14,165,233,0.28); }
+html[data-ys-theme="emerald"] { --ink:#071713; --panel:#0e261f; --field:#14362c; --marigold:#10b981; --gold-line:rgba(16,185,129,0.28); }
+html[data-ys-theme="sunset"] { --ink:#1c0e14; --panel:#2b151e; --field:#3a1d26; --marigold:#f97316; --gold-line:rgba(249,115,22,0.28); }
+html[data-ys-text="bold"] body { font-weight:700 !important; }
+html[data-ys-text="serif"] body, html[data-ys-text="serif"] * { font-family: Georgia, 'Times New Roman', serif !important; }
+html[data-ys-text="mono"] body, html[data-ys-text="mono"] * { font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important; }
+html[data-ys-text="clean"] body, html[data-ys-text="clean"] * { font-family: system-ui, -apple-system, sans-serif !important; letter-spacing: 0.15px; }
+.ys-pbg-purple { background:linear-gradient(180deg,rgba(124,92,255,0.28),transparent 70%) !important; }
+.ys-pbg-rose { background:linear-gradient(180deg,rgba(255,75,139,0.28),transparent 70%) !important; }
+.ys-pbg-ocean { background:linear-gradient(180deg,rgba(14,165,233,0.28),transparent 70%) !important; }
+.ys-pbg-emerald { background:linear-gradient(180deg,rgba(16,185,129,0.28),transparent 70%) !important; }
+.ys-pbg-sunset { background:linear-gradient(180deg,rgba(249,115,22,0.28),transparent 70%) !important; }
+.ys-pbg-midnight { background:linear-gradient(180deg,#05050a,rgba(20,20,35,0.4) 80%) !important; }
+.ys-pbg-gold { background:linear-gradient(180deg,rgba(245,158,11,0.3),transparent 70%) !important; }
+@keyframes dmHeartBurst {
+  0% { opacity:0; transform:translate(-50%,-50%) scale(0.3) rotate(-12deg); }
+  25% { opacity:1; transform:translate(-50%,-50%) scale(1.25) rotate(6deg); }
+  55% { opacity:1; transform:translate(-50%,-50%) scale(1.0) rotate(-3deg); }
+  100% { opacity:0; transform:translate(-50%,-85%) scale(1.5) rotate(0deg); }
+}
+.dm-heart-burst { position:absolute;left:50%;top:50%;font-size:64px;pointer-events:none;z-index:20;animation:dmHeartBurst 0.85s ease-out forwards;filter:drop-shadow(0 6px 18px rgba(255,44,125,0.65)); }
+#youSeriesPlusOverlay { position:fixed;inset:0;z-index:2900;background:#ffffff;color:#0f0f0f;display:none;flex-direction:column;overflow:hidden; }
+#youSeriesPlusOverlay.open { display:flex; }
+html:not([data-theme="light"]) #youSeriesPlusOverlay { background:#0c0a17;color:#f5f3ff; }
+.ysp-scroll { flex:1;overflow-y:auto;padding:14px 18px 24px; }
+.ysp-row { display:flex;align-items:flex-start;gap:12px;padding:11px 4px;border-bottom:1px solid rgba(128,128,128,0.16);font-size:14.5px;line-height:1.4; }
+.ysp-check { font-size:16px;font-weight:900;color:#7C5CFF;flex-shrink:0;margin-top:1px; }
+.ysp-sticky { flex-shrink:0;padding:12px 18px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(128,128,128,0.18);background:inherit; }
+.ysp-pay-btn { width:100%;padding:13px;border:none;border-radius:999px;background:linear-gradient(135deg,#0064e0,#7C5CFF,#E63950);color:#fff;font-size:15.5px;font-weight:800;cursor:pointer;box-shadow:0 8px 24px rgba(124,92,255,0.35); }
 </style>
 <script type="application/ld+json">
 {
@@ -3235,6 +3267,7 @@ html[data-theme="light"] .mu-kebab-menu{
       <button type="button" class="se-round" id="seToolBgBtn" onclick="startTextStoryMode(true)" title="Text / Gradient Story">🎨</button>
       <button type="button" class="se-round" id="seToolPollBtn" onclick="pickStoryPoll()" title="Interactive Poll">📊</button>
       <button type="button" class="se-round" id="seToolInterBtn" onclick="openStoryInteractiveStickerPicker()" title="Question Box, Quiz & Emoji Slider">🧩</button>
+      <button type="button" class="se-round" id="seToolSchedBtn" onclick="openStoryScheduleDurationModal()" title="Story Duration (24h-1w) & Schedule">📅</button>
       <button type="button" class="se-round" id="seToolSongBtn" onclick="pickStorySong()" title="Add Music">🎵</button>
       <button type="button" class="se-round" id="seToolHighlightBtn" onclick="pickStoryAutoHighlight()" title="Auto-Save to Profile Highlight">⭐</button>
       <button type="button" class="se-round" onclick="document.getElementById('storyFileInput').click()" title="Choose Photo/Video">🖼️</button>
@@ -4422,6 +4455,7 @@ async function loadProfile(){
         currentUser.roleBadge = pubData.roleBadge || null;
         if (typeof pubData.verified === 'boolean') currentUser.verified = pubData.verified;
         if (pubData.vipRing) currentUser.vipRing = pubData.vipRing;
+        if (typeof applyProfileBgClass === 'function') applyProfileBgClass('otherProfileOverlay', pubData.profileBg || 'default');
         if (pubData.verified) {
           const celKey = 'btCelebrated_' + currentUser.id;
           if (!localStorage.getItem(celKey)) {
@@ -4580,6 +4614,7 @@ async function openOtherProfile(userId, username){
   document.getElementById('otherProfileHeaderName').textContent = '@' + (username || '');
   bumpOverlayZ('otherProfileOverlay');
   document.getElementById('otherProfileOverlay').classList.add('open');
+  if (typeof applyProfileBgClass === 'function') applyProfileBgClass('otherProfileOverlay', (typeof pub !== 'undefined' && pub && pub.profileBg) || 'default');
   await renderOtherProfile(userId, username);
 }
 function closeOtherProfile(){
@@ -5644,11 +5679,11 @@ async function renderBlueTick(){
       </form>`;
     }
 
-    const proUpiLink = d.upi ? `upi://pay?pa=${encodeURIComponent(d.upi)}&pn=${encodeURIComponent('YouSeries')}&am=99&cu=INR&tn=${encodeURIComponent('YouSeries Creator Pro 99')}` : '';
+    const proUpiLink = d.upi ? `upi://pay?pa=${encodeURIComponent(d.upi)}&pn=${encodeURIComponent('YouSeries')}&am=99&cu=INR&tn=${encodeURIComponent('YouSeries+ 99')}` : '';
     html += `
       <div style="margin-top:14px;padding:15px;border-radius:14px;border:1.5px solid #d97706;background:linear-gradient(135deg,rgba(245,158,11,0.16),rgba(124,92,255,0.14));">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <b style="font-size:15.5px;color:var(--cream);">👑 YouSeries Creator Pro</b>
+          <b style="font-size:15.5px;color:var(--cream);">👑 YouSeries+</b>
           <span style="font-size:13px;font-weight:800;color:#fff;background:linear-gradient(135deg,#f59e0b,#d97706);padding:4px 11px;border-radius:999px;">₹99 / mo</span>
         </div>
         <div style="font-size:12.5px;color:var(--cream);margin-top:8px;line-height:1.6;">
@@ -5657,7 +5692,7 @@ async function renderBlueTick(){
           ✔ Priority Support &amp; 3-Day Auto-Expiry Alerts
         </div>
         <button type="button" id="openCreatorProPayBtn" onclick="document.getElementById('creatorProPayBox').classList.toggle('hidden')" style="margin-top:11px;width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border:none;border-radius:10px;padding:11px;font-weight:800;font-size:14px;cursor:pointer;box-shadow:0 4px 14px rgba(217,119,6,0.35);">
-          👑 Buy Creator Pro — ₹99 / mo
+          👑 Try YouSeries+ — ₹99 / mo
         </button>
         <div id="creatorProPayBox" class="hidden" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--gold-line);">
           ${d.qrUrl ? `<div style="text-align:center;margin-bottom:10px;"><img src="${escapeAttr(d.qrUrl)}" alt="UPI QR" style="width:165px;height:165px;border-radius:12px;border:1px solid var(--gold-line);background:#fff;padding:6px;display:inline-block;"></div>` : ''}
@@ -5673,7 +5708,7 @@ async function renderBlueTick(){
           <label style="display:block;font-size:12px;color:var(--cream-dim);margin-bottom:5px;">📷 Payment Screenshot Receipt</label>
           <input id="proBlueReceipt" type="file" accept="image/*" style="width:100%;font-size:12px;color:var(--cream-dim);margin-bottom:10px;">
           <button type="button" id="proBlueSubmitBtn" onclick="submitCreatorProRequest()" style="width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border:none;border-radius:10px;padding:11px;font-weight:800;font-size:14px;cursor:pointer;">
-            Submit ₹99 Creator Pro Request
+            Submit ₹99 YouSeries+ Request
           </button>
           <div id="proBlueMsg" style="margin-top:8px;font-size:12.5px;text-align:center;"></div>
         </div>
@@ -5731,11 +5766,11 @@ async function submitCreatorProRequest(){
     const res = await fetch('/api/bluetick/request', { method: 'POST', body: fd });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Request failed');
-    showToast('👑 Creator Pro (₹99) request submitted ✔');
+    showToast('👑 YouSeries+ (₹99) request submitted ✔');
     renderBlueTick();
   } catch (e) {
     if (msgEl) { msgEl.textContent = e.message; msgEl.style.color = '#fb7185'; }
-    btnEl.disabled = false; btnEl.textContent = 'Submit ₹99 Creator Pro Request';
+    btnEl.disabled = false; btnEl.textContent = 'Submit ₹99 YouSeries+ Request';
   }
 }
 
@@ -6070,13 +6105,15 @@ function renderSettingsPrivacyMenu(){
     ${menuRow('✔', 'Blue tick', 'openBlueTick()')}
     <div style="margin:6px 0 10px;padding:12px 14px;border-radius:14px;border:1px solid rgba(16,185,129,0.4);background:linear-gradient(135deg,rgba(16,185,129,0.12),rgba(124,92,255,0.1));">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <b style="font-size:13.5px;color:var(--cream);">💰 Full Video Ad Monetization</b>
+        <b style="font-size:13.5px;color:var(--cream);">⭐ YouSeries+ Advance Analytics</b>
         <span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.22);color:#34d399;">PREVIEW</span>
       </div>
       <div style="font-size:12.5px;color:var(--cream-dim);margin-top:6px;">
         📺 Ad Views on Your Full Videos: <b style="color:var(--cream);">${(currentUser && currentUser.adVideoImpressions) || 0}</b> · Est. Share: <b style="color:#34d399;">₹${(((currentUser && currentUser.adVideoImpressions) || 0) * 0.05).toFixed(2)}</b>
       </div>
     </div>
+    ${menuRow('⭐', 'YouSeries+ Membership & Themes', 'openYouSeriesPlusSheet()')}
+    ${menuRow('🎨', 'YouSeries+ Customization (Theme/Font/BG/Ghost)', 'openYouSeriesPlusCustomizeModal()')}
     ${menuRow('📢', 'Ads & Boost Post', 'openAdsStudioModal()')}
     ${menuRow('🆘', 'Help Desk', 'renderHelpDesk()')}
     <div onclick="openNomineeModal()" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:14px 4px;border-bottom:1px solid var(--gold-line);">
@@ -11553,6 +11590,14 @@ async function postStory(){
     if (Object.keys(fullAdjust).length) fd.append('adjust', JSON.stringify(fullAdjust));
     if (window.storyCloseFriendsOnly) fd.append('closeFriendsOnly', 'true');
     if (storyChosenPoll) fd.append('poll', JSON.stringify(storyChosenPoll));
+    if (window.storyDurationHours && Number(window.storyDurationHours) > 24) {
+      fd.append('durationHours', String(window.storyDurationHours));
+      window.storyDurationHours = 24;
+    }
+    if (window.storyScheduledFor) {
+      fd.append('scheduledFor', window.storyScheduledFor);
+      window.storyScheduledFor = null;
+    }
     if (window.storyChosenInteractiveSticker) {
       fd.append('interactiveSticker', JSON.stringify(window.storyChosenInteractiveSticker));
       window.storyChosenInteractiveSticker = null;
@@ -12929,7 +12974,8 @@ function renderFilteredInbox(){
           <div class="chat-inbox-meta" style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
             <div style="display:flex;align-items:center;gap:6px;">
               <div class="chat-inbox-time">${c.updatedAt ? storyTimeAgo(c.updatedAt) : ''}</div>
-              <button type="button" onclick="event.stopPropagation();togglePinConversation('${escapeAttr(c.id)}')" style="background:none;border:none;color:${c.pinned ? 'var(--marigold)' : 'var(--cream-dim)'};opacity:${c.pinned ? '1' : '0.65'};font-size:13px;padding:2px 4px;cursor:pointer;" title="${c.pinned ? 'Unpin chat' : 'Pin chat (max 3)'}">📌</button>
+              ${c.unreadCount > 0 ? `<button type="button" onclick="event.stopPropagation();peekChatUnread('${escapeAttr(c.id)}','${escapeAttr((c.otherUser && c.otherUser.username) || c.title || 'Chat')}')" style="background:none;border:none;color:#a78bfa;font-size:13px;padding:2px 4px;cursor:pointer;" title="Preview unread (stay unread)">👁</button>` : ''}
+            <button type="button" onclick="event.stopPropagation();togglePinConversation('${escapeAttr(c.id)}')" style="background:none;border:none;color:${c.pinned ? 'var(--marigold)' : 'var(--cream-dim)'};opacity:${c.pinned ? '1' : '0.65'};font-size:13px;padding:2px 4px;cursor:pointer;" title="${c.pinned ? 'Unpin chat' : 'Pin chat (max 3)'}">📌</button>
               <button type="button" onclick="event.stopPropagation();deleteConversationFromInbox('${escapeAttr(c.id)}','${escapeAttr(c.title)}')" style="background:none;border:none;color:var(--cream-dim);font-size:13px;padding:2px 4px;cursor:pointer;" title="Delete chat">🗑️</button>
             </div>
             ${c.unreadCount > 0 ? `<span class="chat-inbox-badge">${c.unreadCount > 99 ? '99+' : c.unreadCount}</span>` : ''}
@@ -15008,7 +15054,12 @@ async function init(){
   // Load current user profile first so currentUser.id is available when films and shorts render likes
   try {
     await loadProfile();
-    if (currentUser) { startHeartbeat(); syncMedianOneSignal(currentUser, false); }
+    if (currentUser) {
+      startHeartbeat();
+      syncMedianOneSignal(currentUser, false);
+      if (typeof applyYouSeriesPlusVisualPrefs === 'function') applyYouSeriesPlusVisualPrefs(currentUser);
+      if (typeof applyProfileBgClass === 'function') applyProfileBgClass('profileView', currentUser.profileBg || 'default');
+    }
   } catch (e) {}
   if (!currentUser || currentUser.pendingDeletion) return;
   await loadActiveAds().catch(() => {});
@@ -16650,6 +16701,7 @@ function renderMyUploadsList(){
                 ${isPinned ? `<span style="font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(90,209,154,0.18);color:#5ad19a;font-weight:700;">📌 Pinned</span>` : ''}
                 ${isScheduled ? `<span style="font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(255,190,60,0.2);color:#ffcf5c;font-weight:700;">⏰ Scheduled (${new Date(f.publishAt).toLocaleString()})</span>` : ''}
                 ${f.pendingReview ? `<span style="font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(255,190,60,0.2);color:#ffcf5c;font-weight:700;">⏳ Under Review</span>` : ''}
+                ${f.isPrivate ? `<span style="font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(167,139,250,0.22);color:#c4b5fd;font-weight:700;">🔒 Private</span>` : ''}
               </div>
               <div class="mu-kebab-wrap">
                 <button type="button" class="mu-kebab-btn" aria-label="Post actions" onclick="toggleMuKebab(this, event)">⋮</button>
@@ -16657,6 +16709,7 @@ function renderMyUploadsList(){
                   <button type="button" class="mu-kebab-item" onclick="openPostFromMyUploads('${escapeAttr(f.id)}','${escapeAttr(f.type)}')">↗ View</button>
                   <button type="button" class="mu-kebab-item" onclick="editPostFromMyUploads('${escapeAttr(f.id)}')">✏️ Edit</button>
                   <button type="button" class="mu-kebab-item" onclick="pinPostFromMyUploads('${escapeAttr(f.id)}')">${isPinned ? '📌 Unpin' : '📌 Pin'}</button>
+                  <button type="button" class="mu-kebab-item" onclick="togglePostPrivateFromMyUploads('${escapeAttr(f.id)}')">${f.isPrivate ? '🌍 Make Public' : '🔒 Make Private'}</button>
                   <button type="button" class="mu-kebab-item accent" onclick="openAdsStudioModal('boost','${escapeAttr(f.id)}')">🚀 Boost Post</button>
                   <button type="button" class="mu-kebab-item" onclick="openInsights('${escapeAttr(f.id)}')">📊 Insights</button>
                   <button type="button" class="mu-kebab-item" onclick="openCollabSheet('${escapeAttr(f.id)}')">🤝 Collab</button>
@@ -20082,7 +20135,7 @@ async function submitStoryStickerResp(storyId, type, val){
 
 function renderStoryDmReactBarHtml(story){
   if (!story || !currentUser || story.ownerId === currentUser.id) return '';
-  const emojis = ['🔥', '😍', '😂', '😮', '👏', '❤️'];
+  const emojis = ['💖', '🔥', '😍', '😂', '😮', '👏', '❤️'];
   return `<div class="story-dm-react-bar" onclick="event.stopPropagation()">
     ${emojis.map(em => `<button type="button" class="story-dm-react-btn" onclick="event.stopPropagation();sendStoryDmReaction('${escapeAttr(story.id)}','${em}')">${em}</button>`).join('')}
   </div>`;
@@ -20218,6 +20271,396 @@ window.handleAppDeepLink = async function(rawUrlOrSearch){
     return false;
   }
 };
+</script>
+
+<script>
+// ==================== YOUSERIES+ COMPLETE MODULE (ALL 12 FEATURES) ====================
+window.storyDurationHours = 24;
+window.storyScheduledFor = null;
+
+function applyYouSeriesPlusVisualPrefs(prefs){
+  const p = prefs || {};
+  const theme = p.appTheme || localStorage.getItem('ys_app_theme') || 'default';
+  const txt = p.appTextStyle || localStorage.getItem('ys_app_text') || 'default';
+  if (theme === 'light') {
+    document.documentElement.setAttribute('data-theme', 'light');
+    document.documentElement.removeAttribute('data-ys-theme');
+  } else if (theme && theme !== 'default') {
+    document.documentElement.removeAttribute('data-theme');
+    document.documentElement.setAttribute('data-ys-theme', theme);
+  } else {
+    document.documentElement.removeAttribute('data-ys-theme');
+  }
+  if (txt && txt !== 'default') document.documentElement.setAttribute('data-ys-text', txt);
+  else document.documentElement.removeAttribute('data-ys-text');
+}
+applyYouSeriesPlusVisualPrefs();
+
+function applyProfileBgClass(elId, bgKey){
+  const el = document.getElementById(elId);
+  if (!el) return;
+  ['purple','rose','ocean','emerald','sunset','midnight','gold'].forEach(k => el.classList.remove('ys-pbg-' + k));
+  if (bgKey && bgKey !== 'default') el.classList.add('ys-pbg-' + bgKey);
+}
+
+// Long-press on header .brand ("YOUSERIES" logo/name) -> opens Instagram Plus-style YouSeries+ sheet!
+(function bindYouSeriesBrandLongPress(){
+  const brand = document.querySelector('header .brand');
+  if (!brand || brand._yspLpBound) return;
+  brand._yspLpBound = true;
+  let timer = null;
+  let fired = false;
+  const start = () => {
+    fired = false;
+    timer = setTimeout(() => {
+      fired = true;
+      if (typeof openYouSeriesPlusSheet === 'function') openYouSeriesPlusSheet();
+    }, 480);
+  };
+  const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
+  brand.addEventListener('pointerdown', start);
+  brand.addEventListener('pointerup', cancel);
+  brand.addEventListener('pointerleave', cancel);
+  brand.addEventListener('pointercancel', cancel);
+  brand.addEventListener('contextmenu', (e) => { e.preventDefault(); openYouSeriesPlusSheet(); });
+  brand.addEventListener('click', (e) => { if (fired) { e.preventDefault(); e.stopPropagation(); fired = false; } }, true);
+})();
+
+// Full-screen Instagram Plus-style YouSeries+ Sheet
+async function openYouSeriesPlusSheet(){
+  let ov = document.getElementById('youSeriesPlusOverlay');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'youSeriesPlusOverlay';
+    document.body.appendChild(ov);
+  }
+  const uname = (currentUser && currentUser.username) ? currentUser.username.toUpperCase() : 'CREATOR';
+  const isActive = !!(currentUser && currentUser.creatorPro);
+  let qrUrl = '', upi = '';
+  try {
+    const r = await fetch('/api/bluetick/status');
+    if (r.ok) { const d = await r.json(); qrUrl = d.qrUrl || ''; upi = d.upi || ''; }
+  } catch (e) {}
+  const features = [
+    'Schedule your Stories for any future date & time',
+    'Extend Story duration: 24hr, 48hr, 4 Days or 1 Week',
+    'Custom Instagram-style App Themes (Rose, Ocean, Emerald, Sunset)',
+    'Official Verified Blue Tick + Golden VIP Ring',
+    'Advance Creator Dashboard with engagement & ad monetization',
+    'Custom Profile Background Colour visible to all visitors',
+    'Custom App Text Styles (Bold, Serif, Mono, Clean)',
+    '100% Ad-Free Home, Shorts, Stories & Full Videos',
+    'Ghost Story View — watch any story without appearing in viewer list',
+    'DM Reels Double-Tap Heart Burst Animation',
+    'Private ↔ Public toggle for Posts, Shorts & Full Videos',
+    'Long-press YOUSERIES logo anytime for instant Plus controls'
+  ];
+  const proUpiLink = upi ? `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent('YouSeries')}&am=99&cu=INR&tn=${encodeURIComponent('YouSeries Plus 99')}` : '';
+  ov.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px 4px;flex-shrink:0;">
+      <button type="button" onclick="document.getElementById('youSeriesPlusOverlay').classList.remove('open')" style="background:none;border:none;color:inherit;font-size:26px;cursor:pointer;line-height:1;">×</button>
+      <span style="font-size:12px;font-weight:800;color:#7C5CFF;letter-spacing:0.6px;">PREMIUM MEMBERSHIP</span>
+      <span style="width:26px;"></span>
+    </div>
+    <div class="ysp-scroll">
+      <div style="text-align:center;margin:6px 0 18px;">
+        <img src="/icon-192.png" alt="YouSeries" style="width:62px;height:62px;border-radius:16px;box-shadow:0 8px 24px rgba(124,92,255,0.35);">
+        <div style="font-size:24px;font-weight:900;margin-top:10px;line-height:1.2;">${escapeHtml(uname)},<br>try <span style="background:linear-gradient(90deg,#f59e0b,#ec4899,#7C5CFF);-webkit-background-clip:text;background-clip:text;color:transparent;">YouSeries+</span></div>
+        <div style="font-size:13px;opacity:0.75;margin-top:4px;">Your ID. Your Brand. Your Power.</div>
+        <div style="display:inline-block;margin-top:8px;padding:4px 12px;border-radius:999px;background:rgba(124,92,255,0.16);color:#a78bfa;font-size:12.5px;font-weight:800;">${isActive ? '✔ Active Member' : '₹99.00 / month'}</div>
+      </div>
+      <div style="background:rgba(128,128,128,0.08);border:1px solid rgba(128,128,128,0.16);border-radius:16px;padding:4px 14px;">
+        ${features.map(ft => `<div class="ysp-row"><span class="ysp-check">✓</span><span>${escapeHtml(ft)}</span></div>`).join('')}
+      </div>
+      <div id="yspPayDrawer" class="hidden" style="margin-top:16px;padding:14px;border-radius:16px;border:1.5px solid #7C5CFF;background:rgba(124,92,255,0.1);">
+        <div style="font-weight:800;font-size:14.5px;text-align:center;margin-bottom:8px;">Activate YouSeries+ (₹99/mo)</div>
+        ${qrUrl ? `<div style="text-align:center;margin-bottom:10px;"><img src="${escapeAttr(qrUrl)}" style="width:160px;height:160px;border-radius:12px;background:#fff;padding:6px;"></div>` : ''}
+        ${upi ? `<a href="${proUpiLink}" style="display:block;text-align:center;background:#7C5CFF;color:#fff;padding:10px;border-radius:10px;font-weight:700;text-decoration:none;font-size:13.5px;margin-bottom:10px;">Pay ₹99 via UPI App</a>` : ''}
+        <input id="yspUtr" type="text" inputmode="numeric" maxlength="16" placeholder="Enter 12-digit UPI UTR *" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid rgba(128,128,128,0.3);background:rgba(0,0,0,0.2);color:inherit;margin-bottom:8px;">
+        <input id="yspReceipt" type="file" accept="image/*" style="width:100%;margin-bottom:10px;font-size:12.5px;">
+        <button type="button" onclick="submitYspPayment()" style="width:100%;padding:11px;border:none;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;font-weight:800;cursor:pointer;">Submit ₹99 YouSeries+ Request</button>
+        <div id="yspMsg" style="margin-top:8px;font-size:12.5px;text-align:center;"></div>
+      </div>
+    </div>
+    <div class="ysp-sticky">
+      ${isActive
+        ? `<button type="button" class="ysp-pay-btn" onclick="document.getElementById('youSeriesPlusOverlay').classList.remove('open');openYouSeriesPlusCustomizeModal();">🎨 Open YouSeries+ Controls</button>`
+        : `<button type="button" class="ysp-pay-btn" onclick="const d=document.getElementById('yspPayDrawer');d.classList.remove('hidden');d.scrollIntoView({behavior:'smooth'});">Pay now · ₹99/mo</button>`}
+    </div>`;
+  ov.classList.add('open');
+}
+
+async function submitYspPayment(){
+  if (!currentUser) { window.location.href = '/login'; return; }
+  const utr = (document.getElementById('yspUtr')?.value || '').replace(/\s/g, '');
+  const fileEl = document.getElementById('yspReceipt');
+  const msgEl = document.getElementById('yspMsg');
+  if (!/^\d{12}$/.test(utr)) {
+    if (msgEl) { msgEl.textContent = 'UPI UTR must be 12 digits'; msgEl.style.color = '#fb7185'; }
+    return;
+  }
+  const fd = new FormData();
+  fd.append('utr', utr);
+  fd.append('plan', 'creator_pro');
+  if (fileEl && fileEl.files && fileEl.files[0]) fd.append('screenshot', fileEl.files[0]);
+  try {
+    const res = await fetch('/api/bluetick/request', { method: 'POST', body: fd });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Failed');
+    if (msgEl) { msgEl.textContent = '✔ Request sent! Admin approval ke baad activate hoga.'; msgEl.style.color = '#34d399'; }
+    if (typeof showToast === 'function') showToast('YouSeries+ request sent ✔');
+  } catch (e) {
+    if (msgEl) { msgEl.textContent = e.message; msgEl.style.color = '#fb7185'; }
+  }
+}
+
+// YouSeries+ Customization Modal (Theme, Text Style, Profile BG, Ghost Story View)
+function openYouSeriesPlusCustomizeModal(){
+  if (!currentUser) { window.location.href = '/login'; return; }
+  let ov = document.getElementById('yspCustomModal');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'yspCustomModal';
+    ov.className = 'sheet-overlay';
+    ov.style.zIndex = '2800';
+    ov.onclick = (e) => { if (e.target === ov) ov.classList.remove('open'); };
+    document.body.appendChild(ov);
+  }
+  const curTheme = (currentUser.appTheme || localStorage.getItem('ys_app_theme') || 'default');
+  const curTxt = (currentUser.appTextStyle || localStorage.getItem('ys_app_text') || 'default');
+  const curBg = (currentUser.profileBg || 'default');
+  const curGhost = !!currentUser.ghostStoryView;
+  const selStyle = 'width:100%;padding:10px;border-radius:10px;border:1px solid var(--gold-line);background:var(--field);color:var(--cream);font-size:13.5px;margin-top:4px;margin-bottom:12px;';
+  ov.innerHTML = `<div class="sheet" style="padding:18px;max-height:85vh;overflow-y:auto;">
+    <div class="sheet-header"><h3>⭐ YouSeries+ Customization</h3><button class="sheet-close" onclick="document.getElementById('yspCustomModal').classList.remove('open')">×</button></div>
+    <label style="font-size:12.5px;color:var(--cream-dim);">🎨 Custom App Theme</label>
+    <select id="yspThemeSel" style="${selStyle}">
+      <option value="default" ${curTheme==='default'?'selected':''}>Midnight Dark (Default)</option>
+      <option value="light" ${curTheme==='light'?'selected':''}>Classic Light</option>
+      <option value="rose" ${curTheme==='rose'?'selected':''}>Rose Gold</option>
+      <option value="ocean" ${curTheme==='ocean'?'selected':''}>Deep Ocean</option>
+      <option value="emerald" ${curTheme==='emerald'?'selected':''}>Emerald</option>
+      <option value="sunset" ${curTheme==='sunset'?'selected':''}>Sunset Glow</option>
+    </select>
+    <label style="font-size:12.5px;color:var(--cream-dim);">🔤 App Text Style</label>
+    <select id="yspTextSel" style="${selStyle}">
+      <option value="default" ${curTxt==='default'?'selected':''}>Default</option>
+      <option value="bold" ${curTxt==='bold'?'selected':''}>Bold</option>
+      <option value="clean" ${curTxt==='clean'?'selected':''}>Clean Sans</option>
+      <option value="serif" ${curTxt==='serif'?'selected':''}>Classic Serif</option>
+      <option value="mono" ${curTxt==='mono'?'selected':''}>Typewriter Mono</option>
+    </select>
+    <label style="font-size:12.5px;color:var(--cream-dim);">🖼️ Profile Background Colour</label>
+    <select id="yspBgSel" style="${selStyle}">
+      <option value="default" ${curBg==='default'?'selected':''}>Default</option>
+      <option value="purple" ${curBg==='purple'?'selected':''}>Royal Purple</option>
+      <option value="rose" ${curBg==='rose'?'selected':''}>Rose Pink</option>
+      <option value="ocean" ${curBg==='ocean'?'selected':''}>Ocean Blue</option>
+      <option value="emerald" ${curBg==='emerald'?'selected':''}>Emerald Green</option>
+      <option value="sunset" ${curBg==='sunset'?'selected':''}>Sunset Orange</option>
+      <option value="gold" ${curBg==='gold'?'selected':''}>Gold VIP</option>
+      <option value="midnight" ${curBg==='midnight'?'selected':''}>Pure Midnight</option>
+    </select>
+    <label style="font-size:12.5px;color:var(--cream-dim);display:block;margin-bottom:6px;">📱 Custom App Icon (Android App)</label>
+    <div id="yspIconGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
+      ${[
+        ['default', 'Default', 'linear-gradient(135deg,#f59e0b,#ec4899,#7C5CFF)', '#fff'],
+        ['royal_gold', 'Royal Gold', 'linear-gradient(135deg,#d4af37,#8a6620)', '#fff'],
+        ['obsidian_gold', 'Obsidian', 'linear-gradient(135deg,#1f1f24,#070709)', '#facc15'],
+        ['rose_crimson', 'Rose', 'linear-gradient(135deg,#ff4b8b,#b80d48)', '#fff'],
+        ['throwback', 'Throwback', 'linear-gradient(180deg,#6e4026 0%,#6e4026 32%,#e8dfd1 32%,#e8dfd1 100%)', '#1f1f24']
+      ].map(([k, lbl, bg, stroke]) => {
+        const curIc = (window.YouSeriesApp && typeof window.YouSeriesApp.getCurrentAppIcon === 'function')
+          ? window.YouSeriesApp.getCurrentAppIcon()
+          : (localStorage.getItem('ys_app_icon') || 'default');
+        const sel = curIc === k;
+        return `<button type="button" data-iconkey="${k}" onclick="pickYspAppIcon('${k}')" style="display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 4px;border-radius:12px;border:2px solid ${sel?'#7C5CFF':'var(--gold-line)'};background:${sel?'rgba(124,92,255,0.16)':'var(--field)'};color:var(--cream);cursor:pointer;">
+          <span style="width:42px;height:42px;border-radius:11px;background:${bg};display:flex;align-items:center;justify-content:center;box-shadow:0 4px 10px rgba(0,0,0,0.35);">
+            <svg width="26" height="26" viewBox="0 0 100 100" fill="none"><rect x="14" y="14" width="72" height="72" rx="20" stroke="${stroke}" stroke-width="8"/><circle cx="50" cy="50" r="20" stroke="${stroke}" stroke-width="7"/><path d="M44 39 L62 50 L44 61 Z" fill="${stroke}"/><circle cx="71" cy="29" r="5" fill="${stroke}"/></svg>
+          </span>
+          <span style="font-size:11px;font-weight:700;">${lbl}</span>
+        </button>`;
+      }).join('')}
+    </div>
+    <label style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:12px;border:1px solid var(--gold-line);background:var(--field);margin-bottom:14px;cursor:pointer;">
+      <span style="font-size:13.5px;font-weight:700;color:var(--cream);">👻 Anonymous / Ghost Story View</span>
+      <input type="checkbox" id="yspGhostChk" ${curGhost?'checked':''} style="width:18px;height:18px;accent-color:var(--marigold);">
+    </label>
+    <button type="button" class="profile-btn primary" style="width:100%;" onclick="saveYouSeriesPlusPrefs()">✔ Save &amp; Apply</button>
+  </div>`;
+  ov.classList.add('open');
+}
+
+function pickYspAppIcon(iconKey){
+  try { localStorage.setItem('ys_app_icon', iconKey); } catch (e) {}
+  document.querySelectorAll('#yspIconGrid button').forEach(b => {
+    const sel = b.dataset.iconkey === iconKey;
+    b.style.borderColor = sel ? '#7C5CFF' : 'var(--gold-line)';
+    b.style.background = sel ? 'rgba(124,92,255,0.16)' : 'var(--field)';
+  });
+  const bridge = (window.YouSeriesApp && typeof window.YouSeriesApp.setAppIcon === 'function')
+    ? window.YouSeriesApp
+    : ((window.Android && typeof window.Android.setAppIcon === 'function') ? window.Android : null);
+  if (bridge) {
+    try { bridge.setAppIcon(iconKey); } catch (e) {}
+    if (typeof showToast === 'function') showToast('📱 App icon updated! Check your home screen.');
+  } else {
+    if (typeof showToast === 'function') showToast('Icon saved! Works live inside the YouSeries Android App.');
+  }
+}
+
+async function saveYouSeriesPlusPrefs(){
+  const appTheme = document.getElementById('yspThemeSel')?.value || 'default';
+  const appTextStyle = document.getElementById('yspTextSel')?.value || 'default';
+  const profileBg = document.getElementById('yspBgSel')?.value || 'default';
+  const ghostStoryView = !!document.getElementById('yspGhostChk')?.checked;
+  localStorage.setItem('ys_app_theme', appTheme);
+  localStorage.setItem('ys_app_text', appTextStyle);
+  applyYouSeriesPlusVisualPrefs({ appTheme, appTextStyle });
+  applyProfileBgClass('profileView', profileBg);
+  try {
+    const res = await fetch('/api/me/youseries-plus-prefs', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ appTheme, appTextStyle, profileBg, ghostStoryView })
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Save failed');
+    if (currentUser) Object.assign(currentUser, d);
+    document.getElementById('yspCustomModal')?.classList.remove('open');
+    if (typeof showToast === 'function') showToast('YouSeries+ customization saved ✨');
+  } catch (e) { if (typeof showToast === 'function') showToast(e.message); }
+}
+
+// Story Duration (24h, 48h, 4d, 1w) & Schedule modal
+function openStoryScheduleDurationModal(){
+  let ov = document.getElementById('storySchedDurModal');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'storySchedDurModal';
+    ov.className = 'sheet-overlay';
+    ov.style.zIndex = '2550';
+    ov.onclick = (e) => { if (e.target === ov) ov.classList.remove('open'); };
+    document.body.appendChild(ov);
+  }
+  const curDur = Number(window.storyDurationHours || 24);
+  const inp = 'width:100%;padding:10px;border-radius:10px;border:1px solid var(--gold-line);background:var(--field);color:var(--cream);font-size:13.5px;margin-top:5px;margin-bottom:12px;box-sizing:border-box;';
+  ov.innerHTML = `<div class="sheet" style="padding:18px;">
+    <div class="sheet-header"><h3>📅 Story Schedule &amp; Duration</h3><button class="sheet-close" onclick="document.getElementById('storySchedDurModal').classList.remove('open')">×</button></div>
+    <label style="font-size:12.5px;color:var(--cream-dim);">⏳ Story Active Duration</label>
+    <select id="sdDurationSel" style="${inp}">
+      <option value="24" ${curDur===24?'selected':''}>24 Hours (Standard)</option>
+      <option value="48" ${curDur===48?'selected':''}>48 Hours (YouSeries+)</option>
+      <option value="96" ${curDur===96?'selected':''}>4 Days (YouSeries+)</option>
+      <option value="168" ${curDur===168?'selected':''}>1 Week / 7 Days (YouSeries+)</option>
+    </select>
+    <label style="font-size:12.5px;color:var(--cream-dim);">⏰ Schedule Post Time (Optional)</label>
+    <input type="datetime-local" id="sdSchedInput" value="${escapeAttr(window.storyScheduledFor ? window.storyScheduledFor.slice(0,16) : '')}" style="${inp}">
+    <div style="display:flex;gap:8px;">
+      <button type="button" class="profile-btn" style="flex:1;" onclick="window.storyDurationHours=24;window.storyScheduledFor=null;document.getElementById('storySchedDurModal').classList.remove('open');showToast('Reset to 24h instant post');">Reset</button>
+      <button type="button" class="profile-btn primary" style="flex:1;" onclick="window.storyDurationHours=parseInt(document.getElementById('sdDurationSel').value,10)||24;const sv=document.getElementById('sdSchedInput').value;window.storyScheduledFor=sv?new Date(sv).toISOString():null;document.getElementById('storySchedDurModal').classList.remove('open');showToast('Story timing saved 📅');">✔ Save</button>
+    </div>
+  </div>`;
+  ov.classList.add('open');
+}
+
+// Private ↔ Public Toggle from Manage My Uploads
+async function togglePostPrivateFromMyUploads(filmId){
+  try {
+    const res = await fetch('/api/films/' + encodeURIComponent(filmId) + '/toggle-private', { method: 'POST' });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Could not update visibility');
+    const f = (allFilms || []).find(x => x.id === filmId);
+    if (f) f.isPrivate = !!d.isPrivate;
+    if (typeof showToast === 'function') showToast(d.isPrivate ? '🔒 Post set to Private (Only Me)' : '🌍 Post is now Public!');
+    if (typeof openMyUploadsManager === 'function') openMyUploadsManager();
+  } catch (e) { if (typeof showToast === 'function') showToast(e.message); }
+}
+
+// DM Reels & Message Double-Tap Heart Burst Animation (Instagram DM style)
+(function bindDmDoubleTapHeartBurst(){
+  const area = document.getElementById('chatMessagesArea');
+  if (!area || area._dmHeartBound) return;
+  area._dmHeartBound = true;
+  let lastTapAt = 0;
+  let lastMsgEl = null;
+  area.addEventListener('touchend', (e) => {
+    const row = e.target.closest('.chat-msg-row');
+    if (!row) return;
+    const now = Date.now();
+    if (lastMsgEl === row && (now - lastTapAt) < 300) {
+      const bubble = row.querySelector('.chat-bubble') || row;
+      bubble.style.position = 'relative';
+      const heart = document.createElement('span');
+      heart.className = 'dm-heart-burst';
+      heart.textContent = '❤️';
+      bubble.appendChild(heart);
+      setTimeout(() => heart.remove(), 900);
+      const rawId = (row.id || '').replace(/^chat-msg-/, '');
+      if (rawId && typeof chatConvoId === 'string' && chatConvoId) {
+        fetch('/api/conversations/' + encodeURIComponent(chatConvoId) + '/messages/' + encodeURIComponent(rawId) + '/react', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emoji: '❤️' })
+        }).catch(() => {});
+      }
+      lastTapAt = 0;
+      lastMsgEl = null;
+    } else {
+      lastTapAt = now;
+      lastMsgEl = row;
+    }
+  }, { passive: true });
+})();
+</script>
+
+<script>
+// ==================== YOUSERIES+ EXTRA: UNREAD DM PEEK, STORY VIEW SEARCH & WATCH ALERTS ====================
+async function peekChatUnread(convoId, label){
+  let ov = document.getElementById('dmPeekModal');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'dmPeekModal';
+    ov.className = 'sheet-overlay';
+    ov.style.zIndex = '2750';
+    ov.onclick = (e) => { if (e.target === ov) ov.classList.remove('open'); };
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML = `<div class="sheet" style="padding:18px;max-height:70vh;overflow-y:auto;">
+    <div class="sheet-header"><h3>👁 Preview · @${escapeHtml(label)} (Stays Unread)</h3><button class="sheet-close" onclick="document.getElementById('dmPeekModal').classList.remove('open')">×</button></div>
+    <p class="comment-empty">Loading preview...</p>
+  </div>`;
+  ov.classList.add('open');
+  try {
+    const r = await fetch('/api/conversations/' + encodeURIComponent(convoId) + '/peek');
+    const d = await r.json();
+    const msgs = Array.isArray(d.messages) ? d.messages : [];
+    ov.innerHTML = `<div class="sheet" style="padding:18px;max-height:70vh;overflow-y:auto;">
+      <div class="sheet-header"><h3>👁 @${escapeHtml(label)} · Unread Safe</h3><button class="sheet-close" onclick="document.getElementById('dmPeekModal').classList.remove('open')">×</button></div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+        ${msgs.length ? msgs.map(m => `<div style="padding:9px 12px;border-radius:12px;background:${m.isMine ? 'rgba(124,92,255,0.22)' : 'var(--field)'};border:1px solid var(--gold-line);">
+          <div style="font-size:11px;color:var(--cream-dim);font-weight:700;">@${escapeHtml(m.sender)} · ${m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' }) : ''}</div>
+          <div style="font-size:13.5px;color:var(--cream);margin-top:2px;">${escapeHtml(m.text)}</div>
+        </div>`).join('') : '<div class="comment-empty">No messages to preview.</div>'}
+      </div>
+    </div>`;
+  } catch (e) { if (typeof showToast === 'function') showToast('Preview failed'); }
+}
+
+// Auto-inject search bar & rewatch/time enhancer into Story Views sheet
+(function bindStoryViewsSearch(){
+  const svOv = document.getElementById('storyViewsOverlay');
+  if (!svOv || typeof MutationObserver === 'undefined') return;
+  new MutationObserver(() => {
+    if (!svOv.classList.contains('open')) return;
+    const listEl = document.getElementById('storyViewsList');
+    if (!listEl || !listEl.parentElement) return;
+    if (!document.getElementById('storyViewsSearchInp')) {
+      const bar = document.createElement('div');
+      bar.style.cssText = 'padding:6px 12px 4px;';
+      bar.innerHTML = `<input id="storyViewsSearchInp" type="text" placeholder="🔍 Search viewers..." oninput="(function(q){q=(q||'').toLowerCase();document.querySelectorAll('#storyViewsList > div').forEach(r=>{r.style.display=!q||(r.textContent||'').toLowerCase().includes(q)?'':'none';});})(this.value)" style="width:100%;box-sizing:border-box;padding:8px 12px;border-radius:10px;border:1px solid var(--gold-line);background:var(--field);color:var(--cream);font-size:13px;">`;
+      listEl.parentElement.insertBefore(bar, listEl);
+    }
+  }).observe(svOv, { attributes: true, attributeFilter: ['class'] });
+})();
 </script>
 </body>
 </html>
