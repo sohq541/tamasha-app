@@ -3,16 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>YouSeries (TAMASHA) – Social Media, Photos, Stories &amp; Reels</title>
-  <meta name="description" content="YouSeries (TAMASHA) – The next-generation social media platform for sharing photos, stories, reels, and connecting with friends and creators worldwide.">
+<title>YouSeries (TAMASHA) – Social Media, Reels, Stories &amp; Android App</title>
+  <meta name="description" content="YouSeries (TAMASHA) – Social media platform &amp; official Android app for Reels, full videos, 24h stories, photos, AI For You feed, Ask AI, and YouSeries+.">
   <meta name="keywords" content="YouSeries, TAMASHA, social media, photo sharing, reels, stories, community, creators">
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
   <link rel="canonical" href="https://www.tamasha.qd.je/">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='ig' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%236A11CB'/%3E%3Cstop offset='38%25' stop-color='%23E1306C'/%3E%3Cstop offset='72%25' stop-color='%23FD1D1D'/%3E%3Cstop offset='100%25' stop-color='%23FDCB58'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='4' y='4' width='92' height='92' rx='24' fill='url(%23ig)'/%3E%3Crect x='22' y='22' width='56' height='56' rx='16' fill='none' stroke='%23ffffff' stroke-width='5.5'/%3E%3Ccircle cx='50' cy='50' r='16.5' fill='rgba(255,255,255,0.18)' stroke='%23ffffff' stroke-width='4.5'/%3E%3Cpath d='M45.5 41.5 L59 50 L45.5 58.5 Z' fill='%23ffffff' stroke='%23ffffff' stroke-width='2' stroke-linejoin='round'/%3E%3Ccircle cx='66.5' cy='33.5' r='3.8' fill='%23ffffff'/%3E%3C/svg%3E">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="YouSeries (TAMASHA)">
-  <meta property="og:title" content="YouSeries (TAMASHA) – Social Media, Photos, Stories &amp; Reels">
-  <meta property="og:description" content="YouSeries (TAMASHA) – The next-generation social media platform for sharing photos, stories, reels, and connecting with friends and creators worldwide.">
+  <meta property="og:title" content="YouSeries (TAMASHA) – Social Media, Reels, Stories &amp; Android App">
+  <meta property="og:description" content="YouSeries (TAMASHA) – Social media platform &amp; official Android app for Reels, full videos, 24h stories, photos, AI For You feed, Ask AI, and YouSeries+.">
   <meta property="og:url" content="https://www.tamasha.qd.je/">
   <meta name="twitter:card" content="summary">
   <meta name="author" content="YouSeries">
@@ -4769,6 +4769,7 @@ function openPostSafetyMenu(filmId){
   } else if (isCollab) {
     items += `<div class="menu-item" onclick="closePostSafetyMenu();togglePinProfile('${filmId}')">📌 Pin / Unpin on profile</div><div class="menu-item" onclick="closePostSafetyMenu();openInsights('${filmId}')">📊 View Insights</div><div class="menu-item" style="color:#e88a8a;" onclick="closePostSafetyMenu();leaveCollabFromPost('${filmId}')">🚪 Leave Collab</div>`;
   } else {
+    items += `<div class="menu-item" onclick="closePostSafetyMenu();markNotInterested('${filmId}')">👎 Not Interested</div>`;
     items += `<div class="menu-item" onclick="closePostSafetyMenu();openReportSheet('post','${filmId}')">🚩 Report post</div>`;
   }
   if (!isOwner && film) {
@@ -7333,11 +7334,14 @@ function watchTimeFlush(filmId, keepRunning){
       const pEl = document.getElementById('player');
       if (currentFilm && currentFilm.id === filmId && pEl && isFinite(pEl.duration) && pEl.duration > 0) _vidDur = Math.round(pEl.duration);
       if (!_vidDur) {
-        const sVid = document.querySelector('.short-item[data-id="' + filmId + '"] video');
+        const sVid = document.querySelector('.short-item[data-id="' + filmId + '"] video') || document.querySelector('.card-media-box[data-id="' + filmId + '"] video');
         if (sVid && isFinite(sVid.duration) && sVid.duration > 0) _vidDur = Math.round(sVid.duration);
       }
     } catch (e) {}
-    const payload = JSON.stringify({ seconds: secs, isNewSession, duration: _vidDur || undefined });
+    const rwCount = Number(a.rewatches) || 0;
+    a.rewatches = 0;
+    const wasSkipped = !keepRunning && isNewSession && _vidDur >= 6 && secs > 0 && secs <= 2 && rwCount === 0;
+    const payload = JSON.stringify({ seconds: secs, isNewSession, duration: _vidDur || undefined, rewatches: rwCount || undefined, skipped: wasSkipped || undefined });
     if (!keepRunning && navigator.sendBeacon) {
       try {
         navigator.sendBeacon('/api/films/' + filmId + '/watch-time', new Blob([payload], { type: 'application/json' }));
@@ -7354,6 +7358,50 @@ function watchTimeFlush(filmId, keepRunning){
     a.countedSession = false;
   }
   return req;
+}
+
+// Track video loop/rewatch events for Instagram-grade For You algorithm
+document.addEventListener('timeupdate', function(ev) {
+  const v = ev.target;
+  if (!v || v.tagName !== 'VIDEO' || !isFinite(v.duration) || v.duration < 3) return;
+  const prevT = Number(v.dataset.ysLastT || 0);
+  const curT = v.currentTime || 0;
+  if (prevT >= v.duration * 0.72 && curT <= 1.2) {
+    let fid = null;
+    if (v.id === 'player' && currentFilm && currentFilm.id) fid = currentFilm.id;
+    else {
+      const box = v.closest('.short-item[data-id], .card-media-box[data-id]');
+      if (box) fid = box.dataset.id;
+    }
+    if (fid && watchAccum[fid]) {
+      watchAccum[fid].rewatches = (Number(watchAccum[fid].rewatches) || 0) + 1;
+    }
+  }
+  v.dataset.ysLastT = String(curT);
+}, true);
+
+async function markNotInterested(filmId) {
+  if (!filmId) return;
+  if (!currentUser) { window.location.href = '/login'; return; }
+  try {
+    await fetch('/api/films/' + encodeURIComponent(filmId) + '/not-interested', { method: 'POST', credentials: 'include' });
+    allFilms = allFilms.filter(f => String(f.id) !== String(filmId));
+    if (currentFilm && String(currentFilm.id) === String(filmId) && typeof closeModal === 'function') {
+      closeModal();
+    }
+    const targets = [];
+    const feedCard = document.getElementById('feed-card-' + filmId);
+    if (feedCard) targets.push(feedCard);
+    document.querySelectorAll('.short-item[data-id="' + filmId + '"]').forEach(el => targets.push(el));
+    targets.forEach(el => {
+      el.querySelectorAll('video').forEach(v => { try { v.pause(); v.muted = true; } catch (e) {} });
+      el.style.transition = 'opacity .22s ease, transform .22s ease';
+      el.style.opacity = '0';
+      el.style.transform = 'scale(0.96)';
+      setTimeout(() => { try { el.remove(); } catch (e) {} }, 230);
+    });
+    if (typeof showToast === 'function') showToast("Got it — we'll show fewer posts like this");
+  } catch (e) {}
 }
 
 // Flush active watch-time every 12 seconds while playing and on tab hide / page close
@@ -7945,6 +7993,7 @@ function openMenu(id){
     `;
   } else if (film) {
     itemsHtml += `
+      <div class="menu-item" onclick="closeMenu();markNotInterested('${id}')">👎 Not Interested</div>
       <div class="menu-item" onclick="closeMenu();openReportSheet('post','${id}')">🚩 Report post</div>
       <div class="menu-item" onclick="closeMenu();openReportSheet('user','${film.ownerId}')">🚩 Report @${escapeHtml(film.ownerUsername || '')}</div>
       <div class="menu-item" style="color:#e88a8a;" onclick="closeMenu();confirmBlockFromPost('${film.ownerId}')">🚫 Block @${escapeHtml(film.ownerUsername || '')}</div>
@@ -10425,6 +10474,7 @@ function openPlayerMenu(){
   if (isOwner) items += `<div class="menu-item" onclick="closePostSafetyMenu();openCollabSheet('${f.id}')">🤝 Collab</div>`;
   if (canManage) items += `<div class="menu-item" onclick="closePostSafetyMenu();openInsights('${f.id}')">📊 View Insights</div>`;
   if (!isOwner) {
+    items += `<div class="menu-item" onclick="closePostSafetyMenu();markNotInterested('${f.id}')">👎 Not Interested</div>`;
     items += `<div class="menu-item" onclick="closePostSafetyMenu();openReportSheet('post','${f.id}')">🚩 Report post</div>`;
     items += `<div class="menu-item" onclick="closePostSafetyMenu();openReportSheet('user','${f.ownerId}')">🚩 Report @${escapeHtml(f.ownerUsername || '')}</div>`;
     items += `<div class="menu-item" style="color:#e88a8a;" onclick="closePostSafetyMenu();confirmBlockFromPost('${f.ownerId}')">🚫 Block @${escapeHtml(f.ownerUsername || '')}</div>`;
@@ -16190,7 +16240,7 @@ function shareCurrentFilmById(id, title) {
 </script>
 <footer class="seo-footer" style="padding:18px 16px 90px;text-align:center;font-size:12.5px;line-height:1.6;color:#A9A3C9;">
   <h2 style="font-size:14px;margin:0 0 6px;color:#EDEBFF;">YouSeries (TAMASHA) – Video, Reels &amp; Stories</h2>
-  <p style="margin:0 0 8px;color:#A9A3C9;">Watch and share short reels, full videos, 24h stories, and photos with viral music on YouSeries (TAMASHA).</p>
+  <p style="margin:0 0 8px;color:#A9A3C9;">Available on Web and Official Android App. Watch and share Reels, full videos, 24h stories, and photos with an AI-powered For You feed, Ask AI assistant, creator Ads &amp; Boost, and YouSeries+ membership.</p>
   <p style="margin:0;"><a href="/app" style="color:#7C5CFF;">Download Android App</a> · <a href="/login" style="color:#7C5CFF;">Login</a> · <a href="/signup" style="color:#7C5CFF;">Sign up</a> · <a href="/founder" style="color:#7C5CFF;">About Founder</a> · <a href="/privacy-policy" style="color:#7C5CFF;">Privacy Policy</a> · <a href="/terms-of-service" style="color:#7C5CFF;">Terms of Service</a></p>
 </footer>
 <script>
