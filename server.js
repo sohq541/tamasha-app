@@ -2761,6 +2761,7 @@ app.get('/api/films', async (req, res) => {
     const me = currentUser ? users.find(u => u.id === currentUser.id) : null;
     const hideSensitive = me ? (me.showSensitiveContent === false || me.hideSensitiveContent === true) : false;
     const myBlocked = (me && me.blockedUsers) || [];
+    const myNotInterested = new Set((me && Array.isArray(me.notInterestedFilmIds)) ? me.notInterestedFilmIds.map(String) : []);
     const directUrl = makeDirectUrlCache();
 
     const nowMs = Date.now();
@@ -2770,6 +2771,7 @@ app.get('/api/films', async (req, res) => {
       .filter(f => !(f.isPrivate && !(currentUser && f.ownerId === currentUser.id)))
       .filter(f => !(hideSensitive && f.isSensitive))
       .filter(f => !myBlocked.includes(f.ownerId))
+      .filter(f => !myNotInterested.has(String(f.id)))
       .filter(f => {
         const owner = userById.get(f.ownerId);
         if (owner && owner.deletionExecuteAt) return false;
@@ -2818,42 +2820,103 @@ app.get('/api/films', async (req, res) => {
           isFollowing: !!(me && me.following && me.following.includes(f.ownerId))
         };
       }));
-    // Smart "For You" Recommendation Algorithm: rank by watched/liked genre, language, hashtags, creator & freshness
+    // Instagram-Grade Multi-Signal "For You" Recommendation Algorithm v2
+    // Pillars: (1) Watch Retention & Rewatches, (2) Viral Shares/Saves/Engagement Rate,
+    // (3) Personal Interest Graph (Genre/Language/Hashtags/Audio/Format/Creator),
+    // (4) New-Post Testing Funnel + Freshness Decay, (5) Unseen Boost, (6) Creator Diversity Pass
     const ip = (me && me.interestProfile) ? me.interestProfile : null;
-    if (me) {
-      const nowRank = Date.now();
-      out.forEach(item => {
-        let score = 0;
-        if (item.adminBoosted) score += 50;
+    const nowRank = Date.now();
+    out.forEach(item => {
+      let score = 0;
+      if (item.adminBoosted) score += 60;
+
+      // 1. Watch Retention, Completion & Rewatch Rate (No. 1 Signal)
+      const samples = Math.max(0, Number(item.watchSamples) || 0);
+      const totalWatch = Math.max(0, Number(item.watchSeconds) || 0);
+      const dur = Math.max(0, Number(item.durationSeconds) || 0);
+      const completions = Math.max(0, Number(item.completions) || 0);
+      const rewatches = Math.max(0, Number(item.rewatches) || 0);
+      const skips = Math.max(0, Number(item.skips) || 0);
+      if (samples >= 1) {
+        const avgWatch = totalWatch / samples;
+        const retention = dur > 0 ? Math.min(1.5, avgWatch / dur) : Math.min(1.2, avgWatch / 25);
+        const compRate = Math.min(1, completions / samples);
+        const rewatchRate = Math.min(1.5, rewatches / samples);
+        const skipRate = Math.min(1, skips / samples);
+        const confidence = Math.min(1, samples / 5); // ramp up as sample size grows
+        score += (retention * 16 + compRate * 12 + rewatchRate * 14 - skipRate * 14) * confidence;
+      }
+
+      // 2. Viral Shares (DM Sends) + Saves + Comments + Likes (Rate + Volume)
+      const views = Math.max(1, Number(item.views) || 1);
+      const shares = Number(item.shares) || 0;
+      const saves = Array.isArray(item.savedBy) ? item.savedBy.length : 0;
+      const commentsCnt = Array.isArray(item.comments) ? item.comments.length : 0;
+      const likes = Number(item.likes) || 0;
+      const weightedEng = shares * 8 + saves * 6 + commentsCnt * 4 + likes * 2.5;
+      const engRate = Math.min(2.5, weightedEng / Math.max(8, views));
+      score += Math.min(20, engRate * 10) + Math.min(16, Math.log10(1 + weightedEng + views * 0.15) * 5);
+
+      // 3. Personal Interest Graph (Logged-in users)
+      if (me) {
         const gKey = String(item.genre || '').trim().toLowerCase();
         const lKey = String(item.language || '').trim().toLowerCase();
+        const tKey = String(item.type || 'film').trim().toLowerCase();
+        const aKey = String(item.audioSourceId || item.songTitle || item.audioTitle || '').trim().toLowerCase().slice(0, 40);
         if (ip) {
-          if (gKey && ip.genres && ip.genres[gKey]) score += Math.min(35, Number(ip.genres[gKey]) * 3.5);
-          if (lKey && ip.languages && ip.languages[lKey]) score += Math.min(30, Number(ip.languages[lKey]) * 3.0);
+          if (gKey && ip.genres && ip.genres[gKey]) score += Math.min(32, Number(ip.genres[gKey]) * 3.2);
+          if (lKey && ip.languages && ip.languages[lKey]) score += Math.min(24, Number(ip.languages[lKey]) * 2.6);
+          if (tKey && ip.types && ip.types[tKey]) score += Math.min(12, Number(ip.types[tKey]) * 1.2);
+          if (aKey && ip.audios && ip.audios[aKey]) score += Math.min(16, Number(ip.audios[aKey]) * 2.2);
           if (Array.isArray(item.hashtags) && ip.hashtags) {
             let hScore = 0;
             for (const ht of item.hashtags) {
               const hk = String(ht || '').replace(/^#/, '').toLowerCase();
               if (hk && ip.hashtags[hk]) hScore += Number(ip.hashtags[hk]) * 2.5;
             }
-            score += Math.min(28, hScore);
+            score += Math.min(26, hScore);
           }
           if (item.ownerId && ip.creators && ip.creators[item.ownerId]) {
-            score += Math.min(20, Number(ip.creators[item.ownerId]) * 2.0);
+            score += Math.min(22, Number(ip.creators[item.ownerId]) * 2.2);
           }
         }
-        if (item.isFollowing) score += 8;
-        const eng = (Number(item.likes) || 0) * 3 + (Array.isArray(item.comments) ? item.comments.length : 0) * 4 + (Number(item.views) || 0) * 0.2;
-        score += Math.log10(1 + eng) * 4;
-        const ageHrs = item.uploadedAt ? (nowRank - new Date(item.uploadedAt).getTime()) / 3600000 : 9999;
-        if (ageHrs <= 24) score += 18;
-        else if (ageHrs <= 72) score += 10;
-        else if (ageHrs <= 168) score += 4;
+        if (item.isFollowing) score += 9;
         const alreadyViewed = Array.isArray(item.viewedBy) && item.viewedBy.includes(me.id);
-        if (!alreadyViewed) score += 10;
-        item.forYouScore = Math.round(score * 10) / 10;
-      });
-      out.sort((a, b) => (b.forYouScore || 0) - (a.forYouScore || 0));
+        if (!alreadyViewed) score += 12;
+      }
+
+      // 4. Freshness Decay + New-Post Testing Funnel (gives new uploads a fair test batch)
+      const ageHrs = item.uploadedAt ? Math.max(0, (nowRank - new Date(item.uploadedAt).getTime()) / 3600000) : 9999;
+      if (ageHrs <= 6 && views < 25) score += 14; // New Creator Test-Batch Boost
+      if (ageHrs <= 24) score += 18;
+      else if (ageHrs <= 72) score += 11;
+      else if (ageHrs <= 168) score += 5;
+      else if (ageHrs <= 720) score += 1;
+
+      item.forYouScore = Math.round(score * 10) / 10;
+    });
+
+    out.sort((a, b) => (b.forYouScore || 0) - (a.forYouScore || 0));
+
+    // 5. Creator Diversity Pass: avoid >2 consecutive posts from the same creator (except adminBoosted)
+    if (out.length > 3) {
+      const diversified = [];
+      const pool = out.slice();
+      while (pool.length) {
+        let pickIdx = 0;
+        const n = diversified.length;
+        if (n >= 2) {
+          const prev1 = diversified[n - 1].ownerId;
+          const prev2 = diversified[n - 2].ownerId;
+          if (prev1 && prev1 === prev2 && !pool[0].adminBoosted && pool[0].ownerId === prev1) {
+            const altIdx = pool.findIndex(x => x.ownerId !== prev1);
+            if (altIdx > 0 && altIdx <= 8) pickIdx = altIdx;
+          }
+        }
+        diversified.push(pool.splice(pickIdx, 1)[0]);
+      }
+      out.length = 0;
+      out.push(...diversified);
     }
     feedCache.set(ckey, { at: Date.now(), out });
     if (feedCache.size > 300) feedCache.delete(feedCache.keys().next().value);
@@ -3638,6 +3701,7 @@ app.post('/api/films/:id/save', async (req, res) => {
     else { f.savedBy.splice(idx, 1); saved = false; }
 
     await writeFilms(films);
+    if (saved) recordUserInterest(currentUser.id, f, 7).catch(() => {});
     res.json({ saved });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -3649,7 +3713,29 @@ app.post('/api/films/:id/share', async (req, res) => {
     if (!f) return res.status(404).json({ error: 'Film not found' });
     f.shares = (f.shares || 0) + 1;
     await writeFilms(films);
+    const shUser = getUserFromReq(req);
+    if (shUser) recordUserInterest(shUser.id, f, 9).catch(() => {});
     res.json({ shares: f.shares });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/films/:id/not-interested', async (req, res) => {
+  try {
+    const currentUser = getUserFromReq(req);
+    if (!currentUser) return res.status(401).json({ error: 'Login required' });
+    const [films, users] = await Promise.all([readFilms(), readUsers()]);
+    const f = films.find(x => x.id === req.params.id);
+    const u = users.find(x => x.id === currentUser.id);
+    if (!u) return res.status(404).json({ error: 'User not found' });
+    if (!Array.isArray(u.notInterestedFilmIds)) u.notInterestedFilmIds = [];
+    if (!u.notInterestedFilmIds.includes(req.params.id)) {
+      u.notInterestedFilmIds.unshift(req.params.id);
+      if (u.notInterestedFilmIds.length > 200) u.notInterestedFilmIds = u.notInterestedFilmIds.slice(0, 200);
+      await writeUsers(users);
+    }
+    if (f) await recordUserInterest(currentUser.id, f, -8).catch(() => {});
+    feedCache.delete(currentUser.id + '|' + feedVer);
+    res.json({ ok: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -3660,7 +3746,10 @@ app.post('/api/films/:id/watch-time', async (req, res) => {
     if (!f) return res.status(404).json({ error: 'Film not found' });
     const seconds = Math.max(0, Math.min(parseFloat(req.body && req.body.seconds) || 0, 6 * 60 * 60));
     const dur = Math.max(0, Math.min(parseFloat(req.body && req.body.duration) || 0, 12 * 60 * 60));
+    const rewatches = Math.max(0, Math.min(parseInt(req.body && req.body.rewatches, 10) || 0, 20));
+    const skipped = !!(req.body && req.body.skipped);
     const isNewSession = !(req.body && req.body.isNewSession === false);
+    const effDur = dur > 0 ? dur : (Number(f.durationSeconds) || 0);
     if (dur > 0 && (!f.durationSeconds || Math.abs(f.durationSeconds - dur) > 1)) {
       f.durationSeconds = Math.round(dur);
     }
@@ -3669,11 +3758,19 @@ app.post('/api/films/:id/watch-time', async (req, res) => {
       if (isNewSession || !f.watchSamples) {
         f.watchSamples = (Number(f.watchSamples) || 0) + 1;
       }
+      const didRewatch = rewatches > 0 || (effDur >= 4 && seconds >= effDur * 1.35);
+      const completed = (effDur > 0 && seconds >= effDur * 0.72) || seconds >= 25;
+      const fastSkip = skipped || (isNewSession && effDur >= 6 && seconds > 0 && seconds <= 2);
+      if (completed) f.completions = (Number(f.completions) || 0) + 1;
+      if (didRewatch) f.rewatches = (Number(f.rewatches) || 0) + Math.max(1, rewatches);
+      if (fastSkip && !completed && !didRewatch) f.skips = (Number(f.skips) || 0) + 1;
       await writeFilms(films);
       const wtUser = getUserFromReq(req);
-      if (wtUser && seconds >= 5) {
-        const completed = (dur > 0 && seconds >= dur * 0.65) || seconds >= 20;
-        recordUserInterest(wtUser.id, f, completed ? 6 : 2).catch(() => {});
+      if (wtUser) {
+        if (didRewatch) recordUserInterest(wtUser.id, f, 10).catch(() => {});
+        else if (completed) recordUserInterest(wtUser.id, f, 6).catch(() => {});
+        else if (seconds >= 5) recordUserInterest(wtUser.id, f, 2).catch(() => {});
+        else if (fastSkip) recordUserInterest(wtUser.id, f, -2).catch(() => {});
       }
     } else if (dur > 0) {
       await writeFilms(films);
@@ -10439,12 +10536,20 @@ async function recordUserInterest(userId, film, weight) {
   const users = await readUsers();
   const u = users.find(x => x.id === userId);
   if (!u) return;
-  if (!u.interestProfile) u.interestProfile = { genres: {}, languages: {}, hashtags: {}, creators: {} };
+  if (!u.interestProfile) u.interestProfile = { genres: {}, languages: {}, hashtags: {}, creators: {}, audios: {}, types: {} };
   const ip = u.interestProfile;
+  if (!ip.genres) ip.genres = {};
+  if (!ip.languages) ip.languages = {};
+  if (!ip.hashtags) ip.hashtags = {};
+  if (!ip.creators) ip.creators = {};
+  if (!ip.audios) ip.audios = {};
+  if (!ip.types) ip.types = {};
   const bump = (bucket, key, w) => {
     const k = String(key || '').replace(/^#/, '').trim().toLowerCase().slice(0, 40);
     if (!k) return;
-    bucket[k] = Math.min(100, (Number(bucket[k]) || 0) + w);
+    const next = Math.max(0, Math.min(100, (Number(bucket[k]) || 0) + w));
+    if (next <= 0) delete bucket[k];
+    else bucket[k] = Math.round(next * 10) / 10;
     const keys = Object.keys(bucket);
     if (keys.length > 25) {
       keys.sort((a, b) => (bucket[b] || 0) - (bucket[a] || 0));
@@ -10452,11 +10557,14 @@ async function recordUserInterest(userId, film, weight) {
     }
   };
   if (film.genre) bump(ip.genres, film.genre, weight);
-  if (film.language) bump(ip.languages, film.language, weight);
+  if (film.language) bump(ip.languages, film.language, weight * 0.8);
+  if (film.type) bump(ip.types, film.type, weight * 0.5);
+  const audioKey = film.audioSourceId || film.songTitle || film.audioTitle;
+  if (audioKey) bump(ip.audios, audioKey, weight * 0.7);
   if (Array.isArray(film.hashtags)) {
     film.hashtags.slice(0, 5).forEach(ht => bump(ip.hashtags, ht, weight));
   }
-  if (film.ownerId && film.ownerId !== userId) bump(ip.creators, film.ownerId, weight * 0.6);
+  if (film.ownerId && film.ownerId !== userId) bump(ip.creators, film.ownerId, weight * 0.65);
   await writeUsers(users);
   feedCache.delete(userId + '|' + feedVer);
 }
@@ -11422,10 +11530,10 @@ app.get('/app', async (req, res) => {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Download YouSeries (TAMASHA) Official Android App (APK) — Free</title>
+  <title>Download Android App — YouSeries (TAMASHA)</title>
   <meta name="description" content="Download the official YouSeries (TAMASHA) Android App (APK) for free. Watch Reels, Full Videos, 24h Stories, DM chat, and Ask AI with instant push notifications and auto-updates.">
   <link rel="canonical" href="${baseUrl}/app">
-  <meta property="og:title" content="Download YouSeries (TAMASHA) Official Android App (APK)">
+  <meta property="og:title" content="Download Android App — YouSeries (TAMASHA)">
   <meta property="og:description" content="Get the official free YouSeries (TAMASHA) Android APK (${ver}) directly from tamasha.qd.je/download-app.">
   <meta property="og:url" content="${baseUrl}/app">
   <meta property="og:image" content="${baseUrl}/icon-512.png">
@@ -11449,7 +11557,7 @@ app.get('/app', async (req, res) => {
     <div class="top">
       <img src="${baseUrl}/icon-192.png" alt="YouSeries (TAMASHA) App Icon">
       <div>
-        <h1>YouSeries (TAMASHA) Official Android App</h1>
+        <h1>Download Android App</h1>
         <span class="ver">Latest Version: ${ver} · Free APK</span>
       </div>
     </div>
